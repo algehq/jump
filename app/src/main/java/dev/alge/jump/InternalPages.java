@@ -3,6 +3,9 @@ package dev.alge.jump;
 import android.content.Context;
 import android.net.Uri;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -346,13 +349,52 @@ public final class InternalPages {
     }
 
     // ---- downloads ----------------------------------------------------------------------
+    /** Serialises downloads for in-place page updates without reloading the WebView. */
+    public static String downloadsJson(Context ctx) {
+        JSONArray arr = new JSONArray();
+        for (Data.DownloadItem it : Data.get(ctx).downloads()) {
+            try {
+                JSONObject o = new JSONObject();
+                String name = it.title == null || it.title.isEmpty() ? Urls.fileNameFromUrl(it.url) : it.title;
+                String mime = it.mime == null ? "" : it.mime;
+                long total = it.total > 0 ? it.total : it.done;
+                double pct = total > 0 ? Math.min(100.0, it.done * 100.0 / total) : 0;
+                String statusText;
+                switch (it.status) {
+                    case 2: statusText = "Completed"; break;
+                    case 3: statusText = "Failed"; break;
+                    case 4: statusText = "Paused"; break;
+                    case 0: statusText = "Queued"; break;
+                    default: statusText = "Downloading…"; break;
+                }
+                String sizeText = it.status == 2
+                        ? formatSize(it.total > 0 ? it.total : it.done)
+                        : formatSize(it.done) + (it.total > 0 ? " / " + formatSize(it.total) : "");
+                o.put("id", it.id);
+                o.put("url", it.url == null ? "" : it.url);
+                o.put("path", it.path == null ? "" : it.path);
+                o.put("title", name);
+                o.put("mime", mime);
+                o.put("status", it.status);
+                o.put("time", it.time);
+                o.put("statusText", statusText);
+                o.put("sizeText", sizeText);
+                o.put("percent", pct);
+                arr.put(o);
+            } catch (Throwable ignored) {
+            }
+        }
+        return arr.toString().replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+                .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+    }
+
     private static String downloadsPage(Context ctx, String secret) {
         Data d = Data.get(ctx);
         List<Data.DownloadItem> items = d.downloads();
         StringBuilder body = new StringBuilder();
         body.append("<div class=\"top\"><h1>Downloads</h1>");
         if (!items.isEmpty()) body.append("<button class=\"tbtn\" onclick=\"req('clear-downloads')\">Clear</button>");
-        body.append("</div><div class=\"list\">");
+        body.append("</div><div class=\"list\" id=\"dl-list\">");
         if (items.isEmpty()) {
             body.append("<div class=\"empty\">No downloads</div>");
         } else {
@@ -360,8 +402,9 @@ public final class InternalPages {
                 String status = it.status == 2 ? "Completed" : it.status == 3 ? "Failed" : it.status == 4 ? "Paused" : "Downloading…";
                 long total = it.total > 0 ? it.total : it.done;
                 double pct = total > 0 ? Math.min(100.0, it.done * 100.0 / total) : 0;
-                String size = formatSize(it.done) + (it.total > 0 ? " / " + formatSize(it.total) : "");
-                body.append("<div class=\"item\">");
+                String size = it.status == 2 ? formatSize(it.total > 0 ? it.total : it.done)
+                        : formatSize(it.done) + (it.total > 0 ? " / " + formatSize(it.total) : "");
+                body.append("<div class=\"item\" data-id=\"").append(it.id).append("\">");
                 if (it.status == 2 && it.path != null && !it.path.isEmpty()) {
                     body.append("<a class=\"row\" href=\"jump://openfile?path=").append(Uri.encode(it.path)).append("&mime=").append(Uri.encode(it.mime == null ? "" : it.mime)).append("\">");
                 } else {
@@ -379,7 +422,15 @@ public final class InternalPages {
             }
         }
         body.append("</div>");
-        return page(ctx, "Downloads", body.toString(), "");
+        String script = "var __dl=" + downloadsJson(ctx) + ";"
+                + "window.__jumpUpdateDownloads=function(items){var rows=document.querySelectorAll('#dl-list .item');"
+                + "if(rows.length!==items.length){location.reload();return;}"
+                + "for(var i=0;i<items.length;i++){var it=items[i];var row=document.querySelector('#dl-list .item[data-id=\"'+it.id+'\"]');"
+                + "if(!row){location.reload();return;}"
+                + "if(it.status===2&&row.querySelector('.prog')){location.reload();return;}"
+                + "var u=row.querySelector('.u');if(u)u.textContent=it.statusText+' · '+it.sizeText;"
+                + "var bar=row.querySelector('.prog i');if(bar)bar.style.width=Math.max(0,Math.min(100,it.percent))+'%';}};";
+        return page(ctx, "Downloads", body.toString(), script);
     }
 
     public static String formatSize(long bytes) {

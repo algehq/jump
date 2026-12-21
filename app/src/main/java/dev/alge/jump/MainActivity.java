@@ -1709,8 +1709,15 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     public void onDownloadsChanged() {
-        refreshInternal("downloader");
-        refreshInternal("downloads");
+        String json = InternalPages.downloadsJson(this);
+        String js = "(function(){if(window.__jumpUpdateDownloads)window.__jumpUpdateDownloads(" + json + ");})()";
+        for (BrowserTab t : allTabs()) {
+            if (t == null || t.url == null || !t.url.startsWith(BrowserTab.INTERNAL_BASE)) continue;
+            String path = t.url.substring(BrowserTab.INTERNAL_BASE.length());
+            if ((path.startsWith("downloads") || path.startsWith("downloader")) && t.loaded) {
+                t.evaluate(js, null);
+            }
+        }
     }
 
     // ---- find bar -----------------------------------------------------------------------

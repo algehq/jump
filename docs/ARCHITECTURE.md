@@ -197,6 +197,9 @@ enabled; incognito tabs are never restored.
 Internal pages are served from the synthetic origin `https://jump.internal/<page>` through
 `shouldInterceptRequest`, so they behave like normal web pages while staying local.
 `jump://` links are translated to that origin and handled by `InternalPages.handleSpecial`.
+Download progress updates are pushed from `MainActivity.onDownloadsChanged()` into every
+open downloads page as JSON via `window.__jumpUpdateDownloads(...)` so progress bars and
+status labels update in place without reloading the WebView.
 Hub pages (bookmarks/favorites, history, downloads, saved pages) open in a new foreground
 tab via `InternalPages.opensInNewTab` from the main menu, long-press actions, the home logo
 and internal links; resources, network log and view source still load in the current tab.

@@ -20,6 +20,12 @@ versioning).
   pages. This applies from the main menu, long-press shortcuts, the home logo and
   internal links, and respects the current incognito mode.
 
+### Fixed (downloads)
+- The Downloads page no longer reloads continuously while a download is running.
+  Progress and status updates are pushed into the page and applied in place through
+  `window.__jumpUpdateDownloads(...)`; a reload is only used if rows are added or
+  removed or a task finishes outside the visible progress update.
+
 ## [0.3.0] — 2026-12-21
 
 ### Added
