@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.6.1] — 2026-12-21
+
+### Changed
+- Adopted a restrained accent drawn from the logo's orange `#E63B12`, without
+  recolouring neutral surfaces or adding bold fills: burnt orange `#C43E18` on light
+  surfaces and warm orange `#E06B47` on dark surfaces. The token now colours switches,
+  toggles/checks, dialog action buttons, the progress bar, active tab/settings labels,
+  home suggestion hover, text selection and reader links/blockquotes; the old blue
+  accent values and hardcoded blue accents were removed.
+
 ## [0.6.0] — 2026-12-21
 
 ### Changed

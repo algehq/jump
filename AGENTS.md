@@ -99,7 +99,8 @@ separately because R8 can break reflection/bridge paths.
   duplicate sheet stacks behind the new one.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.
 - Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
-  contrast and accent colour.
+  contrast and accent colour: restrained logo-derived orange (`#C43E18` light /
+  `#E06B47` dark) on controls/selection only, with neutral surfaces unchanged.
 - Launcher icon uses the orange squircle kangaroo PNGs (legacy mipmaps + adaptive
   foreground/background) and the homepage default logo renders `assets/jump_logo.png`
   as a 96dp square embedded data URI.

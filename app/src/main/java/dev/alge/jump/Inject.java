@@ -20,7 +20,9 @@ public final class Inject {
         if (custom != null && !custom.isEmpty()) css.append(custom);
         // dark scrollbar/selection polish
         if (night) {
-            css.append("::selection{background:rgba(111,141,225,.45);}");
+            css.append("::selection{background:rgba(224,107,71,.35);}");
+        } else {
+            css.append("::selection{background:rgba(196,62,24,.25);}");
         }
         // "night filter" dims non-dark pages slightly (default 77 in dark mode in the reference)
         int filter = p.getInt("nightfilter", night ? 77 : 0);

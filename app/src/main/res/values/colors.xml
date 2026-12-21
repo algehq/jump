@@ -13,9 +13,9 @@
     <color name="icon_dark">#BCBCBC</color>
     <color name="hint_light">#727272</color>
     <color name="hint_dark">#AAAAAA</color>
-    <color name="accent">#6F8DE1</color>
-    <color name="accent_pressed">#617AC1</color>
-    <color name="accent_disabled">#48598B</color>
+    <color name="accent">#C43E18</color>
+    <color name="accent_pressed">#B93A17</color>
+    <color name="accent_disabled">#D8A493</color>
     <color name="ripple">#30808080</color>
     <color name="divider_light">#14000000</color>
     <color name="divider_dark">#14FFFFFF</color>

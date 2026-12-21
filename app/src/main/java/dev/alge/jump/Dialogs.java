@@ -525,7 +525,7 @@ public final class Dialogs {
         TextView tv = new TextView(act);
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tv.setTextColor(0xFF6F8DE1);
+        tv.setTextColor(Theme.accent(act));
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
         tv.setMinWidth(Ui.dp(act, 56));

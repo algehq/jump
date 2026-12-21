@@ -67,14 +67,9 @@ public final class Theme {
         return isNight(c) ? 0xFF3F3F3F : 0xFFC8C8C8;
     }
 
-    /** Theme accent follows the reference palette (darker in night mode). */
+    /** Restrained logo-orange accent: burnt on light surfaces, warm on dark ones. */
     public static int accent(Context c) {
-        return isNight(c) ? 0xFF617AC1 : 0xFF6F8DE1;
-    }
-
-    /** Fixed accent used by dialog action buttons in both themes. */
-    public static int accentFixed() {
-        return 0xFF6F8DE1;
+        return isNight(c) ? 0xFFE06B47 : 0xFFC43E18;
     }
 
     public static int pressed(Context c) {

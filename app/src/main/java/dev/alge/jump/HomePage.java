@@ -110,7 +110,7 @@ public final class HomePage {
         sb.append(".opSug_wpr::-webkit-scrollbar { width:0; }");
         sb.append(".opSug_wpr table { background:none; padding:0; width:100%; border-spacing:0; }");
         sb.append(".opSug_wpr tr { padding:0; margin:0; display:table-row; }");
-        sb.append(".opSug_wpr tr:hover { color:#FFF; background:#7B90E3; }");
+        sb.append(".opSug_wpr tr:hover { color:#FFF; background:#C43E18; }");
         sb.append(".opSug_wpr td { color:var(--text); font-size:14px; padding:10px 17px; background:none; text-align:left; vertical-align:middle; }");
         sb.append("#bookmark_part { text-align:center; max-width:600px; margin:0 auto; padding:0 12px; width:90%; }");
         sb.append("#box_container { text-align:left; margin:0 auto; font-size:0; }");
@@ -218,7 +218,7 @@ public final class HomePage {
             int b = Integer.parseInt(h.substring(h.length() - 3), 16) % 128 + 90;
             return 0xFF000000 | (r << 16) | (g << 8) | b;
         } catch (Throwable t) {
-            return 0xFF6F8DE1;
+            return 0xFFD9B8A8;
         }
     }
 

@@ -286,7 +286,7 @@ Reload link.
 - Text: `#DEDEDE` dark / `#232323` light.
 - Icons: `#BCBCBC` dark / `#232323` light.
 - Hints/subtext: `#AAAAAA` dark / `#8A8A8A` light.
-- Accent: `#617AC1` dark / `#6F8DE1` light; dialog action buttons use fixed `#6F8DE1`.
+- Accent: restrained orange drawn from the logo `#E63B12` — `#C43E18` light / `#E06B47` dark; used for switches, checks, dialog action buttons, progress, active labels, selection and reader links only, leaving neutral surfaces unchanged.
 - Field background: `#2D2D2D` dark / `#EFEFEF` light.
 
 Activity themes: `Theme.Jump` parents `Theme.Material.NoActionBar` and `Theme.Jump.Light`
