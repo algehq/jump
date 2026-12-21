@@ -242,6 +242,8 @@ public final class BrowserTab {
             url = "about:home";
             title = "Homepage";
             desktop = false;
+            loading = true;
+            progress = 0;
             applyPageSettings();
             web.loadUrl(INTERNAL_BASE + "home");
             host.onTabState(this);
@@ -249,8 +251,11 @@ public final class BrowserTab {
         }
         if (InternalPages.handles(target)) {
             isInternal = true;
+            loading = true;
+            progress = 0;
             applyPageSettings();
             web.loadUrl(InternalPages.toInternalUrl(target));
+            host.onTabState(this);
             return;
         }
         if (target.startsWith("jump://") || target.startsWith("v://")) {
@@ -260,6 +265,8 @@ public final class BrowserTab {
         }
         isInternal = false;
         url = target;
+        loading = true;
+        progress = 0;
         applyPageSettings();
         Map<String, String> headers = new HashMap<>();
         if (Prefs.get(ctx()).dnt()) headers.put("DNT", "1");
@@ -273,11 +280,30 @@ public final class BrowserTab {
 
     public void reload() {
         if (isInternal || url.startsWith("about:") || url.startsWith(INTERNAL_BASE)) {
-            if ("about:home".equals(url)) load("about:home");
-            else web.reload();
+            if ("about:home".equals(url)) {
+                load("about:home");
+            } else {
+                loading = true;
+                progress = 0;
+                web.reload();
+                host.onTabState(this);
+            }
         } else {
+            loading = true;
+            progress = 0;
             web.reload();
+            host.onTabState(this);
         }
+    }
+
+    public void stopLoading() {
+        try {
+            web.stopLoading();
+        } catch (Throwable ignored) {
+        }
+        loading = false;
+        progress = 100;
+        host.onTabState(this);
     }
 
     public boolean canGoBack() {
@@ -506,9 +532,21 @@ public final class BrowserTab {
             host.onTabState(BrowserTab.this);
         }
 
+        private boolean matchesCurrent(String target) {
+            if (target == null) return false;
+            String cur = url == null ? "" : url;
+            if (target.equals(cur)) return true;
+            if (target.startsWith(INTERNAL_BASE + "home") && "about:home".equals(cur)) return true;
+            return cur.startsWith(INTERNAL_BASE) && target.startsWith(INTERNAL_BASE);
+        }
+
         @Override
         public void onPageFinished(WebView view, String target) {
             super.onPageFinished(view, target);
+            // Ignore late onPageFinished events from a navigation we already replaced.
+            if (loading && !failed && target != null && !matchesCurrent(target)) {
+                return;
+            }
             loading = false;
             if (isInternal && target != null && target.startsWith(INTERNAL_BASE)) {
                 url = target;

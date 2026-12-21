@@ -87,6 +87,17 @@ public final class Prefs {
         putString("searchurl", url);
     }
 
+    public int keyBack() { return getInt("keyback", 2); }
+    public void setKeyBack(int v) { putInt("keyback", v); }
+    public int keyForward() { return getInt("keyforward", 3); }
+    public void setKeyForward(int v) { putInt("keyforward", v); }
+    public int keyHome() { return getInt("keyhome", 4); }
+    public void setKeyHome(int v) { putInt("keyhome", v); }
+    public int keyTab() { return getInt("keytab", 5); }
+    public void setKeyTab(int v) { putInt("keytab", v); }
+    public int keyMenu() { return getInt("keymenu", 1); }
+    public void setKeyMenu(int v) { putInt("keymenu", v); }
+
     public int searchSuggestion() {
         return getInt("searchsuggestion", 31);
     }

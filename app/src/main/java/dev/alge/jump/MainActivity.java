@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -28,6 +29,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.PopupWindow;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
@@ -96,6 +98,8 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public TabPanel tabPanel;
     public SearchOverlay searchOverlay;
     View tabPanelSpacer;
+    private PopupWindow titlePopup;
+    private int actionMode = -1;
 
     // ---- state --------------------------------------------------------------------------
     public final List<BrowserTab> normalTabs = new ArrayList<>();
@@ -412,11 +416,16 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackgroundColor(Theme.bg(this));
         siteIcon = new ImageView(this);
-        siteIcon.setScaleType(ImageView.ScaleType.CENTER);
-        siteIcon.setImageDrawable(Icons.get(this, Icons.SEARCH, Theme.icon(this), ICON));
+        siteIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        siteIcon.setPadding(Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13));
+        siteIcon.setImageDrawable(Icons.get(this, Icons.SEARCH, Theme.icon(this), 22));
         siteIcon.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
         siteIcon.setContentDescription("Site info");
         siteIcon.setOnClickListener(v -> onSiteIconTap());
+        siteIcon.setOnLongClickListener(v -> {
+            showSearchEnginePicker();
+            return true;
+        });
         topBar.addView(siteIcon, new LinearLayout.LayoutParams(Ui.dp(this, BAR_H), Ui.dp(this, BAR_H)));
         titleView = new TextView(this);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -426,13 +435,19 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         titleView.setGravity(Gravity.CENTER_VERTICAL);
         titleView.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 8), 0);
         titleView.setOnClickListener(v -> openSearchFromChrome());
+        titleView.setOnLongClickListener(v -> {
+            showTitlebarPopup();
+            return true;
+        });
         topBar.addView(titleView, new LinearLayout.LayoutParams(0, Ui.dp(this, BAR_H), 1f));
         scanIcon = new ImageView(this);
-        scanIcon.setScaleType(ImageView.ScaleType.CENTER);
-        scanIcon.setImageDrawable(Icons.get(this, Icons.SCAN, Theme.icon(this), ICON));
+        scanIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        scanIcon.setPadding(Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13));
+        scanIcon.setImageDrawable(Icons.get(this, Icons.SCAN, Theme.icon(this), 22));
         scanIcon.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
         scanIcon.setContentDescription("Scan QR code");
-        scanIcon.setOnClickListener(v -> startActivity(new Intent(this, QrScanActivity.class)));
+        scanIcon.setOnClickListener(v -> onRightAction());
+        scanIcon.setOnLongClickListener(v -> true);
         topBar.addView(scanIcon, new LinearLayout.LayoutParams(Ui.dp(this, BAR_H), Ui.dp(this, BAR_H)));
         root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -441,24 +456,30 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         navBar.setOrientation(LinearLayout.HORIZONTAL);
         navBar.setBackgroundColor(Theme.chrome(this));
         backBtn = navButton(Icons.BACK, "Go back", v -> goBackTab());
+        backBtn.setOnLongClickListener(v -> runLongPressKey(Prefs.get(this).keyBack()));
         fwdBtn = navButton(Icons.FORWARD, "Go forward", v -> goForwardTab());
+        fwdBtn.setOnLongClickListener(v -> runLongPressKey(Prefs.get(this).keyForward()));
         homeBtn = navButton(Icons.HOME, "Home", v -> goHome());
+        homeBtn.setOnLongClickListener(v -> runLongPressKey(Prefs.get(this).keyHome()));
         tabBtn = new FrameLayout(this);
         tabIcon = new ImageView(this);
-        tabIcon.setImageDrawable(Icons.get(this, Icons.TAB, Theme.icon(this), ICON));
-        tabBtn.addView(tabIcon, new FrameLayout.LayoutParams(Ui.dp(this, ICON), Ui.dp(this, ICON), Gravity.CENTER));
+        tabIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        tabIcon.setImageDrawable(Icons.get(this, Icons.TAB, Theme.icon(this), 22));
+        tabBtn.addView(tabIcon, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
         tabCountView = new TextView(this);
-        tabCountView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tabCountView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tabCountView.setTextColor(Theme.icon(this));
         tabCountView.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
         tabCountView.setGravity(Gravity.CENTER);
         tabCountView.setIncludeFontPadding(false);
         tabBtn.addView(tabCountView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        tabBtn.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        tabBtn.setBackground(Ui.rippleRound(this, Theme.ripple(this), Ui.dp(this, 24)));
         tabBtn.setContentDescription("Tabs");
         tabBtn.setOnClickListener(v -> toggleTabPanel());
+        tabBtn.setOnLongClickListener(v -> runLongPressKey(Prefs.get(this).keyTab()));
         navBar.addView(tabBtn, new LinearLayout.LayoutParams(0, Ui.dp(this, BAR_H), 1f));
         menuBtn = navButton(Icons.MENU, "Menu", v -> toggleMenu());
+        menuBtn.setOnLongClickListener(v -> runLongPressKey(Prefs.get(this).keyMenu()));
         root.addView(navBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // fullscreen video container
@@ -489,13 +510,142 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     private ImageView navButton(int icon, String desc, View.OnClickListener l) {
         ImageView iv = new ImageView(this);
-        iv.setScaleType(ImageView.ScaleType.CENTER);
-        iv.setImageDrawable(Icons.get(this, icon, Theme.icon(this), ICON));
-        iv.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setPadding(Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13));
+        iv.setImageDrawable(Icons.get(this, icon, Theme.icon(this), 22));
+        iv.setBackground(Ui.rippleRound(this, Theme.ripple(this), Ui.dp(this, 24)));
         iv.setContentDescription(desc);
         iv.setOnClickListener(l);
         navBar.addView(iv, new LinearLayout.LayoutParams(0, Ui.dp(this, BAR_H), 1f));
         return iv;
+    }
+
+    private boolean runLongPressKey(int actionId) {
+        if (actionId > 0) {
+            if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
+            if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
+            Features.run(this, actionId);
+        }
+        return true;
+    }
+
+    private String clipboardText() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) return "";
+            ClipData clip = cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return "";
+            CharSequence cs = clip.getItemAt(0).getText();
+            return cs == null ? "" : cs.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private void copyText(String text) {
+        if (text == null) text = "";
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("text", text));
+        } catch (Throwable ignored) {
+        }
+        Ui.toast(this, "Copied");
+    }
+
+    private void showSearchEnginePicker() {
+        List<Engines.Engine> list = Engines.ordered();
+        String[] names = new String[list.size()];
+        int checked = -1;
+        int current = Prefs.get(this).searchEngine();
+        for (int i = 0; i < list.size(); i++) {
+            names[i] = list.get(i).name;
+            if (list.get(i).id == current) checked = i;
+        }
+        Dialogs.build(this).title("Search engine").items(names, checked, idx -> {
+            Prefs.get(this).setSearchEngine(list.get(idx).id);
+        }).show();
+    }
+
+    private void showTitlebarPopup() {
+        if (titlePopup != null && titlePopup.isShowing()) {
+            titlePopup.dismiss();
+            return;
+        }
+        BrowserTab t = currentTab();
+        if (t == null) return;
+        boolean home = t.isHome();
+        String url = home || t.currentUrl() == null ? "" : t.currentUrl();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
+        box.setBackground(Ui.round(Theme.panel(this), Ui.dp(this, 24)));
+
+        if (!url.isEmpty()) {
+            addPopupItem(box, "Copy", v -> {
+                if (titlePopup != null) titlePopup.dismiss();
+                copyText(url);
+            });
+        }
+        addPopupItem(box, "Paste", v -> {
+            if (titlePopup != null) titlePopup.dismiss();
+            String text = clipboardText();
+            if (!text.isEmpty()) {
+                if (searchOverlay.isShowing()) searchOverlay.hide();
+                searchOverlay.show(text, true);
+            }
+        });
+        addPopupItem(box, "Paste & Go", v -> {
+            if (titlePopup != null) titlePopup.dismiss();
+            pasteAndGo();
+        });
+
+        PopupWindow pw = new PopupWindow(box, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        pw.setOutsideTouchable(true);
+        pw.setAnimationStyle(R.style.Anim_Jump_Dialog);
+        pw.setElevation(Ui.dp(this, 8));
+        titlePopup = pw;
+        box.measure(View.MeasureSpec.makeMeasureSpec(Ui.screenWidth(this) - Ui.dp(this, 12), View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(Ui.screenHeight(this), View.MeasureSpec.AT_MOST));
+        int ph = box.getMeasuredHeight();
+        int x = Ui.dp(this, 6);
+        boolean topHalf = topBar.getTop() + topBar.getHeight() / 2 < root.getHeight() / 2;
+        int y = topHalf ? topBar.getBottom() : topBar.getTop() - ph;
+        pw.showAtLocation(root, Gravity.TOP | Gravity.START, x, Math.max(0, y));
+    }
+
+    private void addPopupItem(LinearLayout box, String label, View.OnClickListener click) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tv.setTextColor(Theme.text(this));
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        tv.setSingleLine(true);
+        tv.setClickable(true);
+        tv.setOnClickListener(click);
+        box.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 48)));
+    }
+
+    private void pasteAndGo() {
+        String raw = clipboardText().trim();
+        if (raw.isEmpty()) return;
+        List<String> urls = new ArrayList<>();
+        for (String w : raw.split("\s+")) {
+            String tok = w.trim();
+            while (tok.endsWith(".") || tok.endsWith(",") || tok.endsWith(";")) tok = tok.substring(0, tok.length() - 1);
+            if (tok.isEmpty()) continue;
+            if (tok.startsWith("http://") || tok.startsWith("https://") || Urls.isAddress(tok)) {
+                if (!urls.contains(tok)) urls.add(tok);
+            }
+        }
+        if (urls.size() > 1) {
+            Dialogs.build(this).title("Open link").items(urls.toArray(new String[0]), -1, idx -> loadOrSearch(urls.get(idx), false)).show();
+            return;
+        }
+        String target = urls.size() == 1 ? urls.get(0) : raw;
+        loadOrSearch(target, false);
     }
 
     private LinearLayout buildFindBar() {
@@ -575,11 +725,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             View c = navBar.getChildAt(i);
             if (c instanceof ImageView) {
                 int id = c == backBtn ? Icons.BACK : c == fwdBtn ? Icons.FORWARD : c == homeBtn ? Icons.HOME : c == menuBtn ? Icons.MENU : Icons.TAB;
-                ((ImageView) c).setImageDrawable(Icons.get(this, id, Theme.icon(this), ICON));
+                ((ImageView) c).setImageDrawable(Icons.get(this, id, Theme.icon(this), 22));
             }
         }
-        tabIcon.setImageDrawable(Icons.get(this, Icons.TAB, Theme.icon(this), ICON));
-        scanIcon.setImageDrawable(Icons.get(this, Icons.SCAN, Theme.icon(this), ICON));
+        tabIcon.setImageDrawable(Icons.get(this, Icons.TAB, Theme.icon(this), 22));
+        actionMode = -1;
+        updateActionIcon(currentTab());
         for (BrowserTab t : allTabs()) {
             try {
                 t.web.setBackgroundColor(Theme.bg(this));
@@ -710,8 +861,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         findBar.setLayoutParams(flp);
 
         if (tabPanel != null) {
-            tabPanel.setBottomOffset(bottomChrome);
-            tabPanel.setDimInsets(topChrome, bottomChrome);
+            tabPanel.setInsets(topChrome, bottomChrome);
+        }
+        if (searchOverlay != null) {
+            searchOverlay.setInsets(statusBarInset, Math.max(imeInset, navInset));
         }
     }
 
@@ -898,8 +1051,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             else if (cu.startsWith(BrowserTab.INTERNAL_BASE) || t.isInternal || cu.startsWith("file://") || cu.startsWith("jump://")) ic = Icons.GLOBE;
             else if (cu.startsWith("https://")) ic = Icons.LOCK;
             else ic = Icons.INFO;
-            siteIcon.setImageDrawable(Icons.get(this, ic, Theme.icon(this), ICON));
+            siteIcon.setImageDrawable(Icons.get(this, ic, Theme.icon(this), 22));
         }
+        updateActionIcon(t);
         if (progressBar != null) {
             if (t.loading) {
                 progressBar.setVisibility(View.VISIBLE);
@@ -914,15 +1068,43 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         BrowserTab t = currentTab();
         if (t == null) return;
         if (t.isHome()) {
+            if (tabPanel.isShowing()) tabPanel.dismiss();
+            if (menuSheet.isShowing()) menuSheet.dismiss();
             searchOverlay.show("", false);
             return;
         }
         SiteSheets.showSiteInfo(this, t);
     }
 
+    private void updateActionIcon(BrowserTab t) {
+        if (scanIcon == null || t == null) return;
+        int mode = t.loading ? 2 : (t.isHome() ? 0 : 1);
+        if (mode == actionMode && scanIcon.getDrawable() != null) return;
+        actionMode = mode;
+        int icon = mode == 2 ? Icons.CLOSE : mode == 0 ? Icons.SCAN : Icons.RELOAD;
+        String desc = mode == 2 ? "Stop" : mode == 0 ? "Scan QR code" : "Reload";
+        scanIcon.setImageDrawable(Icons.get(this, icon, Theme.icon(this), 22));
+        scanIcon.setContentDescription(desc);
+    }
+
+    private void onRightAction() {
+        BrowserTab t = currentTab();
+        if (t == null) return;
+        if (actionMode == 2) {
+            t.stopLoading();
+            updateChrome();
+        } else if (actionMode == 0) {
+            startActivity(new Intent(this, QrScanActivity.class));
+        } else {
+            t.reload();
+        }
+    }
+
     private void openSearchFromChrome() {
         BrowserTab t = currentTab();
         if (t == null) return;
+        if (tabPanel.isShowing()) tabPanel.dismiss();
+        if (menuSheet.isShowing()) menuSheet.dismiss();
         String initial = t.isHome() ? "" : t.currentUrl();
         searchOverlay.show(initial, true);
     }
@@ -1035,44 +1217,78 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void onLongPress(int index) {
         List<BrowserTab> list = space();
         if (index < 0 || index >= list.size()) return;
-        Dialogs.build(this).title(list.get(index).title).sheet().rows(java.util.Arrays.asList(
-                new Dialogs.Row(Icons.CLOSE, "Close tab"),
-                new Dialogs.Row(Icons.CLOSE, "Close other tabs"),
-                new Dialogs.Row(Icons.CLOSE, "Close tabs to the bottom"),
-                new Dialogs.Row(Icons.CLOSE, "Close tabs to the top"),
-                new Dialogs.Row(Icons.COPY, "Duplicate tab")
-        ), which -> {
-            if (which == 0) {
-                onClose(index);
-            } else if (which == 1) {
-                BrowserTab keep = list.get(index);
-                for (int i = list.size() - 1; i >= 0; i--) {
-                    if (i != index) {
-                        list.get(i).destroy();
-                        list.remove(i);
+        final BrowserTab tab = list.get(index);
+        final String url = tab.loaded ? tab.currentUrl() : tab.pendingUrl;
+        final boolean home = url == null || "about:home".equals(url);
+        List<Dialogs.Row> rows = new ArrayList<>();
+        final List<Integer> codes = new ArrayList<>();
+        if (list.size() > 1) {
+            rows.add(new Dialogs.Row(Icons.CLOSE, "Close all tabs"));
+            codes.add(0);
+            rows.add(new Dialogs.Row(Icons.CLOSE, "Close other tabs"));
+            codes.add(1);
+        }
+        if (index > 0 && index < list.size() - 1) {
+            rows.add(new Dialogs.Row(Icons.CLOSE, "Close tabs to the top"));
+            codes.add(2);
+            rows.add(new Dialogs.Row(Icons.CLOSE, "Close tabs to the bottom"));
+            codes.add(3);
+        }
+        if (Urls.isHttp(url)) {
+            rows.add(new Dialogs.Row(Icons.COPY, "Duplicate tab"));
+            codes.add(4);
+        }
+        if (!home) {
+            rows.add(new Dialogs.Row(Icons.COPY, "Copy link"));
+            codes.add(5);
+        }
+        if (rows.isEmpty()) return;
+        Dialogs.build(this).title(tab.title == null || tab.title.isEmpty() ? Urls.displayUrl(url) : tab.title)
+                .sheet().rows(rows, which -> {
+                    int code = codes.get(which);
+                    List<BrowserTab> curList = space();
+                    if (code == 0) {
+                        for (BrowserTab bt : new ArrayList<>(curList)) {
+                            bt.destroy();
+                            curList.remove(bt);
+                        }
+                        currentTabHolder = null;
+                        if (tabPanel.isShowing()) tabPanel.dismiss();
+                        newTab("about:home", inIncognito, true);
+                    } else if (code == 1) {
+                        BrowserTab keep = tab;
+                        for (int i = curList.size() - 1; i >= 0; i--) {
+                            if (curList.get(i) != keep) {
+                                curList.get(i).destroy();
+                                curList.remove(i);
+                            }
+                        }
+                        currentTabHolder = null;
+                        selectTab(0);
+                        if (tabPanel.isShowing()) tabPanel.show(space(), 0);
+                    } else if (code == 2) {
+                        for (int i = index - 1; i >= 0; i--) {
+                            curList.get(i).destroy();
+                            curList.remove(i);
+                        }
+                        currentTabHolder = null;
+                        if (tabPanel.isShowing()) tabPanel.dismiss();
+                        selectTab(0);
+                    } else if (code == 3) {
+                        for (int i = curList.size() - 1; i > index; i--) {
+                            curList.get(i).destroy();
+                            curList.remove(i);
+                        }
+                        currentTabHolder = null;
+                        selectTab(Math.min(index, curList.size() - 1));
+                        if (tabPanel.isShowing()) tabPanel.show(space(), Math.max(0, currentIndex()));
+                    } else if (code == 4) {
+                        if (tabPanel.isShowing()) tabPanel.dismiss();
+                        newTab(url, inIncognito, true);
+                    } else if (code == 5) {
+                        copyText(url);
                     }
-                }
-                currentTabHolder = null;
-                selectTab(0);
-            } else if (which == 2) {
-                for (int i = index - 1; i >= 0; i--) {
-                    list.get(i).destroy();
-                    list.remove(i);
-                }
-                currentTabHolder = null;
-                selectTab(Math.min(index, list.size() - 1));
-            } else if (which == 3) {
-                for (int i = list.size() - 1; i > index; i--) {
-                    list.get(i).destroy();
-                    list.remove(i);
-                }
-                currentTabHolder = null;
-                selectTab(Math.min(index, list.size() - 1));
-            } else {
-                newTab(list.get(index).loaded ? list.get(index).currentUrl() : list.get(index).pendingUrl, inIncognito, true);
-            }
-            if (tabPanel.isShowing() && !space().isEmpty()) tabPanel.show(space(), Math.max(0, currentIndex()));
-        }).show();
+                }).show();
     }
 
     // ---- SearchOverlay.Listener ---------------------------------------------------------
@@ -1158,6 +1374,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                     progressBar.setVisibility(View.VISIBLE);
                     progressBar.setProgress(Math.max(5, p));
                 }
+                updateActionIcon(tab);
             }
         });
     }
