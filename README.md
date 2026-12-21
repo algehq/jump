@@ -62,7 +62,8 @@ lightweight local HTML.
 - Home page with the Jump logo, pill search bar, favorites grid, swipe-down search gesture
   and inline suggestions.
 - Paged 5×2 action menu sheet with page dots, exit and collapse buttons, and state-aware
-  labels.
+  labels. Bookmarks, History, Downloads and Saved pages are generated in-app pages that
+  open in a new tab rather than replacing the current page.
 - Link/image context actions, find in page, reader mode, view source, save page, print/PDF,
   add to home screen, share, open with, full-screen, orientation, text size and game mode.
 - Per-site settings for desktop mode, JavaScript, ad blocking, images and cookies.

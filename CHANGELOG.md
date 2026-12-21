@@ -14,6 +14,12 @@ versioning).
   while interior button boundaries stay square. The 1dp gray border is drawn as a
   foreground outline so it remains crisp above pressed/hover highlights.
 
+### Changed
+- Opening Bookmarks, History, Downloads or Saved pages now opens the internal page in
+  a new tab instead of replacing the current tab, while keeping them as generated web
+  pages. This applies from the main menu, long-press shortcuts, the home logo and
+  internal links, and respects the current incognito mode.
+
 ## [0.3.0] — 2026-12-21
 
 ### Added

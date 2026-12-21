@@ -1499,6 +1499,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     @Override
+    public void openInternalPage(String url) {
+        ui.post(() -> newTab(url, inIncognito, true));
+    }
+
+    @Override
     public void openSearch(BrowserTab tab, String query, boolean fromAddressBar) {
         ui.post(() -> {
             if (tab != currentTab()) selectTab(tab);

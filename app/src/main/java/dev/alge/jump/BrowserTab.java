@@ -52,6 +52,8 @@ public final class BrowserTab {
 
         void onInternalAction(BrowserTab tab, String action, String data);
 
+        void openInternalPage(String url);
+
         void openSearch(BrowserTab tab, String query, boolean fromAddressBar);
 
         void requestNewTab(String url, boolean background, boolean incognito, boolean foregroundFromWindow, Message resultMsg);
@@ -691,6 +693,10 @@ public final class BrowserTab {
             }
             if (target.startsWith("jump://reader")) {
                 web.loadUrl(target);
+                return true;
+            }
+            if (InternalPages.opensInNewTab(target)) {
+                host.openInternalPage(target);
                 return true;
             }
             if (InternalPages.handles(target)) {

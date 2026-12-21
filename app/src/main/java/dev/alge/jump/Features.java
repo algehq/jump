@@ -192,12 +192,8 @@ public final class Features {
     }
 
     private static void openInternal(MainActivity a, BrowserTab tab, String url) {
-        if (tab == null) {
-            a.newTab(url, false, true);
-            return;
-        }
         if (a.findVisible) a.hideFindBar();
-        tab.load(url);
+        a.newTab(url, a.inIncognito, true);
     }
 
     // ---- bookmarks / favorites ----------------------------------------------------------

@@ -23,19 +23,32 @@ public final class InternalPages {
         SOURCES.put(id, html);
     }
 
+    private static String normalize(String target) {
+        return target.replace("v://", "jump://").replace("via://", "jump://")
+                .replace("about:bookmarks", "jump://bookmarks").replace("about:links", "jump://bookmarks")
+                .replace("about:downloads", "jump://downloader");
+    }
+
     public static boolean handles(String target) {
         if (target == null) return false;
-        String t = target.replace("v://", "jump://").replace("about:bookmarks", "jump://bookmarks")
-                .replace("about:links", "jump://bookmarks").replace("about:downloads", "jump://downloader");
+        String t = normalize(target);
         return t.startsWith("jump://bookmarks") || t.startsWith("jump://favorites") || t.startsWith("jump://history")
                 || t.startsWith("jump://downloader") || t.startsWith("jump://offline") || t.startsWith("jump://res")
                 || t.startsWith("jump://log") || t.startsWith("jump://source");
     }
 
+    /** Hub pages (bookmarks, history, downloads, saved pages) open in a fresh tab. */
+    public static boolean opensInNewTab(String target) {
+        if (target == null) return false;
+        String t = normalize(target);
+        return t.startsWith("jump://bookmarks") || t.startsWith("jump://favorites")
+                || t.startsWith("jump://history") || t.startsWith("jump://downloader")
+                || t.startsWith("jump://downloads") || t.startsWith("jump://offline")
+                || t.startsWith("jump://saved");
+    }
+
     public static String toInternalUrl(String target) {
-        String t = target.replace("v://", "jump://").replace("about:bookmarks", "jump://bookmarks")
-                .replace("about:links", "jump://bookmarks").replace("about:downloads", "jump://downloader");
-        String rest = t.substring("jump://".length());
+        String rest = normalize(target).substring("jump://".length());
         return BrowserTab.INTERNAL_BASE + rest;
     }
 
@@ -153,13 +166,15 @@ public final class InternalPages {
                 return;
             }
             if (act.startsWith("jump://bookmarks") || act.equals("about:bookmarks") || act.equals("about:links")) {
-                tab.load("jump://bookmarks");
+                a.newTab("jump://bookmarks", a.inIncognito, true);
+            } else if (act.startsWith("jump://favorites")) {
+                a.newTab("jump://favorites", a.inIncognito, true);
             } else if (act.startsWith("jump://history")) {
-                tab.load("jump://history");
-            } else if (act.startsWith("jump://downloader") || act.equals("about:downloads")) {
-                tab.load("jump://downloader");
-            } else if (act.startsWith("jump://offline")) {
-                tab.load("jump://offline");
+                a.newTab("jump://history", a.inIncognito, true);
+            } else if (act.startsWith("jump://downloader") || act.startsWith("jump://downloads") || act.equals("about:downloads")) {
+                a.newTab("jump://downloader", a.inIncognito, true);
+            } else if (act.startsWith("jump://offline") || act.startsWith("jump://saved")) {
+                a.newTab("jump://offline", a.inIncognito, true);
             } else if (act.startsWith("jump://log")) {
                 tab.load("jump://log");
             } else if (act.startsWith("jump://res")) {

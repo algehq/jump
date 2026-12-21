@@ -90,6 +90,9 @@ separately because R8 can break reflection/bridge paths.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.
 - Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
   contrast and accent colour.
+- Bookmarks, History, Downloads and Saved pages open in a new tab (menu, long-press
+  shortcut and home logo), leaving the current tab's page intact; they stay generated
+  in-app web pages rather than native screens.
 - Back stack: overlays dismiss before page back; double-back exits.
 - Release APK installs, launches and bridge actions still work.
 
