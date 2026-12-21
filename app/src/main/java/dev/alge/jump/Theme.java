@@ -50,14 +50,20 @@ public final class Theme {
     }
 
     public static int subText(Context c) {
-        return isNight(c) ? 0xFF9E9E9E : 0xFF8A8A8A;
+        return isNight(c) ? 0xFFAAAAAA : 0xFF8A8A8A;
     }
 
     public static int divider(Context c) {
         return isNight(c) ? 0x14FFFFFF : 0x14000000;
     }
 
+    /** Theme accent follows the reference palette (darker in night mode). */
     public static int accent(Context c) {
+        return isNight(c) ? 0xFF617AC1 : 0xFF6F8DE1;
+    }
+
+    /** Fixed accent used by dialog action buttons in both themes. */
+    public static int accentFixed() {
         return 0xFF6F8DE1;
     }
 
@@ -70,7 +76,7 @@ public final class Theme {
     }
 
     public static int fieldBg(Context c) {
-        return isNight(c) ? 0xFF2A2A2C : 0xFFEFEFEF;
+        return isNight(c) ? 0xFF2D2D2D : 0xFFEFEFEF;
     }
 
     public static int red() {
