@@ -146,6 +146,13 @@ public final class MenuSheet {
         pager.setCurrentItem(0, false);
         buildDots(pages);
         updateDots(0);
+        // Position the sheet fully below the screen before it becomes visible so the first
+        // drawn frame can never flash at its final position.
+        root.animate().cancel();
+        dim.animate().cancel();
+        sheet.animate().cancel();
+        final int startHeight = sheet.getHeight() > 0 ? sheet.getHeight() : Ui.screenHeight(act);
+        sheet.setTranslationY(startHeight);
         root.setVisibility(View.VISIBLE);
         root.setAlpha(1f);
         dim.setAlpha(0f);
@@ -153,7 +160,7 @@ public final class MenuSheet {
         sheet.post(() -> {
             if (!showing) return;
             int h = sheet.getHeight();
-            if (h == 0) h = Ui.dp(act, 250);
+            if (h <= 0) h = startHeight;
             sheet.setTranslationY(h);
             sheet.animate().translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         });
@@ -162,14 +169,17 @@ public final class MenuSheet {
     public void dismiss() {
         if (!showing) return;
         showing = false;
+        sheet.animate().cancel();
+        dim.animate().cancel();
         int h = sheet.getHeight();
-        if (h == 0) h = Ui.dp(act, 250);
+        if (h <= 0) h = Ui.screenHeight(act);
+        final int slideHeight = h;
         dim.animate().alpha(0f).setDuration(180).start();
-        sheet.animate().translationY(h).setDuration(180).setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
+        sheet.animate().translationY(slideHeight).setDuration(180).setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
                 .withEndAction(() -> {
                     if (!showing) {
                         root.setVisibility(View.GONE);
-                        sheet.setTranslationY(0);
+                        sheet.setTranslationY(slideHeight);
                     }
                 }).start();
         listener.onDismiss();
