@@ -102,8 +102,10 @@ separately because R8 can break reflection/bridge paths.
   contrast and accent colour: restrained logo-derived orange (`#C43E18` light /
   `#E06B47` dark) on controls/selection only, with neutral surfaces unchanged.
 - Launcher icon uses the orange squircle kangaroo PNGs (legacy mipmaps + adaptive
-  foreground/background) and the homepage default logo renders `assets/jump_logo.png`
-  as a 96dp square embedded data URI.
+  foreground/background); the homepage default logo uses the compressed wide 5:3
+  `assets/jump_logo.png` (640×384, ~11 KB) rendered at 160×96dp as a data URI. The logo
+  ignores image hit-testing and its homepage anchor is excluded from long-press menus
+  (tapping still opens Bookmarks).
 - Bookmarks, History, Downloads, Saved pages and other internal pages (resources, log,
   source) reuse the current tab only when it is the homepage (no URL loaded); from any
   website or another internal page they open in a new foreground tab, leaving the current

@@ -171,14 +171,17 @@ public final class BrowserTab {
                 int type = r.getType();
                 String extra = r.getExtra();
                 if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE && extra != null) {
-                    host.onContextLink(BrowserTab.this, extra);
+                    if (isHome() && extra.startsWith("data:image/")) return true;
+                    host.onContextImage(BrowserTab.this, extra);
                     return true;
                 }
                 if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE && extra != null) {
+                    if (isHome() && "jump://bookmarks".equals(extra)) return true;
                     host.onContextLink(BrowserTab.this, extra);
                     return true;
                 }
                 if (type == WebView.HitTestResult.IMAGE_TYPE && extra != null) {
+                    if (isHome() && extra.startsWith("data:image/")) return true;
                     host.onContextImage(BrowserTab.this, extra);
                     return true;
                 }

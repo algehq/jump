@@ -86,7 +86,7 @@ public final class HomePage {
         sb.append("#content { position:absolute; max-width:600px; width:100%; }");
         sb.append(".logo { position:relative; display:inline-block; max-width:100%; vertical-align:middle; -webkit-tap-highlight-color:transparent; text-decoration:none; }");
         sb.append(".logo:active::after { content:''; position:absolute; inset:0; border-radius:12px; background:currentColor; opacity:.12; pointer-events:none; }");
-        sb.append(".logo .jump-logo { display:block; width:96px; height:96px; }");
+        sb.append(".logo .jump-logo { display:block; width:160px; height:96px; pointer-events:none; -webkit-user-drag:none; }");
         sb.append(".logo .logo-text { display:inline-block; padding:4px 14px; font-size:46px; font-weight:700; font-style:italic; color:var(--text); letter-spacing:-1px; }");
         sb.append(".logo .logo-html { display:inline-block; color:var(--text); }");
         sb.append(".search_part { display:table; vertical-align:middle; width:90%; max-width:600px; margin:0 auto 20px; padding:0; }");
@@ -149,7 +149,7 @@ public final class HomePage {
             } else {
                 String logoUri = logoDataUri(ctx);
                 if (!logoUri.isEmpty()) {
-                    sb.append("<img class=\"jump-logo\" width=\"96\" height=\"96\" alt=\"\" src=\"").append(logoUri).append("\">");
+                    sb.append("<img class=\"jump-logo\" width=\"160\" height=\"96\" alt=\"\" draggable=\"false\" src=\"").append(logoUri).append("\">");
                 }
             }
             sb.append("</a>");

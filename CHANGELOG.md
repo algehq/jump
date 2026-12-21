@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.7.0] — 2026-12-21
+
+### Changed
+- Homepage default logo now uses the wide 5:3 orange kangaroo banner instead of the
+  square squircle logo. The source 2560×1536 PNG was resized to 640×384 and
+  palette-compressed from ~204 KB to ~11 KB (`assets/jump_logo.png`), then rendered at
+  160×96dp as a data URI with `pointer-events:none` so it keeps its brand orange/white
+  colours under algorithmic darkening.
+
+### Fixed
+- Long-pressing the homepage logo no longer opens a context menu. The old `<img>` inside
+  the bookmarks anchor exposed its base64 data URI to the WebView hit test, which the
+  long-press handler treated as a link; the huge data URI made the sheet slow to open.
+  The homepage logo now ignores image hit-testing and its `jump://bookmarks` anchor is
+  excluded from long-press menus on the homepage (tapping still opens Bookmarks).
+- Image links on other pages now open the image context menu instead of mislabelling
+  the image URL as a link, and `data:` URLs are shown as "Embedded image/data" in
+  sheet headers instead of rendering the full base64 string.
+
 ## [0.6.1] — 2026-12-21
 
 ### Changed

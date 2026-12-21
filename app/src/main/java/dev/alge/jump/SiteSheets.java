@@ -174,8 +174,21 @@ public final class SiteSheets {
     }
 
     // ---- long-press context menus -------------------------------------------------------
+    private static String menuHost(String url) {
+        if (url == null || url.startsWith("data:")) return "";
+        return Urls.domain(url);
+    }
+
+    private static String menuSubtitle(String url) {
+        if (url == null) return "";
+        if (url.startsWith("data:image/")) return "Embedded image";
+        if (url.startsWith("data:")) return "Embedded data";
+        if (url.length() > 160) return url.substring(0, 157) + "...";
+        return url;
+    }
+
     public static void showLinkMenu(MainActivity a, BrowserTab tab, String url) {
-        String host = Urls.domain(url);
+        String host = menuHost(url);
         List<Dialogs.Row> rows = new ArrayList<>();
         rows.add(new Dialogs.Row(Icons.OPEN_TAB, "Open in new tab"));
         rows.add(new Dialogs.Row(Icons.PLUS_CIRCLE, "Open in background"));
@@ -184,7 +197,7 @@ public final class SiteSheets {
         rows.add(new Dialogs.Row(Icons.DOWNLOAD, "Download link"));
         rows.add(new Dialogs.Row(Icons.FAVORITE, "Add to homepage"));
         rows.add(new Dialogs.Row(Icons.EXTERNAL, "Open with"));
-        Dialogs.build(a).title(host.isEmpty() ? "Link" : host).header(url, Icons.LINK).sheet().rows(rows, idx -> {
+        Dialogs.build(a).title(host.isEmpty() ? "Link" : host).header(menuSubtitle(url), Icons.LINK).sheet().rows(rows, idx -> {
             switch (idx) {
                 case 0:
                     a.newTab(url, a.inIncognito, true);
@@ -225,7 +238,7 @@ public final class SiteSheets {
     }
 
     public static void showImageMenu(MainActivity a, BrowserTab tab, String imageUrl) {
-        String host = Urls.domain(imageUrl);
+        String host = menuHost(imageUrl);
         List<Dialogs.Row> rows = new ArrayList<>();
         rows.add(new Dialogs.Row(Icons.OPEN_TAB, "Open image in new tab"));
         rows.add(new Dialogs.Row(Icons.PLUS_CIRCLE, "Open image in background"));
@@ -235,7 +248,7 @@ public final class SiteSheets {
         rows.add(new Dialogs.Row(Icons.SHARE, "Share image link"));
         rows.add(new Dialogs.Row(Icons.SEARCH, "Search by image"));
         rows.add(new Dialogs.Row(Icons.SHIELD, "Mark as ad"));
-        Dialogs.build(a).title(host.isEmpty() ? "Image" : host).header(imageUrl, Icons.IMAGE).sheet().rows(rows, idx -> {
+        Dialogs.build(a).title(host.isEmpty() ? "Image" : host).header(menuSubtitle(imageUrl), Icons.IMAGE).sheet().rows(rows, idx -> {
             switch (idx) {
                 case 0:
                     a.newTab(imageUrl, a.inIncognito, true);

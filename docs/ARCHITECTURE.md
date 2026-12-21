@@ -265,8 +265,10 @@ Home page highlights:
   (90% width, max 600px), 46px search input with overlay trigger, swipe-down gesture
   threshold 88.2px, favorites grid with configurable icon size/radius.
 - Styling uses CSS variables for day/night text, hints and borders; the default Jump logo
-  is the orange squircle kangaroo PNG at `assets/jump_logo.png`, embedded as a base64 data
-  URI and displayed as a 96dp square.
+  is the compressed 640×384 wide 5:3 orange kangaroo banner at `assets/jump_logo.png`,
+  embedded as a base64 data URI and displayed at 160×96dp with `pointer-events:none`.
+  The homepage logo anchor (`jump://bookmarks`) is suppressed from long-press menus, and
+  context-menu sheets shorten/avoid full `data:` URLs in titles and headers.
 - Favorites fall back to a muted pastel tile colour derived deterministically from the URL
   hash when a favicon fails to load.
 - Suggestions are rendered in `.opSug_wpr` and request updates through the bridge.

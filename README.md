@@ -12,7 +12,7 @@ lightweight local HTML.
 
 - **Package:** `dev.alge.jump`
 - **App name:** Jump
-- **Version:** 0.6.1 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 0.7.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **Stack:** Java 17, AndroidX (Core, Fragment, RecyclerView, ViewPager2, WebKit), system
   WebView, ZXing core for QR decoding
 - **SDK:** minSdk 26, targetSdk 36
@@ -61,7 +61,7 @@ lightweight local HTML.
   DuckDuckGo, Baidu, 360, Sogou, Yandex, Yahoo, Startpage and more), custom search URL and a
   full-height multi-line editor animated on expand/collapse. Tapping outside dismisses even
   while the input is focused.
-- Home page with the orange squircle kangaroo Jump logo, pill search bar, favorites grid, swipe-down search gesture
+- Home page with the wide orange kangaroo banner logo, pill search bar, favorites grid, swipe-down search gesture
   and inline suggestions.
 - Downloads manager page with live in-place progress updates, search, category chips (All,
   Documents, Archives, APK, Images, Video, Audio, Others), date groups, per-item actions
@@ -134,7 +134,7 @@ Supply your own `keystore.properties` and signing configuration for a private re
 |------|----------|
 | `app/src/main/java/dev/alge/jump/` | Application source (Java) |
 | `app/src/main/res/drawable/ic_*.xml` | Original 96-unit outline vector icons |
-| `app/src/main/assets/jump_logo.png` | Home-page logo embedded as a data URI |
+| `app/src/main/assets/jump_logo.png` | Compressed homepage banner logo embedded as a data URI |
 | `app/src/main/res/anim/` | Dialog, sheet and page transitions |
 | `app/src/main/java/dev/alge/jump/HomePage.java` | Generated `about:home` page |
 | `app/src/main/java/dev/alge/jump/InternalPages.java` | Generated bookmarks/history/downloads/saved/resources/log/source/error pages |
