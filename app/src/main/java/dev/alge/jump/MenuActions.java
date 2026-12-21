@@ -194,7 +194,7 @@ public final class MenuActions {
             case 12: return Icons.SAVE;
             case 13: return Icons.PAGE;
             case 14: return Icons.TRANSLATE;
-            case 15: return Icons.CODE;
+            case 15: return Icons.SOURCE;
             case 16: return Icons.FULLSCREEN;
             case 17: return Icons.IMAGE;
             case 18: return Icons.RESOURCE;
