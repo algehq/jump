@@ -39,7 +39,8 @@ public final class Inject {
         if (p.dnt()) tab.evaluate("try{Object.defineProperty(navigator,'doNotTrack',{get:function(){return '1'}});}catch(e){}", null);
         if (p.doNotSell()) tab.evaluate("try{Object.defineProperty(navigator,'globalPrivacyControl',{get:function(){return true}});}catch(e){}", null);
         if (p.disableWebRtc()) tab.evaluate("try{window.RTCPeerConnection=undefined;window.webkitRTCPeerConnection=undefined;}catch(e){}", null);
-        // long-press/context menu helpers and reader extraction hook
+        // bridge secret + helper hooks available to every injected script
+        tab.evaluate("window.__JUMP_SECRET__=" + HomePage.jsString(JumpApp.bridgeSecret(c)) + ";", null);
         tab.evaluate(Js.HELPERS, null);
         if (p.getString("site_css", null) == null) {
             // nothing
