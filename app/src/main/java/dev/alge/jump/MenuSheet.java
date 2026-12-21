@@ -66,7 +66,6 @@ public final class MenuSheet {
         float r = Ui.dp(act, 24);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         sheet.setBackground(bg);
-        sheet.setElevation(Ui.dp(act, 16));
         sheet.setClickable(true);
 
         int padTop = Ui.dp(act, 10);
@@ -177,7 +176,7 @@ public final class MenuSheet {
             d.setLayoutParams(lp);
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
-            g.setColor(0xFF5A5A5A);
+            g.setColor(Theme.isNight(act) ? 0xFF4A4A4A : 0xFFC9C9C9);
             d.setBackground(g);
             dots.addView(d);
         }
@@ -187,7 +186,7 @@ public final class MenuSheet {
         for (int i = 0; i < dots.getChildCount(); i++) {
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
-            g.setColor(i == selected ? Theme.icon(act) : 0xFF4A4A4A);
+            g.setColor(i == selected ? Theme.icon(act) : (Theme.isNight(act) ? 0xFF4A4A4A : 0xFFC9C9C9));
             dots.getChildAt(i).setBackground(g);
         }
     }
@@ -230,8 +229,7 @@ public final class MenuSheet {
                     int id = ids.get(idx);
                     MenuActions.Item item = MenuActions.item(act, id, state);
                     ImageView iv = new ImageView(act);
-                    int tint = item.checked ? Theme.accent(act) : Theme.icon(act);
-                    iv.setImageDrawable(Icons.get(act, item.icon, tint, 24));
+                    iv.setImageDrawable(Icons.get(act, item.icon, Theme.icon(act), 24));
                     iv.setScaleType(ImageView.ScaleType.CENTER);
                     LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24));
                     ilp.topMargin = 0;

@@ -2,6 +2,8 @@ package dev.alge.jump;
 
 import android.content.Context;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Locale;
 
@@ -157,10 +159,9 @@ public final class HomePage {
             List<Data.Bookmark> favs = Data.get(ctx).favorites();
             if (!favs.isEmpty()) {
                 sb.append("<div id=\"bookmark_part\"><div id=\"box_container\">");
-                int[] palette = {0xFF6F8DE1, 0xFF4CAF93, 0xFFE1A14C, 0xFFD9646B, 0xFF8E6FD8, 0xFF3E9BC9, 0xFFB5763E, 0xFF5C8A57};
                 for (int i = 0; i < favs.size(); i++) {
                     Data.Bookmark b = favs.get(i);
-                    sb.append(tile(b, noIcon, palette[i % palette.length]));
+                    sb.append(tile(b, noIcon, tileColor(b.url)));
                 }
                 sb.append("</div></div>");
             }
@@ -198,6 +199,23 @@ public final class HomePage {
         sb.append("></div><p class=\"url\" aria-hidden=\"true\">").append(escape(Urls.displayUrl(b.url))).append("</p><a href=\"")
                 .append(escape(b.url)).append("\" title=\"").append(escape(b.url)).append("\"></a></div>");
         return sb.toString();
+    }
+
+    /** Fallback tile colour: deterministic muted pastel derived from the site URL. */
+    public static int tileColor(String url) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("MD5");
+            byte[] d = md.digest((url == null ? "" : url).getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : d) hex.append(String.format("%02x", b));
+            String h = hex.toString();
+            int r = Integer.parseInt(h.substring(0, 3), 16) % 128 + 90;
+            int g = Integer.parseInt(h.substring(h.length() / 2 - 3, h.length() / 2), 16) % 128 + 90;
+            int b = Integer.parseInt(h.substring(h.length() - 3), 16) % 128 + 90;
+            return 0xFF000000 | (r << 16) | (g << 8) | b;
+        } catch (Throwable t) {
+            return 0xFF6F8DE1;
+        }
     }
 
     private static String escape(String s) {

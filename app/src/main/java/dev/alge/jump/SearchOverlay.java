@@ -1,15 +1,14 @@
 package dev.alge.jump;
 
 import android.app.Activity;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
-import android.text.TextWatcher;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -19,7 +18,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,7 +27,6 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,9 +35,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Native search page: engine button, search/URL field, live suggestions under the field and the
- * search-engine toolbar at the bottom. Opens from the home search bar, the address bar, or
- * jump://search?q=...
+ * Native search page matching the reference: rounded search pill at the top (search-engine
+ * icon, field, expand icon, chevron submit), monochrome live suggestions below and the
+ * previous page tinted beneath a scrim. Tapping outside the pill cancels.
  */
 public final class SearchOverlay {
     public interface Listener {
@@ -55,11 +52,11 @@ public final class SearchOverlay {
     private final LinearLayout content;
     private final LinearLayout header;
     private final FrameLayout engineBtn;
-    private final TextView engineLetter;
     private final EditText input;
+    private final ImageView expandBtn;
     private final ImageView actionBtn;
+    private final ScrollView scroll;
     private final LinearLayout suggestions;
-    private final LinearLayout engineBar;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private Runnable pending;
@@ -67,16 +64,16 @@ public final class SearchOverlay {
     private int engineId;
     private boolean showing;
     private boolean programmatic;
+    private boolean expanded;
 
     public SearchOverlay(Activity act, FrameLayout host, Listener listener) {
         this.act = act;
         this.listener = listener;
         root = new FrameLayout(act);
         root.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.setBackgroundColor(Theme.bg(act));
         root.setVisibility(View.GONE);
         root.setClickable(true);
-        root.setElevation(Ui.dp(act, 24));
+        root.setOnClickListener(v -> cancel());
 
         content = new LinearLayout(act);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -86,21 +83,16 @@ public final class SearchOverlay {
         header = new LinearLayout(act);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(Ui.dp(act, 4), 0, Ui.dp(act, 4), 0);
-        content.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 48)));
+        header.setClickable(true);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 48));
+        content.addView(header, hlp);
 
         engineBtn = new FrameLayout(act);
         engineBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
-        engineBtn.setClickable(true);
-        TextView circle = new TextView(act);
-        circle.setGravity(Gravity.CENTER);
-        circle.setTextColor(0xFFFFFFFF);
-        circle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        circle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        int cs = Ui.dp(act, 28);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(cs, cs, Gravity.CENTER);
-        engineBtn.addView(circle, clp);
-        engineLetter = circle;
+        engineBtn.setContentDescription("Search engine");
+        ImageView searchIcon = new ImageView(act);
+        searchIcon.setImageDrawable(Icons.get(act, Icons.SEARCH, Theme.icon(act), 24));
+        engineBtn.addView(searchIcon, new FrameLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24), Gravity.CENTER));
         header.addView(engineBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
         engineBtn.setOnClickListener(v -> pickEngine());
 
@@ -108,45 +100,38 @@ public final class SearchOverlay {
         input.setBackground(null);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         input.setTextColor(Theme.text(act));
-        input.setHintTextColor(Theme.subText(act));
-        input.setHint("Search or type URL");
+        input.setHintTextColor(Theme.icon(act));
+        input.setHint("Search");
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        input.setPadding(Ui.dp(act, 6), 0, Ui.dp(act, 6), 0);
+        input.setPadding(Ui.dp(act, 4), 0, Ui.dp(act, 4), 0);
         header.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(act, 48), 1f));
 
+        expandBtn = new ImageView(act);
+        expandBtn.setImageDrawable(Icons.get(act, Icons.EXPAND, Theme.icon(act), 24));
+        expandBtn.setScaleType(ImageView.ScaleType.CENTER);
+        expandBtn.setContentDescription("Expand text");
+        expandBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        header.addView(expandBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+        expandBtn.setOnClickListener(v -> toggleExpand());
+
         actionBtn = new ImageView(act);
-        actionBtn.setImageDrawable(Icons.get(act, Icons.CLOSE, Theme.icon(act), 22));
+        actionBtn.setImageDrawable(Icons.get(act, Icons.FORWARD, Theme.icon(act), 24));
         actionBtn.setScaleType(ImageView.ScaleType.CENTER);
+        actionBtn.setContentDescription("Search");
         actionBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
         header.addView(actionBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
-        actionBtn.setOnClickListener(v -> {
-            if (input.getText().length() > 0) {
-                input.setText("");
-            } else {
-                hide();
-                listener.onDismiss();
-            }
-        });
+        actionBtn.setOnClickListener(v -> submit());
 
-        ScrollView scroll = new ScrollView(act);
+        scroll = new ScrollView(act);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         suggestions = new LinearLayout(act);
         suggestions.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(suggestions);
         content.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        HorizontalScrollView hs = new HorizontalScrollView(act);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.setBackgroundColor(Theme.chrome(act));
-        engineBar = new LinearLayout(act);
-        engineBar.setOrientation(LinearLayout.HORIZONTAL);
-        engineBar.setGravity(Gravity.CENTER_VERTICAL);
-        engineBar.setPadding(Ui.dp(act, 8), 0, Ui.dp(act, 8), 0);
-        hs.addView(engineBar, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(act, 52)));
-        content.addView(hs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 52)));
 
         input.addTextChangedListener(new TextWatcher() {
             @Override
@@ -181,8 +166,7 @@ public final class SearchOverlay {
             } else {
                 bottom = insets.getSystemWindowInsetBottom();
             }
-            header.setPadding(Ui.dp(act, 4), top, Ui.dp(act, 4), 0);
-            header.getLayoutParams().height = top + Ui.dp(act, 48);
+            content.setPadding(Ui.dp(act, 8), top + Ui.dp(act, 4), Ui.dp(act, 8), 0);
             v.setPadding(0, 0, 0, bottom);
             return insets;
         });
@@ -200,8 +184,8 @@ public final class SearchOverlay {
 
     public void show(String initial, boolean selectAll) {
         engineId = Prefs.get(act).searchEngine();
-        updateEngineButton();
-        buildEngineBar();
+        ensureTheme();
+        setExpanded(false);
         showing = true;
         root.setVisibility(View.VISIBLE);
         root.setAlpha(0f);
@@ -229,6 +213,23 @@ public final class SearchOverlay {
         else renderSuggestions(new ArrayList<>());
     }
 
+    private void ensureTheme() {
+        root.setBackgroundColor(0x33999999);
+        boolean night = Theme.isNight(act);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Theme.bg(act));
+        g.setCornerRadius(Ui.dp(act, 24));
+        header.setBackground(g);
+        input.setTextColor(Theme.text(act));
+        input.setHintTextColor(Theme.icon(act));
+    }
+
+    private void cancel() {
+        if (!showing) return;
+        hide();
+        listener.onDismiss();
+    }
+
     public void hide() {
         if (!showing) return;
         showing = false;
@@ -254,9 +255,27 @@ public final class SearchOverlay {
     private void submit() {
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
-        String target = text;
         hide();
-        listener.onSearch(target);
+        listener.onSearch(text);
+    }
+
+    private void toggleExpand() {
+        setExpanded(!expanded);
+        input.requestFocus();
+        input.setSelection(input.getText().length());
+    }
+
+    private void setExpanded(boolean on) {
+        expanded = on;
+        input.setSingleLine(!on);
+        input.setMaxLines(on ? 4 : 1);
+        input.setMinLines(on ? 3 : 1);
+        ViewGroup.LayoutParams lp = header.getLayoutParams();
+        int h = Ui.dp(act, on ? 104 : 48);
+        if (lp.height != h) {
+            lp.height = h;
+            header.setLayoutParams(lp);
+        }
     }
 
     private void pickEngine() {
@@ -276,14 +295,13 @@ public final class SearchOverlay {
                 choice[0] = idx;
             }
         }).show();
-        // custom URL prompt is handled after the dialog closes
         d.dialog().setOnDismissListener(x -> {
             if (choice[0] == list.size()) {
                 Dialogs.build(act).title("Custom search URL").message("Enter the search URL. Use %s where the query goes, or it is appended at the end.")
                         .input("https://example.com/search?q=", Prefs.get(act).searchUrl(), false, text -> {
                             if (text != null && !text.trim().isEmpty()) {
                                 Prefs.get(act).setSearchUrl(text.trim());
-                                showRefresh();
+                                scheduleSuggestions(input.getText().toString());
                             }
                         }).positive("Save", null).negative("Cancel", null).show();
             }
@@ -293,78 +311,7 @@ public final class SearchOverlay {
     private void setEngine(int id) {
         engineId = id;
         Prefs.get(act).setSearchEngine(id);
-        updateEngineButton();
-        buildEngineBar();
         scheduleSuggestions(input.getText().toString());
-    }
-
-    private void showRefresh() {
-        updateEngineButton();
-        scheduleSuggestions(input.getText().toString());
-    }
-
-    private void updateEngineButton() {
-        Engines.Engine e = Engines.byId(engineId);
-        String name = e != null ? e.name : "Custom";
-        int color = e != null ? e.color : Theme.accent(act);
-        engineLetter.setText(name.substring(0, 1).toUpperCase(Locale.ROOT));
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setColor(color);
-        engineLetter.setBackground(g);
-    }
-
-    private List<Integer> engineIds() {
-        List<Integer> out = new ArrayList<>();
-        String dis = Prefs.get(act).searchToolbarDisabled();
-        List<Integer> disabled = Prefs.parseCsv(dis);
-        for (Engines.Engine e : Engines.ordered()) {
-            if (!disabled.contains(e.id)) out.add(e.id);
-        }
-        if (!out.contains(engineId) && Engines.byId(engineId) != null) out.add(0, engineId);
-        return out;
-    }
-
-    private void buildEngineBar() {
-        engineBar.removeAllViews();
-        for (int id : engineIds()) {
-            Engines.Engine e = Engines.byId(id);
-            if (e == null) continue;
-            boolean sel = id == engineId;
-            LinearLayout pill = new LinearLayout(act);
-            pill.setOrientation(LinearLayout.HORIZONTAL);
-            pill.setGravity(Gravity.CENTER_VERTICAL);
-            pill.setPadding(Ui.dp(act, 8), Ui.dp(act, 4), Ui.dp(act, 12), Ui.dp(act, 4));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(Ui.dp(act, 18));
-            bg.setColor(sel ? 0x266F8DE1 : 0x00000000);
-            pill.setBackground(bg);
-            TextView dot = new TextView(act);
-            dot.setText(e.name.substring(0, 1).toUpperCase(Locale.ROOT));
-            dot.setTextColor(0xFFFFFFFF);
-            dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-            dot.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            dot.setGravity(Gravity.CENTER);
-            GradientDrawable cg = new GradientDrawable();
-            cg.setShape(GradientDrawable.OVAL);
-            cg.setColor(e.color);
-            dot.setBackground(cg);
-            pill.addView(dot, new LinearLayout.LayoutParams(Ui.dp(act, 20), Ui.dp(act, 20)));
-            TextView tv = new TextView(act);
-            tv.setText(e.name);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            tv.setTextColor(sel ? Theme.accent(act) : Theme.text(act));
-            tv.setSingleLine(true);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            tlp.leftMargin = Ui.dp(act, 6);
-            pill.addView(tv, tlp);
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(act, 36));
-            plp.leftMargin = Ui.dp(act, 2);
-            plp.rightMargin = Ui.dp(act, 2);
-            pill.setLayoutParams(plp);
-            pill.setOnClickListener(v -> setEngine(id));
-            engineBar.addView(pill);
-        }
     }
 
     private void scheduleSuggestions(String q) {
@@ -420,8 +367,8 @@ public final class SearchOverlay {
             row.setPadding(Ui.dp(act, 16), 0, Ui.dp(act, 16), 0);
             row.setBackground(Ui.rippleRect(act, Theme.ripple(act)));
             ImageView ic = new ImageView(act);
-            ic.setImageDrawable(Icons.get(act, Icons.SEARCH, Theme.subText(act), 18));
-            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(act, 18), Ui.dp(act, 18)));
+            ic.setImageDrawable(Icons.get(act, Icons.SEARCH_LIGHT, Theme.icon(act), 20));
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(act, 20), Ui.dp(act, 20)));
             TextView tv = new TextView(act);
             tv.setText(s);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -429,7 +376,7 @@ public final class SearchOverlay {
             tv.setSingleLine(true);
             tv.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.leftMargin = Ui.dp(act, 14);
+            tlp.leftMargin = Ui.dp(act, 16);
             row.addView(tv, tlp);
             row.setOnClickListener(v -> {
                 programmatic = true;

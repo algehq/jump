@@ -186,54 +186,46 @@ public final class InternalPages {
         boolean night = Theme.isNight(ctx);
         String bg = night ? "#121212" : "#ffffff";
         String text = night ? "#dedede" : "#1b1b1b";
-        String sub = night ? "#9e9e9e" : "#6f6f6f";
-        String line = night ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.08)";
-        String field = night ? "#2a2a2c" : "#efefef";
-        String accent = "#6f8de1";
+        String hint = night ? "#aaaaaa" : "#2b2b2b";
+        String border = night ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.1)";
+        String field = night ? "#2d2d2d" : "#efefef";
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"" + (night ? "dark" : "light") + "\">"
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, user-scalable=no\"><title>" + esc(title) + "</title><style>"
-                + ":root{--bg:" + bg + ";--text:" + text + ";--sub:" + sub + ";--line:" + line + ";--field:" + field + ";--accent:" + accent + ";}"
-                + "*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}"
-                + "html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.4;overscroll-behavior-y:none}"
-                + ".top{display:flex;align-items:center;gap:8px;padding:14px 16px 6px 20px}"
-                + ".top h1{font-size:21px;font-weight:700;margin:0;flex:1;letter-spacing:-.2px}"
-                + ".tbtn{appearance:none;border:0;background:transparent;color:var(--text);font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}"
-                + ".tbtn:active{background:rgba(128,128,128,.18)}"
-                + ".tbtn.primary{color:var(--accent);font-weight:600}"
-                + ".tbtn:disabled{opacity:.4}"
-                + ".searchwrap{padding:8px 16px 10px}"
-                + ".search{display:flex;align-items:center;background:var(--field);border-radius:22px;padding:0 14px;height:42px}"
-                + ".search svg{width:18px;height:18px;flex:none;opacity:.65;margin-right:8px}"
-                + ".search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:14px;height:40px}"
-                + ".search input::placeholder{color:var(--sub)}"
-                + ".list{padding-bottom:28px}"
-                + ".item{display:flex;align-items:center;gap:12px;padding:11px 16px 11px 20px;text-decoration:none;color:inherit;position:relative}"
-                + ".item:active{background:rgba(128,128,128,.12)}"
-                + ".item+.item::before{content:'';position:absolute;left:68px;right:0;top:0;height:1px;background:var(--line)}"
-                + ".fav{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff}"
-                + ".ic{width:36px;height:36px;border-radius:50%;background:var(--field);flex:none;display:flex;align-items:center;justify-content:center}"
-                + ".ic svg{width:20px;height:20px}"
+                + ":root{--bg:" + bg + ";--text:" + text + ";--hint:" + hint + ";--border:" + border + ";--field:" + field + ";}"
+                + "*{padding:0;margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}"
+                + "html{min-height:100%;background:var(--bg)}"
+                + "body{min-height:100%;max-width:600px;width:100%;margin:0 auto;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.45;overscroll-behavior-y:none}"
+                + "a{color:inherit;text-decoration:none}"
+                + ".top{display:flex;align-items:center;gap:8px;padding:14px 10px 8px 20px}"
+                + ".top h1{font-size:20px;font-weight:600;margin:0;flex:1}"
+                + ".tbtn{appearance:none;border:0;background:transparent;color:var(--text);font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer}"
+                + ".tbtn:active{background:var(--border)}"
+                + ".searchwrap{padding:4px 16px 10px}"
+                + ".search{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:20px;padding:0 14px;height:40px}"
+                + ".search .ic{width:18px;height:18px;flex:none;color:var(--hint)}"
+                + ".search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:14px;height:38px}"
+                + ".search input::placeholder{color:var(--hint)}"
+                + ".list{padding-bottom:24px}"
+                + ".item{display:flex;align-items:center;padding:0 8px 0 16px;min-height:48px}"
+                + ".item:active{background:var(--border)}"
+                + ".row{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:8px 0;color:inherit;text-decoration:none}"
+                + ".fav{width:24px;height:24px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;color:var(--hint)}"
+                + ".fav svg{width:20px;height:20px;display:block}"
+                + ".fav img{position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:4px;object-fit:cover;background:var(--bg)}"
                 + ".txt{flex:1;min-width:0}"
                 + ".t{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
-                + ".u{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}"
-                + ".u2{font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}"
-                + ".act{appearance:none;border:0;background:transparent;color:var(--sub);width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}"
-                + ".act:active{background:rgba(128,128,128,.2)}"
-                + ".act svg{width:19px;height:19px}"
-                + ".group{padding:16px 20px 6px;font-size:12.5px;font-weight:600;color:var(--sub);letter-spacing:.2px}"
-                + ".empty{padding:90px 24px;text-align:center;color:var(--sub);font-size:14px}"
-                + ".empty .big{font-size:40px;margin-bottom:10px;opacity:.7}"
-                + ".section-head{display:flex;align-items:center;padding:14px 20px 6px;color:var(--sub);font-size:12.5px;font-weight:600;letter-spacing:.2px}"
-                + ".section-head span{flex:1}"
-                + ".del{color:var(--sub)}"
-                + ".toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#333;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}"
-                + ".toast.show{opacity:.95}"
-                + ".fab{position:fixed;right:18px;bottom:22px;width:52px;height:52px;border-radius:18px;background:var(--accent);color:#fff;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}"
-                + ".fab svg{width:24px;height:24px}"
-                + ".prog{height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:6px}"
-                + ".prog i{display:block;height:100%;background:var(--accent)}"
-                + ".chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:8px;background:var(--field);color:var(--sub);margin-left:6px;vertical-align:1px}"
-                + ".pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:14px 18px 40px;color:var(--text)}"
+                + ".u{font-size:12px;color:var(--hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}"
+                + ".act{appearance:none;border:0;background:transparent;color:var(--hint);width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}"
+                + ".act:active{background:var(--border)}"
+                + ".act svg{width:20px;height:20px;display:block}"
+                + ".group{padding:16px 20px 4px;font-size:12px;color:var(--hint)}"
+                + ".section-head{padding:14px 20px 2px;font-size:12px;color:var(--hint)}"
+                + ".empty{padding:70px 20px;text-align:center;color:var(--hint);font-size:14px}"
+                + ".prog{height:2px;background:var(--border);overflow:hidden;margin-top:6px}"
+                + ".prog i{display:block;height:100%;background:var(--hint)}"
+                + ".pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:12px 16px 36px}"
+                + ".toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--field);color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}"
+                + ".toast.show{opacity:1}"
                 + "</style></head><body>" + body
                 + "<div class=\"toast\" id=\"toast\"></div>"
                 + "<script>var __JUMP_SECRET__=" + HomePage.jsString(JumpApp.bridgeSecret(ctx)) + ";"
@@ -245,28 +237,10 @@ public final class InternalPages {
                 + (script == null ? "" : script) + "</script></body></html>";
     }
 
-    private static final String I_STAR = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-.7z\"/></svg>";
-    private static final String I_TRASH = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"/></svg>";
-    private static final String I_EDIT = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h4L19 9l-4-4L4 16zM13 7l4 4\"/></svg>";
-    private static final String I_GLOBE = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18\"/></svg>";
-    private static final String I_CLOCK = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>";
-    private static final String I_DL = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4v11M7 11l5 5 5-5M5 20h14\"/></svg>";
-    private static final String I_PLUS = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>";
-    private static final String I_SEARCH = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5L21 21\"/></svg>";
-    private static final String I_PAGE = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3h8l4 4v14H6zM14 3v4h4\"/></svg>";
-    private static final String I_CLOSE = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
-
-    private static int colorFor(String key) {
-        int h = key == null ? 0 : key.hashCode();
-        int[] palette = {0xFF6F8DE1, 0xFF4CAF93, 0xFFE1A14C, 0xFFD9646B, 0xFF8E6FD8, 0xFF3E9BC9, 0xFFB5763E, 0xFF5C8A57};
-        return palette[Math.floorMod(h, palette.length)];
-    }
-
-    private static String fav(String title, String url) {
-        String t = title == null || title.isEmpty() ? Urls.displayUrl(url) : title;
-        String letter = t.isEmpty() ? "?" : t.substring(0, 1).toUpperCase(Locale.ROOT);
-        int c = colorFor(Urls.siteKey(url));
-        return "<div class=\"fav\" style=\"background:#" + String.format("%06x", c & 0xFFFFFF) + "\">" + esc(letter) + "</div>";
+    private static String fav(String url, String fallbackIcon) {
+        String host = Urls.siteKey(url);
+        String img = host.isEmpty() ? "" : "<img src=\"https://" + esc(host) + "/favicon.ico\" onerror=\"this.style.display='none'\">";
+        return "<span class=\"fav\">" + fallbackIcon + img + "</span>";
     }
 
     // ---- bookmarks ----------------------------------------------------------------------
@@ -276,32 +250,32 @@ public final class InternalPages {
         List<Data.Bookmark> favs = d.favorites();
         StringBuilder body = new StringBuilder();
         body.append("<div class=\"top\"><h1>Bookmarks</h1>");
-        body.append("<button class=\"tbtn primary\" onclick=\"req('add-bookmark')\">New</button></div>");
+        body.append("<button class=\"tbtn\" onclick=\"req('add-bookmark')\">New</button></div>");
         body.append("<div class=\"list\" id=\"list\">");
         if (!favs.isEmpty()) {
-            body.append("<div class=\"section-head\"><span>Favorites</span></div>");
+            body.append("<div class=\"section-head\">Favorites</div>");
             for (Data.Bookmark b : favs) body.append(bookmarkRow(b));
         }
         if (!all.isEmpty()) {
-            body.append("<div class=\"section-head\"><span>Bookmarks</span></div>");
+            body.append("<div class=\"section-head\">Bookmarks</div>");
             for (Data.Bookmark b : all) body.append(bookmarkRow(b));
         }
         if (all.isEmpty() && favs.isEmpty()) {
-            body.append("<div class=\"empty\"><div class=\"big\">&#9734;</div>No bookmarks</div>");
+            body.append("<div class=\"empty\">No bookmarks</div>");
         }
         body.append("</div>");
-        body.append("<button class=\"fab\" onclick=\"req('add-bookmark')\" aria-label=\"Add bookmark\">" + I_PLUS + "</button>");
         return page(ctx, "Bookmarks", body.toString(), "");
     }
 
     private static String bookmarkRow(Data.Bookmark b) {
         String url = b.url == null ? "" : b.url;
         String open = "jump://open?url=" + Uri.encode(url);
-        return "<div class=\"item\"><a href=\"" + esc(open) + "\" style=\"display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none\">"
-                + fav(b.title, url) + "<div class=\"txt\"><div class=\"t\">" + esc(b.title == null || b.title.isEmpty() ? Urls.displayUrl(url) : b.title) + "</div>"
-                + "<div class=\"u\">" + esc(Urls.displayUrl(url)) + (b.fav ? "<span class=\"chip\">Favorite</span>" : "") + "</div></div></a>"
-                + "<button class=\"act\" onclick=\"edit('bookmark'," + b.id + ")\" aria-label=\"Edit\">" + I_EDIT + "</button>"
-                + "<button class=\"act del\" onclick=\"req('delete-bookmark'," + b.id + ",'' + JSON.stringify({url:" + js(url) + ",fav:" + (b.fav ? 1 : 0) + "}))\" aria-label=\"Delete\">" + I_TRASH + "</button></div>";
+        return "<div class=\"item\"><a class=\"row\" href=\"" + esc(open) + "\">"
+                + fav(url, HtmlIcons.STAR) + "<div class=\"txt\"><div class=\"t\">"
+                + esc(b.title == null || b.title.isEmpty() ? Urls.displayUrl(url) : b.title) + "</div>"
+                + "<div class=\"u\">" + esc(Urls.displayUrl(url)) + (b.fav ? " · Favorite" : "") + "</div></div></a>"
+                + "<button class=\"act\" onclick=\"edit('bookmark'," + b.id + ")\" aria-label=\"Edit\">" + HtmlIcons.EDIT + "</button>"
+                + "<button class=\"act\" onclick=\"req('delete-bookmark'," + b.id + ",'' + JSON.stringify({url:" + js(url) + ",fav:" + (b.fav ? 1 : 0) + "}))\" aria-label=\"Delete\">" + HtmlIcons.TRASH + "</button></div>";
     }
 
     // ---- history ------------------------------------------------------------------------
@@ -313,12 +287,12 @@ public final class InternalPages {
         if (!items.isEmpty()) body.append("<button class=\"tbtn\" onclick=\"req('clear-history')\">Clear</button>");
         body.append("</div>");
         if (!items.isEmpty()) {
-            body.append("<div class=\"searchwrap\"><div class=\"search\">").append(I_SEARCH)
-                    .append("<input id=\"q\" placeholder=\"Search history\" oninput=\"filter(this.value)\"></div></div>");
+            body.append("<div class=\"searchwrap\"><div class=\"search\"><span class=\"ic\">").append(HtmlIcons.SEARCH)
+                    .append("</span><input id=\"q\" placeholder=\"Search\" oninput=\"filter(this.value)\"></div></div>");
         }
         body.append("<div class=\"list\" id=\"list\">");
         if (items.isEmpty()) {
-            body.append("<div class=\"empty\"><div class=\"big\">&#128337;</div>No history</div>");
+            body.append("<div class=\"empty\">No history</div>");
         } else {
             String lastGroup = "";
             for (Data.HistoryItem h : items) {
@@ -330,10 +304,10 @@ public final class InternalPages {
                 String url = h.url == null ? "" : h.url;
                 String title = h.title == null || h.title.isEmpty() ? Urls.displayUrl(url) : h.title;
                 body.append("<div class=\"item hist\" data-s=\"").append(esc((title + " " + url).toLowerCase(Locale.ROOT))).append("\">")
-                        .append("<a href=\"").append(esc("jump://open?url=" + Uri.encode(url))).append("\" style=\"display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none\">")
-                        .append(fav(title, url)).append("<div class=\"txt\"><div class=\"t\">").append(esc(title)).append("</div><div class=\"u\">")
+                        .append("<a class=\"row\" href=\"").append(esc("jump://open?url=" + Uri.encode(url))).append("\">")
+                        .append(fav(url, HtmlIcons.CLOCK)).append("<div class=\"txt\"><div class=\"t\">").append(esc(title)).append("</div><div class=\"u\">")
                         .append(esc(Urls.displayUrl(url))).append("</div></div></a>")
-                        .append("<button class=\"act del\" onclick=\"req('delete-history',").append(h.id).append(")\" aria-label=\"Delete\">").append(I_TRASH).append("</button></div>");
+                        .append("<button class=\"act\" onclick=\"req('delete-history',").append(h.id).append(")\" aria-label=\"Delete\">").append(HtmlIcons.TRASH).append("</button></div>");
             }
         }
         body.append("</div>");
@@ -365,7 +339,7 @@ public final class InternalPages {
         if (!items.isEmpty()) body.append("<button class=\"tbtn\" onclick=\"req('clear-downloads')\">Clear</button>");
         body.append("</div><div class=\"list\">");
         if (items.isEmpty()) {
-            body.append("<div class=\"empty\"><div class=\"big\">&#8681;</div>No downloads</div>");
+            body.append("<div class=\"empty\">No downloads</div>");
         } else {
             for (Data.DownloadItem it : items) {
                 String status = it.status == 2 ? "Completed" : it.status == 3 ? "Failed" : it.status == 4 ? "Paused" : "Downloading…";
@@ -374,12 +348,11 @@ public final class InternalPages {
                 String size = formatSize(it.done) + (it.total > 0 ? " / " + formatSize(it.total) : "");
                 body.append("<div class=\"item\">");
                 if (it.status == 2 && it.path != null && !it.path.isEmpty()) {
-                    body.append("<a href=\"jump://openfile?path=").append(Uri.encode(it.path)).append("&mime=").append(Uri.encode(it.mime == null ? "" : it.mime))
-                            .append("\" style=\"display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none\">");
+                    body.append("<a class=\"row\" href=\"jump://openfile?path=").append(Uri.encode(it.path)).append("&mime=").append(Uri.encode(it.mime == null ? "" : it.mime)).append("\">");
                 } else {
-                    body.append("<div style=\"display:flex;align-items:center;gap:12px;flex:1;min-width:0\">");
+                    body.append("<div class=\"row\">");
                 }
-                body.append("<div class=\"ic\">").append(I_DL).append("</div><div class=\"txt\"><div class=\"t\">")
+                body.append("<span class=\"fav\">").append(HtmlIcons.DOWNLOAD).append("</span><div class=\"txt\"><div class=\"t\">")
                         .append(esc(it.title == null || it.title.isEmpty() ? Urls.fileNameFromUrl(it.url) : it.title)).append("</div><div class=\"u\">")
                         .append(esc(status)).append(" &middot; ").append(esc(size)).append("</div>");
                 if (it.status != 2) {
@@ -387,7 +360,7 @@ public final class InternalPages {
                 }
                 body.append("</div>");
                 body.append(it.status == 2 && it.path != null && !it.path.isEmpty() ? "</a>" : "</div>");
-                body.append("<button class=\"act del\" onclick=\"req('delete-download',").append(it.id).append(",{path:").append(js(it.path == null ? "" : it.path)).append(",done:").append(it.status == 2 ? 1 : 0).append("})\" aria-label=\"Delete\">").append(I_TRASH).append("</button></div>");
+                body.append("<button class=\"act\" onclick=\"req('delete-download',").append(it.id).append(",{path:").append(js(it.path == null ? "" : it.path)).append(",done:").append(it.status == 2 ? 1 : 0).append("})\" aria-label=\"Delete\">").append(HtmlIcons.TRASH).append("</button></div>");
             }
         }
         body.append("</div>");
@@ -416,14 +389,14 @@ public final class InternalPages {
         StringBuilder body = new StringBuilder();
         body.append("<div class=\"top\"><h1>Saved pages</h1></div><div class=\"list\">");
         if (files.isEmpty()) {
-            body.append("<div class=\"empty\"><div class=\"big\">&#128196;</div>No saved pages</div>");
+            body.append("<div class=\"empty\">No saved pages</div>");
         } else {
             for (java.io.File f : files) {
                 String name = f.getName().substring(0, f.getName().length() - 5);
-                body.append("<div class=\"item\"><a href=\"jump://savedfile?name=").append(Uri.encode(f.getName())).append("\" style=\"display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none\">")
-                        .append("<div class=\"ic\">").append(I_PAGE).append("</div><div class=\"txt\"><div class=\"t\">").append(esc(name))
+                body.append("<div class=\"item\"><a class=\"row\" href=\"jump://savedfile?name=").append(Uri.encode(f.getName())).append("\">")
+                        .append("<span class=\"fav\">").append(HtmlIcons.PAGE).append("</span><div class=\"txt\"><div class=\"t\">").append(esc(name))
                         .append("</div><div class=\"u\">").append(esc(formatSize(f.length()))).append(" &middot; ").append(esc(new SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(new Date(f.lastModified()))))
-                        .append("</div></div></a><button class=\"act del\" onclick=\"req('delete-saved',0,{name:").append(js(f.getName())).append("})\" aria-label=\"Delete\">").append(I_TRASH).append("</button></div>");
+                        .append("</div></div></a><button class=\"act\" onclick=\"req('delete-saved',0,{name:").append(js(f.getName())).append("})\" aria-label=\"Delete\">").append(HtmlIcons.TRASH).append("</button></div>");
             }
         }
         body.append("</div>");
@@ -435,15 +408,15 @@ public final class InternalPages {
         StringBuilder body = new StringBuilder();
         body.append("<div class=\"top\"><h1>Resources</h1></div><div class=\"list\">");
         if (tab == null || tab.sniffed.isEmpty()) {
-            body.append("<div class=\"empty\"><div class=\"big\">&#128225;</div>This site does not support resource sniffing</div>");
+            body.append("<div class=\"empty\">This site does not support resource sniffing</div>");
         } else {
             for (String[] r : tab.sniffed) {
                 String u = r[0];
                 String t = r.length > 1 ? r[1] : "";
-                body.append("<div class=\"item\"><a href=\"").append(esc("jump://open?url=" + Uri.encode(u))).append("\" style=\"display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none\">")
-                        .append("<div class=\"ic\">").append(I_GLOBE).append("</div><div class=\"txt\"><div class=\"t\">").append(esc(Urls.fileNameFromUrl(u)))
+                body.append("<div class=\"item\"><a class=\"row\" href=\"").append(esc("jump://open?url=" + Uri.encode(u))).append("\">")
+                        .append("<span class=\"fav\">").append(HtmlIcons.GLOBE).append("</span><div class=\"txt\"><div class=\"t\">").append(esc(Urls.fileNameFromUrl(u)))
                         .append("</div><div class=\"u\">").append(esc(t)).append(" &middot; ").append(esc(Urls.displayUrl(u))).append("</div></div></a>")
-                        .append("<a class=\"act\" href=\"").append(esc("jump://download?url=" + Uri.encode(u))).append("\" aria-label=\"Download\">").append(I_DL).append("</a></div>");
+                        .append("<a class=\"act\" href=\"").append(esc("jump://download?url=" + Uri.encode(u))).append("\" aria-label=\"Download\">").append(HtmlIcons.DOWNLOAD).append("</a></div>");
             }
         }
         body.append("</div>");
@@ -471,17 +444,14 @@ public final class InternalPages {
     // ---- error page ---------------------------------------------------------------------
     public static String errorPage(String url, int code, String desc) {
         String u = url == null ? "" : url;
-        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Oops</title><style>"
-                + "*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,system-ui,sans-serif;background:transparent;color:#bcbcbc}"
-                + "@media (prefers-color-scheme: light){html,body{color:#555}}"
-                + ".wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:32px;text-align:center}"
-                + ".face{font-size:64px;line-height:1;margin-bottom:18px;opacity:.85}"
-                + "h1{font-size:20px;margin:0 0 8px;font-weight:600}"
-                + "p{font-size:14px;opacity:.7;margin:0 0 6px;max-width:420px;word-break:break-word}"
-                + ".code{font-size:12px;opacity:.45;margin-top:4px}"
-                + "button{margin-top:26px;border:0;border-radius:22px;padding:11px 26px;font-size:14px;font-weight:600;background:#6f8de1;color:#fff}"
-                + "</style></head><body><div class=\"wrap\"><div class=\"face\">&#128533;</div><h1>Oops</h1>"
-                + "<p>This page could not be loaded.</p><p>" + esc(u) + "</p><p class=\"code\">" + esc(desc) + " (" + code + ")</p>"
-                + "<button onclick=\"location.href=" + js("jump://reload") + "\">Reload</button></div></body></html>";
+        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Error</title><style>"
+                + ":root{--text:#dedede;--hint:#aaa;--border:rgba(255,255,255,.1);}@media (prefers-color-scheme:light){:root{--text:#1b1b1b;--hint:#2b2b2b;--border:rgba(0,0,0,.1);}}"
+                + "*{padding:0;margin:0;box-sizing:border-box}html,body{min-height:100%;background:transparent;font-family:-apple-system,system-ui,sans-serif;color:var(--hint)}"
+                + "body{max-width:600px;margin:auto;text-align:center}"
+                + ".hint{padding:60px 24px;font-size:15px;line-height:1.8em;word-wrap:break-word}"
+                + ".url{color:var(--text)}.code{font-size:12px;opacity:.8}"
+                + "a{display:inline-block;margin-top:16px;padding:8px 18px;border:1px solid var(--border);border-radius:20px;color:var(--text);text-decoration:none;font-size:14px}"
+                + "</style></head><body><div class=\"hint\">This page could not be loaded.<br><span class=\"url\">" + esc(u) + "</span><br><span class=\"code\">" + esc(desc) + " (" + code + ")</span><br>"
+                + "<a href=\"jump://reload\">Reload</a></div></body></html>";
     }
 }
