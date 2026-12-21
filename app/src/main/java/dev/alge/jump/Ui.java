@@ -1,0 +1,222 @@
+package dev.alge.jump;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** Small view/drawing helpers shared by every screen. */
+public final class Ui {
+    private Ui() {
+    }
+
+    public static float density(Context c) {
+        return c.getResources().getDisplayMetrics().density;
+    }
+
+    public static int dp(Context c, float v) {
+        return Math.round(v * density(c));
+    }
+
+    public static int sp(Context c, float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, c.getResources().getDisplayMetrics()));
+    }
+
+    public static GradientDrawable round(int color, float radiusPx) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(color);
+        g.setCornerRadius(radiusPx);
+        return g;
+    }
+
+    public static GradientDrawable roundStroke(int fill, int strokeColor, float strokePx, float radiusPx) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(fill);
+        g.setCornerRadius(radiusPx);
+        if (strokePx > 0) g.setStroke(Math.max(1, Math.round(strokePx)), strokeColor);
+        return g;
+    }
+
+    public static GradientDrawable oval(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        return g;
+    }
+
+    /** Rectangular ripple with unbounded mask. */
+    public static Drawable rippleRect(Context c, int rippleColor) {
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), null,
+                new ColorDrawable(Color.BLACK));
+    }
+
+    /** Ripple clipped to a rounded rectangle. */
+    public static Drawable rippleRound(Context c, int rippleColor, float radiusPx) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.RECTANGLE);
+        mask.setCornerRadius(radiusPx);
+        mask.setColor(Color.BLACK);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), null, mask);
+    }
+
+    /** Ripple clipped to a circle. */
+    public static Drawable rippleCircle(Context c, int rippleColor) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(Color.BLACK);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), null, mask);
+    }
+
+    /** Ripple with a content drawable underneath. */
+    public static Drawable rippleWithContent(Drawable content, int rippleColor, float radiusPx) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.RECTANGLE);
+        mask.setCornerRadius(radiusPx);
+        mask.setColor(Color.BLACK);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
+    }
+
+    public static TextView text(Context c, String s, float spSize, int color) {
+        TextView tv = new TextView(c);
+        tv.setText(s);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, spSize);
+        tv.setTextColor(color);
+        tv.setIncludeFontPadding(false);
+        return tv;
+    }
+
+    public static TextView text(Context c, String s, float spSize, int color, boolean bold) {
+        TextView tv = text(c, s, spSize, color);
+        if (bold) tv.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return tv;
+    }
+
+    public static View line(Context c, int color, int heightPx) {
+        View v = new View(c);
+        v.setBackgroundColor(color);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, heightPx)));
+        return v;
+    }
+
+    public static LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w, h);
+    }
+
+    public static LinearLayout.LayoutParams lpMatch() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    public static LinearLayout.LayoutParams lpMatch(int h) {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h);
+    }
+
+    public static void toast(Context c, String s) {
+        Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_SHORT).show();
+    }
+
+    public static void toastLong(Context c, String s) {
+        Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_LONG).show();
+    }
+
+    /** Draws edge-to-edge and keeps system bars transparent with icon contrast following the palette. */
+    public static void edgeToEdge(Activity a) {
+        Window w = a.getWindow();
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+        } else {
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setBackgroundDrawable(new ColorDrawable(Theme.bg(a)));
+        applySystemBarIcons(a);
+    }
+
+    public static void applySystemBarIcons(Activity a) {
+        Window w = a.getWindow();
+        boolean night = Theme.isNight(a);
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                WindowInsetsController ctl = w.getInsetsController();
+                if (ctl != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctl.setSystemBarsAppearance(night ? 0 : mask, mask);
+                }
+            } catch (Throwable ignored) {
+            }
+        } else {
+            int flags = w.getDecorView().getSystemUiVisibility();
+            if (!night) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            w.getDecorView().setSystemUiVisibility(flags);
+        }
+    }
+
+    public static int statusBarHeight(Context c) {
+        int id = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? c.getResources().getDimensionPixelSize(id) : dp(c, 24);
+    }
+
+    public static int navBarHeight(Context c) {
+        int id = c.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? c.getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    public static int screenWidth(Context c) {
+        return c.getResources().getDisplayMetrics().widthPixels;
+    }
+
+    public static int screenHeight(Context c) {
+        return c.getResources().getDisplayMetrics().heightPixels;
+    }
+
+    public static View spacer(Context c, int w, int h) {
+        View v = new View(c);
+        v.setLayoutParams(new LinearLayout.LayoutParams(w, h));
+        return v;
+    }
+
+    public static int blend(int from, int to, float t) {
+        return Color.argb(
+                (int) (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t),
+                (int) (Color.red(from) + (Color.red(to) - Color.red(from)) * t),
+                (int) (Color.green(from) + (Color.green(to) - Color.green(from)) * t),
+                (int) (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t));
+    }
+
+    public static int parseColor(String s, int def) {
+        try {
+            return Color.parseColor(s);
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
+    public static void setSelectableBackground(View v, float radiusPx, boolean circle) {
+        v.setBackground(circle ? rippleCircle(v.getContext(), Theme.ripple(v.getContext()))
+                : rippleRound(v.getContext(), Theme.ripple(v.getContext()), radiusPx));
+    }
+}
