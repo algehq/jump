@@ -145,6 +145,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Theme.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
         statusBarInset = Ui.statusBarHeight(this);

@@ -13,6 +13,19 @@
         <item name="android:colorAccent">@color/accent</item>
     </style>
 
+    <style name="Theme.Jump.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_light</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowAnimationStyle">@style/Anim.Jump</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+
     <style name="Theme.Jump.Black" parent="@style/Theme.Jump">
         <item name="android:windowBackground">@android:color/black</item>
     </style>

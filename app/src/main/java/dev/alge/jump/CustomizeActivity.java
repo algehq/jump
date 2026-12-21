@@ -33,6 +33,7 @@ public class CustomizeActivity extends FragmentActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Theme.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
         p = Prefs.get(this);

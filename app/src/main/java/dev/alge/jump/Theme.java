@@ -21,6 +21,11 @@ public final class Theme {
         return systemNight(c);
     }
 
+    public static void applyActivityTheme(android.app.Activity a) {
+        boolean night = isNight(a);
+        a.setTheme(night ? R.style.Theme_Jump : R.style.Theme_Jump_Light);
+    }
+
     public static int bg(Context c) {
         return isNight(c) ? 0xFF121212 : 0xFFFFFFFF;
     }
