@@ -39,10 +39,19 @@ lightweight local HTML.
   others/top/bottom, and session restore options (never / always / ask).
 - Incognito space with separate tabs, no history recording and cookies cleared on exit.
 - Four toolbar layouts (Sandwich, toolbar at top, toolbar at bottom, two-row toolbar).
-- Address bar with page title, security/site icon, and QR scan shortcut; tapping the title
-  opens the native search/URL page.
-- Native search page with live suggestions, engine picker (Google, Bing, DuckDuckGo, Baidu,
-  360, Sogou, Yandex, Yahoo, Startpage and more) and custom search URL.
+- Address bar with page title, security/site icon and a context-aware right action: QR
+  scan on the homepage, reload on other pages, stop while loading. Tapping the title opens
+  the native search/URL overlay; long-pressing it opens the Copy / Paste / Paste & Go
+  capsule popup, and long-pressing the site icon picks the default search engine.
+- Long-press shortcuts on the bottom toolbar: back → bookmarks, forward → history,
+  home → downloads, tab → incognito mode, menu → night mode (preference keys `keyback`,
+  `keyforward`, `keyhome`, `keytab`, `keymenu`).
+- Native search overlay that replaces the address bar (48dp row, 16sp text, 22dp icons,
+  full-width 16dp-rounded panel, #40808080 scrim, 240ms fade), with live monochrome
+  suggestions inside the panel, fill-in button, clear button, engine picker (Google, Bing,
+  DuckDuckGo, Baidu, 360, Sogou, Yandex, Yahoo, Startpage and more), custom search URL and a
+  full-height multi-line editor animated on expand/collapse. Tapping outside dismisses even
+  while the input is focused.
 - Home page with the Jump logo, pill search bar, favorites grid, swipe-down search gesture
   and inline suggestions.
 - Paged 5×2 action menu sheet with page dots, exit and collapse buttons, and state-aware
@@ -64,7 +73,12 @@ lightweight local HTML.
 
 ### Look and feel
 - Light and dark palettes with a restrained accent colour and the same row heights, icon
-  sizes and dialog metrics throughout.
+  sizes and dialog metrics throughout. Day mode uses a light activity theme so WebView
+  `prefers-color-scheme` and adaptive sites (e.g. Google) stay light even when the system is
+  in dark mode.
+- Tab panel confined to the page area above the bottom toolbar with 24dp top corners, a
+  12% scrim and a 160ms fade/60dp rise; bottom menu dims the screen by 20% black; navbar
+  buttons use rounded-rectangle ripples.
 - Flat modal tab panel and bottom sheets, circular toggle indicators, scrollable dialogs
   capped to a safe height.
 - Live customization screen for logo style/text, search bar, background, favorites grid and

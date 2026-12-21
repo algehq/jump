@@ -56,14 +56,29 @@ separately because R8 can break reflection/bridge paths.
 ### Manual regression checklist
 
 - Cold start shows the home page with no tab panel open.
-- Tab button opens the flat modal tab panel; tapping outside closes it; tapping the tab
-  button again closes it; switching day/night recreates the activity without reopening it.
+- Tab panel is confined to the page area above the bottom chrome, has 24dp top corners and
+  8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
+  outside/back/the tab button closes it; switching day/night recreates without reopening.
+- Bottom menu dims the whole screen by 20% black; its dismissable area closes on tap.
+- Navbar buttons use the rounded-rectangle (24dp radius) ripple rather than an oval.
+- Top bar right action: scan on homepage, reload on other pages, stop-while-loading; tapping
+  reload/stop works and the icon returns to reload/scan when done.
+- Searching from a non-home page: search panel matches the title bar (48dp row, 16sp text,
+  22dp icons, full width, 16dp corners, top at status bar), fades in/out in 240ms (no
+  fly-in), scrim is #40808080, outside tap cancels even while the field is focused,
+  suggestions live inside the panel and fill-in works, expand opens a full-height animated
+  editor (220ms expand / 180ms collapse) with collapse icon and multi-line text.
+- Long-press shortcuts match the reference: title opens Copy / Paste / Paste & Go popup
+  (rounded capsule below the bar, 220/180ms dialog animation) and site icon opens the engine
+  picker; long-press back=bookmarks, forward=history, home=downloads, tab=incognito,
+  menu=night mode (configurable via `keyback`/`keyforward`/`keyhome`/`keytab`/`keymenu`).
+- Day mode renders sites (including Google) light and night mode dark; WebView colour scheme
+  follows the app theme rather than the system theme.
 - Dialogs have clean rounded corners (no grey halo), are capped in height, scroll when long,
   and use circular toggle indicators.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.
-- Light and dark themes keep consistent chrome, WEBVIEW color-scheme, status/nav icon
+- Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
   contrast and accent colour.
-- Search overlay pill, suggestions, engine picker and cancel-on-outside-tap work.
 - Back stack: overlays dismiss before page back; double-back exits.
 - Release APK installs, launches and bridge actions still work.
 
@@ -75,7 +90,8 @@ separately because R8 can break reflection/bridge paths.
   calls beyond user-triggered actions (search suggestions, page loads, explicit translate).
 - **Stack:** Java 17 + AndroidX primitives + system WebView + ZXing core. Do not introduce
   Kotlin, Compose, bundled engines or native libraries without a strong reason.
-- **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 24dp icon size, 24dp
+- **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 22dp toolbar/search icon
+  content (48dp touch target with 13dp padding, 24dp touch icons elsewhere), 24dp
   dialog/sheet radius and 96-unit vector icon grid. Icons live as `ic_*.xml` vector drawables
   exposed through `Icons`; generated HTML icons live in `HtmlIcons`.
 - **No invented bright colours:** use semantic `Theme` tokens; fallback tiles use the muted
@@ -103,8 +119,21 @@ separately because R8 can break reflection/bridge paths.
 - Use `Ui.dp/sp` helpers; respect insets via `applyInsets`/`applyWindowInsets` listeners.
 - Inject page scripts through `Inject`/`Js` so the bridge secret is always defined.
 
-## Git workflow
+## Git workflow and change discipline (mandatory)
 
+- **Read this file at the start of every task and again before finishing it.**
+- **One issue = one checklist item = one logical commit.** When a message lists several
+  issues, fix, verify, update docs/version/changelog and commit each item before moving to
+  the next one. Never leave multiple completed issues uncommitted and never commit a batch
+  of unrelated fixes in one commit at the end.
+- **Do not defer bookkeeping.** At the start of a user-visible change:
+  1. Bump the version in `app/build.gradle` (`versionName` + `versionCode`) and
+     `JumpApp.VERSION`.
+  2. Add/update the `CHANGELOG.md` entry for that version.
+  3. Update the affected sections of `docs/ARCHITECTURE.md`, `README.md` and this file
+     (metrics, behaviours, regression checklist, conventions) in the same commit series.
+  Include the docs/version/changelog update with the functional commit (or a housekeeping
+  commit immediately before it), not in a catch-up commit long after the code.
 - Commit incrementally in small logical commits; don't mix unrelated refactors with fixes.
 - Author identity is configured globally:
   `Monzurul Hasan <monzurulhasan1001@gmail.com>`.
@@ -113,5 +142,7 @@ separately because R8 can break reflection/bridge paths.
   `feat(icons): ...`, `fix(dialogs): ...`).
 - Housekeeping changes (docs, metadata, version bumps) do not need to be called out in the
   commit message; keep messages focused on the functional change.
-- Before finishing a task, run a debug build and, when UI/release-sensitive, a release build
-  and device smoke test; report the tested evidence and final release size.
+- Before each commit: compile/build the debug APK; for UI changes verify on the device and
+  check `adb logcat -d -b crash`. After the last commit run a release build, install it on
+  the device, smoke-test the changed flows, and report the tested evidence and final release
+  size. Do not claim completion with a dirty working tree (`git status` must be clean).

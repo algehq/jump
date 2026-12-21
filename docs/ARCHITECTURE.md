@@ -29,8 +29,8 @@ All code lives in `dev.alge.jump`.
 | `HtmlIcons` | Inline SVG versions of the outline icons embedded in generated HTML pages |
 | `Inject` / `Js` | Script injection helpers and page-side JS snippets (bridge secret, helpers, reader extraction, etc.) |
 | `MenuSheet` | Bottom action sheet: paged 5×2 grid, page dots, exit/collapse row, state-aware labels |
-| `TabPanel` | Modal tab list sliding above the bottom chrome with scrim, flat background and "+" row |
-| `SearchOverlay` | Native search page: pill field, engine picker, expand toggle, live suggestions |
+| `TabPanel` | Modal tab list confined to the page area above the bottom chrome: 24dp top corners, 12% scrim, 60dp fade/rise animation, "+" row |
+| `SearchOverlay` | Native search/URL overlay: full-width 16dp-rounded panel at the status bar, 48dp row, engine picker, clear/expand/go buttons, live suggestions inside the panel, full-height animated editor |
 | `Dialogs` | Dialog and bottom-sheet builder: rounded panel, scrollable capped body, circular toggle indicators, text buttons |
 | `SiteSheets` | Bottom sheets for site configuration, ad blocking and link/image context actions |
 | `MenuActions` | Action metadata: ids, labels, icons, checked states for menu and context actions |
@@ -52,15 +52,22 @@ All code lives in `dev.alge.jump`.
 ## Activity and chrome
 
 `MainActivity` is a `FragmentActivity`. `attachBaseContext` overrides the configuration's
-`uiMode` so WebView colour-scheme queries and `prefers-color-scheme` follow Jump's own
-day/night setting rather than the system value.
+`uiMode` and `Theme.applyActivityTheme()` selects between `Theme.Jump` (dark) and
+`Theme.Jump.Light` (day) before `super.onCreate()` so WebView's `prefers-color-scheme`
+(and adaptive sites such as Google) follow Jump's day/night setting rather than the system
+theme. `CustomizeActivity` applies the same activity theme for its preview WebView.
 
 `buildUi()` creates:
 
 - `webContainer` (FrameLayout) hosting the current tab's WebView.
 - `progressBar` (3dp horizontal progress tinted with the accent colour).
-- `topBar` (address row): site icon, page title, QR scan button.
-- `navBar` (navigation row): back, forward, home, tab count button, menu.
+- `topBar` (address row): site icon (long-press picks the default search engine), page
+  title (long-press opens the Copy / Paste / Paste & Go capsule popup), right action button
+  (scan QR on homepage, reload on other pages, stop while loading; 48dp touch target with
+  13dp padding / 22dp glyph).
+- `navBar` (navigation row): back, forward, home, tab count button, menu; each has a
+  24dp-radius rounded-rectangle ripple and a long-press action (`Prefs.keyBack()`,
+  `keyForward()`, `keyHome()`, `keyTab()`, `keyMenu()` mapped to `Features.run`).
 - `fullscreenContainer` for custom video views.
 - `findBar` for find-in-page.
 - Overlays in z-order: `tabPanel` → `searchOverlay` → `menuSheet` → `dialogs` (separate
@@ -69,7 +76,8 @@ day/night setting rather than the system value.
 `layoutChrome()` places the two bar rows according to `Prefs.toolbarMode()`:
 0 Sandwich (address top, nav bottom), 1 toolbar at top, 2 toolbar at bottom, 3 two-row
 toolbar. It also adjusts the WebView margins for status bar, navigation bar, IME and the
-bottom chrome, aligns the find bar and tells `TabPanel` its bottom offset and scrim insets.
+bottom chrome, aligns the find bar, gives `TabPanel` the page-area top/bottom insets and
+gives `SearchOverlay` the status-bar and max(IME, navigation-bar) insets.
 
 `applyTheme()` repaints the chrome/icons for the current palette. If the effective night
 mode changes while the activity is paused, `onResume()` recreates the activity so the WebView
@@ -79,38 +87,52 @@ and all native views pick up the new palette cleanly.
 
 - Settings pages push/pop with 220 ms full-width horizontal slides (`slide_in_right`,
   `slide_out_left`, etc.).
-- Dialogs open with 220 ms fade + 10% rise + 0.9 scale from the bottom pivot; close in
-  180 ms.
+- Dialogs and the title-bar capsule popup open with 220 ms fade + 10% rise + 0.9 scale from
+  the bottom pivot; close in 180 ms.
 - Bottom sheets slide up 220 ms and down 180 ms.
-- The paged menu sheet slides up over a dimmed scrim; tabs/indicator dots stay in sync with
-  `ViewPager2`.
+- The paged menu sheet slides up over a full-screen 20% black dim; tabs/indicator dots stay
+  in sync with `ViewPager2`.
 
 ### Tab panel
 
-`TabPanel` is a modal panel (not persistent, not rounded, no shadow):
+`TabPanel` is a modal panel confined to the page-area rectangle between the top and bottom
+chrome (its root has top/bottom margins, so it cannot draw over the nav bar):
 
-- A translucent scrim covers only the page area (between top and bottom chrome) and dismisses
-  on tap.
-- Rows are 48dp tall: 24dp icon (globe or incognito ghost), 16sp title (accent when active),
-  48dp close target.
-- A 48dp "+" row is appended; the panel has 8dp bottom padding and aligns directly above the
-  bottom chrome.
-- The tab button toggles it on a single tap; the back key, selecting a tab, creating a tab,
-  opening the menu or going full-screen dismiss it.
+- A translucent 12% black scrim covers only the page area and dismisses on tap.
+- Panel background is the theme background at 80% (night) / 92% (day) alpha with 24dp top
+  corners, 8dp top/bottom padding and no shadow.
+- Rows are 48dp tall: 48dp icon box with 22dp glyph (globe or incognito ghost), 16sp title
+  (bold accent when active), 48dp close target with 22dp icon and rounded-rect ripple.
+- A separate 48dp centred "+" row sits below a capped list (max list height = page height −
+  80dp), so it stays visible with many tabs.
+- Opening fades the panel/scrim and rises the panel 60dp in 160ms with a
+  `PathInterpolator(0.2, 0, 0, 1)`; closing reverses it (scrim 180ms) and is clipped to the
+  page area. The tab button toggles it; outside tap, back, selecting/creating a tab, opening
+  the menu or fullscreen dismisses it.
 
 ### Search overlay
 
-`SearchOverlay` is a full-screen translucent scrim (`#33999999`) showing the previous page
-dimmed behind a rounded search pill:
+`SearchOverlay` is a full-screen overlay with a `#40808080` scrim over the status bar/page
+and a full-width panel pinned to the status bar (or bottom when the address bar is in a
+bottom toolbar):
 
-- Left 48dp button: current search engine icon; opens the engine chooser dialog.
-- Center: single-line `EditText` ("Search") that expands to multiple lines via the
-  expand-corners button.
-- Right: chevron submit button.
-- Below: monochrome suggestion rows (magnifier icon + text) fetched from the selected
-  engine's suggestion endpoint.
-- Tapping outside the pill cancels; back cancels; submitting hides the overlay and asks
-  `MainActivity.onSearch()` to navigate or search.
+- Panel: 16dp rounded corners, theme background, 48dp search row; 16sp text; clear, expand
+  and submit buttons are 48dp touch targets with 13dp padding and 22dp glyphs.
+- Left: magnifier button opens the search engine chooser. Center: horizontal single-line
+  `EditText` ("Search"), `InputType.TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS`,
+  `IME_ACTION_SEARCH | FLAG_NO_EXTRACT_UI`; clear button appears only while text is non-empty.
+- Suggestions (up to 10) render inside the growing panel as 56dp rows (4dp vertical padding,
+  48dp 22dp-glyph icon boxes): left magnifier, 14sp text, right fill-URL arrow that fills the
+  field, row tap submits. The suggestion scroll height is capped at
+  `availableHeight − 72dp − 48dp`; tapping below the panel (anywhere on the root scrim)
+  cancels even while the field is focused.
+- Opening/closing is a 240ms cross-fade only (no translation/scale), so the panel appears to
+  replace the title bar.
+- Expand swaps the single-line input (kept invisible to preserve the row) for a full-height
+  multi-line editor below the row, hides suggestions and changes the icon to collapse;
+  `ChangeBounds` with the same 0.2/0/0/1 path interpolator runs 220ms expanding and 180ms
+  collapsing, while the new editor fades in over 150ms. The expanded panel fills from the
+  status bar to the IME/navigation inset.
 
 ## Dialogs and sheets
 
@@ -139,7 +161,9 @@ dimmed behind a rounded search pill:
 - `WebSettings`: JavaScript, DOM storage, database, file access, user agent (global or
   per-site desktop), text zoom, mixed content/cookies policy, image blocking.
 - `WebViewClient`: URL loading, `shouldInterceptRequest` for internal origin and ad
-  blocking, SSL error handling, error pages, history recording, favicon retrieval.
+  blocking, SSL error handling, error pages, history recording, favicon retrieval. Stale
+  `onPageFinished` callbacks from a previous navigation are ignored, and `load()` /
+  `reload()` mark `loading` immediately so the top-bar stop/reload icon is accurate.
 - `WebChromeClient`: progress, title, favicon, file chooser, custom view (full screen
   video), permission requests, JS dialogs.
 - JS bridge `window.jump.postMessage(secret, json)` exposed as `@JavascriptInterface`.
@@ -200,16 +224,26 @@ Reload link.
 - Accent: `#617AC1` dark / `#6F8DE1` light; dialog action buttons use fixed `#6F8DE1`.
 - Field background: `#2D2D2D` dark / `#EFEFEF` light.
 
+Activity themes: `Theme.Jump` parents `Theme.Material.NoActionBar` and `Theme.Jump.Light`
+parents `Theme.Material.Light.NoActionBar`; `Theme.applyActivityTheme(Activity)` picks one
+from `Theme.isNight()` before `super.onCreate()` (used by `MainActivity` and
+`CustomizeActivity`) so WebView `prefers-color-scheme` matches Jump's theme.
+
 Icons are vector XML files in `app/src/main/res/drawable/ic_*.xml` on a 96×96 viewport with
 a 5.923-unit round stroke (the forward chevron and down chevron are rotated variants of the
-back chevron). `Icons.get(context, id, color)` loads the matching resource, mutates it and
-applies a tint. `HtmlIcons` provides inline SVG equivalents for generated HTML.
+back chevron). `Icons.get(context, id, color, size)` loads the matching resource, mutates it
+and applies a tint; bar/search icons are laid out as 48dp touch targets with 13dp padding and
+`FIT_CENTER` so the visible glyph is 22dp. `HtmlIcons` provides inline SVG equivalents for
+generated HTML. `ic_collapse` (`an.xml`) and `ic_fill_url` (`bk.xml`) were added for the
+expanded search state and suggestion fill-in button.
 
 ## Data layer
 
 - `Prefs` wraps `SharedPreferences("jump_prefs")` with typed accessors. Defaults and key
   names cover search, home/appearance, toolbar layout, night mode, reader, downloads,
-  privacy, per-site rules, menu customisation and counters.
+  privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 bookmarks,
+  `keyforward`=3 history, `keyhome`=4 downloads, `keytab`=5 incognito, `keymenu`=1 night
+  mode) and counters.
 - `Data` uses SQLite (`jump.db`) with tables for bookmarks/favorites, history, downloads and
   user scripts.
 - `AdBlock` parses rules into host/pattern matchers and cosmetic selectors, tracks blocked
