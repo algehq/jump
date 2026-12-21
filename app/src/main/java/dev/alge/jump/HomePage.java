@@ -63,7 +63,7 @@ public final class HomePage {
 
         StringBuilder sb = new StringBuilder(8192);
         sb.append("<!DOCTYPE html><html><head><meta content=\"text/html; charset=utf-8\" http-equiv=\"Content-Type\"/>")
-                .append("<meta name=\"color-scheme\" content=\"light dark\">")
+                .append("<meta name=\"color-scheme\" content=\"").append(night ? "dark" : "light").append("\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, user-scalable=no, minimal-ui\">")
                 .append("<title>Homepage</title><style>");
         sb.append(":root{--text:").append(textCol).append(";--hint:").append(hintCol).append(";--border:").append(borderCol)
@@ -72,6 +72,7 @@ public final class HomePage {
         sb.append("* { padding:0; margin:0; box-sizing:border-box; user-drag:none; -webkit-user-drag:none; }");
         sb.append("html { height:100%; overscroll-behavior-y:none; -webkit-focus-ring-color: transparent; -webkit-tap-highlight-color: ")
                 .append(tapCol).append("; -webkit-user-select:none; user-select:none; font-family:-apple-system,system-ui,sans-serif; }");
+        sb.append("html { background:").append(night ? "#121212" : "#ffffff").append("; }");
         if (bgColor != 0) {
             sb.append("html { background:").append(String.format("#%06x", bgColor & 0xFFFFFF)).append("; }");
         }

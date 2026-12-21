@@ -127,6 +127,23 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     // ---- lifecycle ----------------------------------------------------------------------
     @Override
+    protected void attachBaseContext(Context newBase) {
+        // Make WebView colour-scheme queries and resource lookups follow Jump's own
+        // day/night setting rather than the system value.
+        try {
+            android.content.res.Configuration cfg = new android.content.res.Configuration(newBase.getResources().getConfiguration());
+            boolean night = Theme.isNight(newBase);
+            cfg.uiMode = (cfg.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    | (night ? android.content.res.Configuration.UI_MODE_NIGHT_YES : android.content.res.Configuration.UI_MODE_NIGHT_NO);
+            super.attachBaseContext(newBase.createConfigurationContext(cfg));
+        } catch (Throwable t) {
+            super.attachBaseContext(newBase);
+        }
+    }
+
+    private int lastAppliedNight = -1;
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
@@ -150,6 +167,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             }
         }
         applyTheme();
+        lastAppliedNight = Theme.isNight(this) ? 1 : 0;
         Downloader.get(this).resumePolling();
         getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
     }
@@ -204,6 +222,13 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     protected void onResume() {
         super.onResume();
+        boolean nowNight = Theme.isNight(this);
+        if (lastAppliedNight != -1 && lastAppliedNight != (nowNight ? 1 : 0)) {
+            // theme changed while away (e.g. Night mode in Settings or system dark mode toggled)
+            recreate();
+            return;
+        }
+        lastAppliedNight = nowNight ? 1 : 0;
         applyTheme();
         updateChrome();
         if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
