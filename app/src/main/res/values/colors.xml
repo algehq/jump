@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Jump palette. Values mirror the light/dark tokens observed in the reference browser. -->
+    <color name="window_light">#FFFFFF</color>
+    <color name="window_dark">#121212</color>
+    <color name="panel_light">#FFFFFF</color>
+    <color name="panel_dark">#1C1B1D</color>
+    <color name="toolbar_light">#FFFFFF</color>
+    <color name="toolbar_dark">#1C1B1D</color>
+    <color name="text_light">#232323</color>
+    <color name="text_dark">#DEDEDE</color>
+    <color name="icon_light">#232323</color>
+    <color name="icon_dark">#BCBCBC</color>
+    <color name="hint_light">#727272</color>
+    <color name="hint_dark">#AAAAAA</color>
+    <color name="accent">#6F8DE1</color>
+    <color name="accent_pressed">#617AC1</color>
+    <color name="accent_disabled">#48598B</color>
+    <color name="ripple">#30808080</color>
+    <color name="divider_light">#14000000</color>
+    <color name="divider_dark">#14FFFFFF</color>
+    <color name="blocked_red">#CC0000</color>
+</resources>

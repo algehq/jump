@@ -1,0 +1,22 @@
+# Build output
+build/
+app/build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local machine config
+local.properties
+
+# Reverse-engineering workspace (pulled reference APK, decompiled sources, captures)
+.re/
+.re/*
+!/.re/README.md
+
+# IDE
+.idea/
+*.iml
+.DS_Store
