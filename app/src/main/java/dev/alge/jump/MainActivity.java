@@ -1,0 +1,1650 @@
+package dev.alge.jump;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.provider.MediaStore;
+import android.text.TextUtils;
+import android.util.Base64;
+import android.util.TypedValue;
+import android.net.http.SslError;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebStorage;
+import android.webkit.WebView;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Single browser activity: hosts the chrome (address bar / navigation bar in four toolbar
+ * layouts), the per-tab WebViews, the menu sheet, tab panel, native search page, find bar and
+ * the JS bridge used by generated pages.
+ */
+public class MainActivity extends FragmentActivity implements BrowserTab.Host, MenuSheet.Listener,
+        TabPanel.Listener, SearchOverlay.Listener, Downloader.Listener {
+
+    // ---- sizes (dp) ---------------------------------------------------------------------
+    public static final int BAR_H = 48;
+    public static final int ICON = 24;
+
+    // ---- views --------------------------------------------------------------------------
+    FrameLayout root;
+    FrameLayout webContainer;
+    FrameLayout fullscreenContainer;
+    LinearLayout topBar, navBar, findBar;
+    ProgressBar progressBar;
+    ImageView siteIcon, scanIcon, backBtn, fwdBtn, homeBtn, menuBtn, tabIcon;
+    TextView titleView, tabCountView, findCount;
+    FrameLayout tabBtn;
+    EditText findInput;
+    View findPrev, findNext, findClose;
+
+    // ---- overlays -----------------------------------------------------------------------
+    public MenuSheet menuSheet;
+    public TabPanel tabPanel;
+    public SearchOverlay searchOverlay;
+    View tabPanelSpacer;
+
+    // ---- state --------------------------------------------------------------------------
+    public final List<BrowserTab> normalTabs = new ArrayList<>();
+    public final List<BrowserTab> incogTabs = new ArrayList<>();
+    public boolean inIncognito = false;
+    public boolean fullscreen = false;
+    public boolean gameMode = false;
+    public boolean findVisible = false;
+    public boolean memoMode = false; // "Mark as ad" pick mode
+    int statusBarInset = 0;
+    int navInset = 0;
+    int imeInset = 0;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+    private View customView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private static final int REQ_FILE = 4321;
+    private int lastBackPress = 0;
+    private boolean destroyed = false;
+
+    public final Handler ui = new Handler(Looper.getMainLooper());
+    final ExecutorService io = Executors.newCachedThreadPool();
+
+    private final OnBackPressedCallback backCallback = new OnBackPressedCallback(true) {
+        @Override
+        public void handleOnBackPressed() {
+            onBack();
+        }
+    };
+
+    // ---- lifecycle ----------------------------------------------------------------------
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Ui.edgeToEdge(this);
+        statusBarInset = Ui.statusBarHeight(this);
+        navInset = 0;
+        buildUi();
+        Downloader.get(this).setListener(this);
+        Downloader.get(this).registerReceiver();
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
+
+        if (savedInstanceState != null && savedInstanceState.containsKey("tabs_normal")) {
+            restoreFromBundle(savedInstanceState);
+        } else {
+            boolean handled = handleIntent(getIntent(), savedInstanceState == null);
+            if (!handled) {
+                if (savedInstanceState == null && restoreLastSessionIfNeeded()) {
+                    // restored from last session
+                } else {
+                    newTab("about:home", false, true);
+                }
+            }
+        }
+        applyTheme();
+        Downloader.get(this).resumePolling();
+        getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent, true);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putStringArrayList("tabs_normal", urlsOf(normalTabs));
+        outState.putStringArrayList("tabs_incog", urlsOf(incogTabs));
+        outState.putInt("cur_normal", inIncognito ? 0 : currentIndex());
+        outState.putInt("cur_incog", inIncognito ? currentIndex() : 0);
+        outState.putBoolean("in_incognito", inIncognito);
+    }
+
+    private ArrayList<String> urlsOf(List<BrowserTab> tabs) {
+        ArrayList<String> out = new ArrayList<>();
+        for (BrowserTab t : tabs) out.add(t.loaded ? t.currentUrl() : (t.pendingUrl != null ? t.pendingUrl : "about:home"));
+        return out;
+    }
+
+    private void restoreFromBundle(Bundle b) {
+        ArrayList<String> normal = b.getStringArrayList("tabs_normal");
+        ArrayList<String> incog = b.getStringArrayList("tabs_incog");
+        int cn = b.getInt("cur_normal", 0), ci = b.getInt("cur_incog", 0);
+        boolean inc = b.getBoolean("in_incognito", false);
+        if (normal != null) for (String u : normal) addLazyTab(u == null ? "about:home" : u, false);
+        if (incog != null) for (String u : incog) addLazyTab(u == null ? "about:home" : u, true);
+        inIncognito = inc && !incogTabs.isEmpty();
+        List<BrowserTab> list = inIncognito ? incogTabs : normalTabs;
+        if (list.isEmpty()) {
+            inIncognito = false;
+            newTab("about:home", false, true);
+        } else {
+            selectTab(Math.max(0, Math.min(list.size() - 1, inIncognito ? ci : cn)));
+        }
+    }
+
+    private void addLazyTab(String url, boolean incog) {
+        BrowserTab t = new BrowserTab(this, incog);
+        t.pendingUrl = url;
+        t.title = "about:home".equals(url) ? "Homepage" : Urls.displayUrl(url);
+        (incog ? incogTabs : normalTabs).add(t);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyTheme();
+        updateChrome();
+        if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
+        if (tabPanel != null && Prefs.get(this).tabBar() && !inFullscreen()) refreshPersistentTabBar();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        saveSession();
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyed = true;
+        saveSession();
+        for (BrowserTab t : normalTabs) t.destroy();
+        for (BrowserTab t : incogTabs) t.destroy();
+        io.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            Ui.applySystemBarIcons(this);
+            applyImmersive();
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        Ui.edgeToEdge(this);
+        applyTheme();
+        ui.postDelayed(() -> {
+            applyInsets(getWindow().getDecorView().getRootWindowInsets());
+            updateChrome();
+            if (tabPanel != null && Prefs.get(this).tabBar() && !inFullscreen()) refreshPersistentTabBar();
+        }, 60);
+    }
+
+    private void saveSession() {
+        try {
+            if (Prefs.get(this).restoreTabs() == 0) return;
+            List<BrowserTab> list = normalTabs;
+            StringBuilder sb = new StringBuilder();
+            for (BrowserTab t : list) {
+                String u = t.loaded ? t.currentUrl() : t.pendingUrl;
+                if (u == null || u.startsWith("jump://") || u.startsWith(BrowserTab.INTERNAL_BASE) || u.startsWith("about:blank")) continue;
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(u);
+            }
+            Prefs.get(this).putString("last_session", sb.toString());
+            Prefs.get(this).putInt("last_incognito", inIncognito ? 1 : 0);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean restoreLastSessionIfNeeded() {
+        int mode = Prefs.get(this).restoreTabs();
+        if (mode == 0) return false;
+        String s = Prefs.get(this).getString("last_session", "");
+        if (s.trim().isEmpty()) return false;
+        if (mode == 2) {
+            Dialogs.confirm(this, "Restore tabs", "Would you like to restore unclosed tabs from the last session?", "Restore", () -> {
+                restoreSessionUrls(s);
+            });
+            return true;
+        }
+        restoreSessionUrls(s);
+        return true;
+    }
+
+    private void restoreSessionUrls(String s) {
+        String[] urls = s.split("\n");
+        List<String> valid = new ArrayList<>();
+        for (String u : urls) if (u != null && !u.trim().isEmpty()) valid.add(u.trim());
+        if (valid.isEmpty()) {
+            newTab("about:home", false, true);
+            return;
+        }
+        if (Prefs.get(this).incognitoNoticeShown() && Prefs.get(this).getInt("last_incognito", 0) == 1) {
+            newTab("about:home", false, true);
+            return;
+        }
+        for (String u : valid) addLazyTab(u, false);
+        selectTab(0);
+    }
+
+    // ---- intents ------------------------------------------------------------------------
+    private boolean handleIntent(Intent intent, boolean fresh) {
+        if (intent == null) return false;
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action)) {
+            Uri data = intent.getData();
+            if (data == null) return false;
+            String url = data.toString();
+            if (url.startsWith("jump://search")) {
+                String q = data.getQueryParameter("q");
+                if (q != null) loadOrSearch(q, true);
+                else searchOverlay.show("", false);
+                return true;
+            }
+            if (fresh) newTab(url, false, true);
+            else newTab(url, inIncognito, true);
+            return true;
+        }
+        if (Intent.ACTION_SEND.equals(action)) {
+            String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+            String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+            if (text != null) {
+                String url = extractUrl(text);
+                if (url != null) {
+                    if (fresh) newTab(url, false, true);
+                    else newTab(url, inIncognito, true);
+                } else {
+                    searchOverlay.show(text, false);
+                }
+                return true;
+            }
+            return false;
+        }
+        if (Intent.ACTION_WEB_SEARCH.equals(action)) {
+            String q = intent.getStringExtra("query");
+            if (q == null) q = intent.getStringExtra(android.app.SearchManager.QUERY);
+            if (q != null) {
+                loadOrSearch(q, true);
+                return true;
+            }
+            return false;
+        }
+        if (Intent.ACTION_PROCESS_TEXT.equals(action)) {
+            CharSequence t = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
+            if (t != null) {
+                String q = t.toString().trim();
+                if (!q.isEmpty()) {
+                    if (fresh) newTab(Urls.toUrl(this, q), false, true);
+                    else newTab(Urls.toUrl(this, q), inIncognito, true);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String extractUrl(String text) {
+        for (String w : text.split("\\s+")) {
+            String t = w.trim();
+            if (t.startsWith("http://") || t.startsWith("https://")) return t;
+        }
+        String t = text.trim();
+        if (!t.contains(" ") && Urls.isAddress(t)) return Urls.normalizeAddress(t);
+        return null;
+    }
+
+    // ---- UI construction ----------------------------------------------------------------
+    private void buildUi() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Theme.bg(this));
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            applyInsets(insets);
+            return insets;
+        });
+
+        webContainer = new FrameLayout(this);
+        webContainer.setBackgroundColor(Theme.bg(this));
+        root.addView(webContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Theme.accent(this)));
+        progressBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
+        progressBar.setVisibility(View.GONE);
+        root.addView(progressBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 3)));
+
+        // top address bar
+        topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackgroundColor(Theme.bg(this));
+        siteIcon = new ImageView(this);
+        siteIcon.setScaleType(ImageView.ScaleType.CENTER);
+        siteIcon.setImageDrawable(Icons.get(this, Icons.SEARCH, Theme.icon(this), ICON));
+        siteIcon.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        siteIcon.setContentDescription("Site info");
+        siteIcon.setOnClickListener(v -> onSiteIconTap());
+        topBar.addView(siteIcon, new LinearLayout.LayoutParams(Ui.dp(this, BAR_H), Ui.dp(this, BAR_H)));
+        titleView = new TextView(this);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        titleView.setTextColor(Theme.text(this));
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        titleView.setGravity(Gravity.CENTER_VERTICAL);
+        titleView.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 8), 0);
+        titleView.setOnClickListener(v -> openSearchFromChrome());
+        topBar.addView(titleView, new LinearLayout.LayoutParams(0, Ui.dp(this, BAR_H), 1f));
+        scanIcon = new ImageView(this);
+        scanIcon.setScaleType(ImageView.ScaleType.CENTER);
+        scanIcon.setImageDrawable(Icons.get(this, Icons.SCAN, Theme.icon(this), ICON));
+        scanIcon.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        scanIcon.setContentDescription("Scan QR code");
+        scanIcon.setOnClickListener(v -> startActivity(new Intent(this, QrScanActivity.class)));
+        topBar.addView(scanIcon, new LinearLayout.LayoutParams(Ui.dp(this, BAR_H), Ui.dp(this, BAR_H)));
+        root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // bottom navigation bar
+        navBar = new LinearLayout(this);
+        navBar.setOrientation(LinearLayout.HORIZONTAL);
+        navBar.setBackgroundColor(Theme.chrome(this));
+        backBtn = navButton(Icons.BACK, "Go back", v -> goBackTab());
+        fwdBtn = navButton(Icons.FORWARD, "Go forward", v -> goForwardTab());
+        homeBtn = navButton(Icons.HOME, "Home", v -> goHome());
+        tabBtn = new FrameLayout(this);
+        tabIcon = new ImageView(this);
+        tabIcon.setImageDrawable(Icons.get(this, Icons.TAB, Theme.icon(this), ICON));
+        tabBtn.addView(tabIcon, new FrameLayout.LayoutParams(Ui.dp(this, ICON), Ui.dp(this, ICON), Gravity.CENTER));
+        tabCountView = new TextView(this);
+        tabCountView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tabCountView.setTextColor(Theme.icon(this));
+        tabCountView.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        tabCountView.setGravity(Gravity.CENTER);
+        tabCountView.setIncludeFontPadding(false);
+        tabBtn.addView(tabCountView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        tabBtn.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        tabBtn.setContentDescription("Tabs");
+        tabBtn.setOnClickListener(v -> toggleTabPanel());
+        navBar.addView(tabBtn, new LinearLayout.LayoutParams(0, Ui.dp(this, BAR_H), 1f));
+        menuBtn = navButton(Icons.MENU, "Menu", v -> toggleMenu());
+        root.addView(navBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // fullscreen video container
+        fullscreenContainer = new FrameLayout(this);
+        fullscreenContainer.setBackgroundColor(Color.BLACK);
+        fullscreenContainer.setVisibility(View.GONE);
+        fullscreenContainer.setClickable(true);
+        root.addView(fullscreenContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // find bar
+        findBar = buildFindBar();
+        root.addView(findBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
+
+        menuSheet = new MenuSheet(this, root, menuState(), this);
+        tabPanel = new TabPanel(this, root, Ui.dp(this, BAR_H), this);
+
+        // search overlay is added after tab panel so it sits above it; the menu sheet stays on top of root order:
+        // we need overlays to layer as: chrome < tabPanel < searchOverlay < menuSheet. Re-order:
+        searchOverlay = new SearchOverlay(this, root, this);
+        // Move menuSheet view to the top of the z-order.
+        root.removeView(menuSheet.view());
+        root.addView(menuSheet.view());
+        root.removeView(tabPanel.view());
+        root.addView(tabPanel.view(), root.indexOfChild(searchOverlay.view()));
+
+        applyTheme();
+    }
+
+    private ImageView navButton(int icon, String desc, View.OnClickListener l) {
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER);
+        iv.setImageDrawable(Icons.get(this, icon, Theme.icon(this), ICON));
+        iv.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        iv.setContentDescription(desc);
+        iv.setOnClickListener(l);
+        navBar.addView(iv, new LinearLayout.LayoutParams(0, Ui.dp(this, BAR_H), 1f));
+        return iv;
+    }
+
+    private LinearLayout buildFindBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Ui.roundStroke(Theme.panel(this), Theme.divider(this), 1, Ui.dp(this, 0)));
+        bar.setElevation(Ui.dp(this, 8));
+        bar.setVisibility(View.GONE);
+        bar.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 4), 0);
+        findInput = new EditText(this);
+        findInput.setBackground(null);
+        findInput.setHint("Find in page");
+        findInput.setHintTextColor(Theme.subText(this));
+        findInput.setTextColor(Theme.text(this));
+        findInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        findInput.setSingleLine(true);
+        findInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        findInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        bar.addView(findInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1f));
+        findCount = new TextView(this);
+        findCount.setTextColor(Theme.subText(this));
+        findCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        findCount.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        bar.addView(findCount, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        findPrev = findIconButton(Icons.UP, v -> findStep(false));
+        bar.addView(findPrev, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        findNext = findIconButton(Icons.DOWN, v -> findStep(true));
+        bar.addView(findNext, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        findClose = findIconButton(Icons.CLOSE, v -> hideFindBar());
+        bar.addView(findClose, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        findInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                BrowserTab t = currentTab();
+                if (t != null) t.findInPage(s.toString());
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+            }
+        });
+        findInput.setOnEditorActionListener((v, actionId, event) -> {
+            findStep(true);
+            return true;
+        });
+        return bar;
+    }
+
+    private ImageView findIconButton(int icon, View.OnClickListener l) {
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(Icons.get(this, icon, Theme.icon(this), 20));
+        iv.setScaleType(ImageView.ScaleType.CENTER);
+        iv.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        iv.setOnClickListener(l);
+        return iv;
+    }
+
+    // ---- theme & layout -----------------------------------------------------------------
+    public void applyTheme() {
+        boolean night = Theme.isNight(this);
+        root.setBackgroundColor(Theme.bg(this));
+        webContainer.setBackgroundColor(Theme.bg(this));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Theme.bg(this)));
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        Ui.applySystemBarIcons(this);
+        topBar.setBackgroundColor(isChromeAtTop() ? Theme.bg(this) : Theme.bg(this));
+        navBar.setBackgroundColor(Theme.bg(this));
+        titleView.setTextColor(Theme.text(this));
+        tabCountView.setTextColor(Theme.icon(this));
+        for (int i = 0; i < navBar.getChildCount(); i++) {
+            View c = navBar.getChildAt(i);
+            if (c instanceof ImageView) {
+                int id = c == backBtn ? Icons.BACK : c == fwdBtn ? Icons.FORWARD : c == homeBtn ? Icons.HOME : c == menuBtn ? Icons.MENU : Icons.TAB;
+                ((ImageView) c).setImageDrawable(Icons.get(this, id, Theme.icon(this), ICON));
+            }
+        }
+        tabIcon.setImageDrawable(Icons.get(this, Icons.TAB, Theme.icon(this), ICON));
+        scanIcon.setImageDrawable(Icons.get(this, Icons.SCAN, Theme.icon(this), ICON));
+        for (BrowserTab t : allTabs()) {
+            try {
+                t.web.setBackgroundColor(Theme.bg(this));
+                t.applyPageSettings();
+            } catch (Throwable ignored) {
+            }
+        }
+        layoutChrome();
+    }
+
+    public boolean isChromeAtTop() {
+        int mode = Prefs.get(this).toolbarMode();
+        return mode == 0 || mode == 1 || mode == 3;
+    }
+
+    public boolean isChromeAtBottom() {
+        int mode = Prefs.get(this).toolbarMode();
+        return mode == 2;
+    }
+
+    public boolean inFullscreen() {
+        return fullscreen || gameMode;
+    }
+
+    public void applyInsets(WindowInsets insets) {
+        if (insets == null) return;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars());
+            android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+            statusBarInset = i.top;
+            navInset = i.bottom;
+            imeInset = ime.bottom;
+        } else {
+            statusBarInset = insets.getSystemWindowInsetTop();
+            navInset = insets.getSystemWindowInsetBottom();
+            imeInset = navInset;
+        }
+        layoutChrome();
+    }
+
+    /** Places the address bar / nav bar rows according to the toolbar UI mode and insets. */
+    public void layoutChrome() {
+        int mode = Prefs.get(this).toolbarMode();
+        boolean fs = inFullscreen();
+        boolean addressAtTop = mode != 2;
+        int barH = Ui.dp(this, BAR_H);
+        int sb = statusBarInset;
+
+        int topChrome = 0, bottomChrome = 0;
+        if (!fs) {
+            if (mode == 0) {
+                // Sandwich: address bar at the top, navigation bar at the bottom.
+                FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+                tlp.gravity = Gravity.TOP;
+                tlp.height = sb + barH;
+                tlp.bottomMargin = 0;
+                tlp.topMargin = 0;
+                topBar.setPadding(0, sb, 0, 0);
+                topBar.setLayoutParams(tlp);
+                topChrome = sb + barH;
+                FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) navBar.getLayoutParams();
+                nlp.gravity = Gravity.BOTTOM;
+                nlp.height = barH;
+                nlp.topMargin = 0;
+                nlp.bottomMargin = 0;
+                navBar.setPadding(0, 0, 0, 0);
+                navBar.setLayoutParams(nlp);
+                bottomChrome = barH;
+            } else if (addressAtTop) {
+                topBar.setPadding(0, sb, 0, 0);
+                FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+                tlp.gravity = Gravity.TOP;
+                tlp.height = sb + barH;
+                tlp.bottomMargin = 0;
+                tlp.topMargin = 0;
+                topBar.setLayoutParams(tlp);
+                topBar.setVisibility(View.VISIBLE);
+                topChrome = sb + barH;
+                FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) navBar.getLayoutParams();
+                nlp.gravity = Gravity.TOP;
+                nlp.height = barH;
+                nlp.bottomMargin = 0;
+                nlp.topMargin = topChrome;
+                navBar.setPadding(0, 0, 0, 0);
+                navBar.setLayoutParams(nlp);
+                topChrome += barH;
+            } else {
+                // both rows at the bottom: address bar above nav bar
+                FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) navBar.getLayoutParams();
+                nlp.gravity = Gravity.BOTTOM;
+                nlp.topMargin = 0;
+                nlp.height = barH;
+                navBar.setPadding(0, 0, 0, 0);
+                navBar.setLayoutParams(nlp);
+                FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
+                tlp.gravity = Gravity.BOTTOM;
+                tlp.height = barH;
+                tlp.topMargin = 0;
+                tlp.bottomMargin = barH;
+                topBar.setPadding(0, 0, 0, 0);
+                topBar.setLayoutParams(tlp);
+                bottomChrome = barH * 2;
+            }
+            topBar.setVisibility(View.VISIBLE);
+            navBar.setVisibility(View.VISIBLE);
+        } else {
+            topBar.setVisibility(View.GONE);
+            navBar.setVisibility(View.GONE);
+            topChrome = 0;
+            bottomChrome = 0;
+        }
+
+        int ime = Math.max(0, imeInset - (fs ? 0 : 0));
+        FrameLayout.LayoutParams wlp = (FrameLayout.LayoutParams) webContainer.getLayoutParams();
+        wlp.topMargin = topChrome;
+        wlp.bottomMargin = bottomChrome + ime;
+        webContainer.setLayoutParams(wlp);
+
+        FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) progressBar.getLayoutParams();
+        plp.gravity = Gravity.TOP;
+        plp.topMargin = topChrome;
+        progressBar.setLayoutParams(plp);
+
+        FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) findBar.getLayoutParams();
+        flp.gravity = Gravity.BOTTOM;
+        flp.height = barH;
+        flp.bottomMargin = bottomChrome + ime + Ui.dp(this, 0);
+        findBar.setLayoutParams(flp);
+
+        // tab panel bottom offset is fixed at BAR_H; when bottom chrome is 2 rows shift it
+        if (tabPanel != null) {
+            View pv = tabPanel.view();
+            FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) pv.getLayoutParams();
+            // handled inside TabPanel via bottomOffset; acceptable for the default mode
+        }
+    }
+
+    // ---- tabs ---------------------------------------------------------------------------
+    public List<BrowserTab> space() {
+        return inIncognito ? incogTabs : normalTabs;
+    }
+
+    public List<BrowserTab> allTabs() {
+        List<BrowserTab> out = new ArrayList<>(normalTabs);
+        out.addAll(incogTabs);
+        return out;
+    }
+
+    public int currentIndex() {
+        return space().indexOf(currentTabHolder);
+    }
+
+    private BrowserTab currentTabHolder;
+
+    public BrowserTab currentTab() {
+        List<BrowserTab> list = space();
+        if (list.isEmpty()) return null;
+        if (currentTabHolder != null && list.contains(currentTabHolder)) return currentTabHolder;
+        currentTabHolder = list.get(Math.min(Math.max(0, currentTabHolderIndex), list.size() - 1));
+        return currentTabHolder;
+    }
+
+    private int currentTabHolderIndex = 0;
+
+    public BrowserTab newTab(String url, boolean incognito, boolean foreground) {
+        BrowserTab t = new BrowserTab(this, incognito);
+        t.pendingUrl = url == null || url.isEmpty() ? "about:home" : url;
+        t.title = "about:home".equals(t.pendingUrl) ? "Homepage" : Urls.displayUrl(t.pendingUrl);
+        List<BrowserTab> list = incognito ? incogTabs : normalTabs;
+        list.add(t);
+        if (foreground) {
+            if (incognito) inIncognito = true;
+            int idx = list.indexOf(t);
+            attachTab(t, idx);
+        }
+        updateChrome();
+        return t;
+    }
+
+    private void attachTab(BrowserTab t, int index) {
+        BrowserTab old = currentTabHolder;
+        if (old != null && old != t) {
+            try {
+                webContainer.removeView(old.web);
+                old.isForeground = false;
+            } catch (Throwable ignored) {
+            }
+        }
+        currentTabHolder = t;
+        currentTabHolderIndex = index;
+        t.isForeground = true;
+        if (t.web.getParent() instanceof ViewGroup) ((ViewGroup) t.web.getParent()).removeView(t.web);
+        webContainer.removeAllViews();
+        webContainer.addView(t.web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        t.ensureLoaded();
+        updateChrome();
+    }
+
+    public void selectTab(int index) {
+        List<BrowserTab> list = space();
+        if (index < 0 || index >= list.size()) return;
+        if (tabPanel != null && tabPanel.isShowing() && !Prefs.get(this).tabBar()) tabPanel.dismiss();
+        if (findVisible) hideFindBar();
+        attachTab(list.get(index), index);
+    }
+
+    public void selectTab(BrowserTab t) {
+        List<BrowserTab> list = space();
+        int idx = list.indexOf(t);
+        if (idx >= 0) selectTab(idx);
+    }
+
+    public void closeTab(int index) {
+        List<BrowserTab> list = space();
+        if (index < 0 || index >= list.size()) return;
+        BrowserTab t = list.remove(index);
+        boolean wasCurrent = t == currentTabHolder;
+        String label = t.title == null || t.title.isEmpty() ? Urls.displayUrl(t.currentUrl()) : t.title;
+        t.destroy();
+        if (list.isEmpty()) {
+            if (inIncognito) {
+                exitIncognitoNow();
+            } else {
+                newTab("about:home", false, true);
+            }
+        } else if (wasCurrent) {
+            int ni = Math.min(index, list.size() - 1);
+            currentTabHolder = null;
+            selectTab(ni);
+        } else {
+            currentTabHolderIndex = list.indexOf(currentTabHolder);
+            updateChrome();
+        }
+        Ui.toast(this, "Closed " + label);
+        if (Prefs.get(this).tabBar() && !inFullscreen()) refreshPersistentTabBar();
+    }
+
+    public void goBackTab() {
+        BrowserTab t = currentTab();
+        if (t != null && t.canGoBack()) t.goBack();
+    }
+
+    public void goForwardTab() {
+        BrowserTab t = currentTab();
+        if (t != null && t.canGoForward()) t.goForward();
+    }
+
+    public void goHome() {
+        BrowserTab t = currentTab();
+        if (t != null) t.load("about:home");
+    }
+
+    private void toggleTabPanel() {
+        if (menuSheet.isShowing()) menuSheet.dismiss();
+        if (searchOverlay.isShowing()) searchOverlay.hide();
+        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) {
+            tabPanel.dismiss();
+        } else {
+            tabPanel.show(space(), Math.max(0, currentIndex()), false);
+        }
+    }
+
+    public void refreshPersistentTabBar() {
+        if (Prefs.get(this).tabBar() && !inFullscreen() && space().size() > 0) {
+            tabPanel.show(space(), Math.max(0, currentIndex()), true);
+        } else {
+            tabPanel.hidePersistent();
+        }
+    }
+
+    // ---- incognito ----------------------------------------------------------------------
+    public void toggleIncognito() {
+        if (inIncognito) {
+            Dialogs.build(this).title("Exit incognito").message("Do you want to close all tabs before disabling incognito mode?")
+                    .negative("Stay", null).positive("Exit", this::exitIncognitoNow).show();
+        } else {
+            inIncognito = true;
+            if (incogTabs.isEmpty()) newTab("about:home", true, true);
+            else {
+                currentTabHolder = null;
+                attachTab(incogTabs.get(incogTabs.size() - 1), incogTabs.size() - 1);
+            }
+            if (!Prefs.get(this).incognitoNoticeShown()) {
+                Ui.toastLong(this, "Tabs will not be restored when you are in \"Incognito mode\". History will not be recorded.");
+                Prefs.get(this).setIncognitoNoticeShown(true);
+            } else {
+                Ui.toast(this, "You've gone incognito");
+            }
+            updateChrome();
+        }
+    }
+
+    public void exitIncognitoNow() {
+        for (BrowserTab t : incogTabs) t.destroy();
+        incogTabs.clear();
+        inIncognito = false;
+        Cookies.clearAll();
+        Cookies.clearSession();
+        currentTabHolder = null;
+        if (normalTabs.isEmpty()) {
+            newTab("about:home", false, true);
+        } else {
+            int idx = Math.min(Math.max(0, currentTabHolderIndex), normalTabs.size() - 1);
+            attachTab(normalTabs.get(idx), idx);
+        }
+        Ui.toast(this, "Incognito is off");
+        updateChrome();
+    }
+
+    // ---- chrome -------------------------------------------------------------------------
+    public void updateChrome() {
+        if (destroyed || root == null) return;
+        BrowserTab t = currentTab();
+        if (t == null) return;
+        String label;
+        if (t.isHome()) label = "Homepage";
+        else if (t.title != null && !t.title.isEmpty()) label = t.title;
+        else label = Urls.displayUrl(t.currentUrl());
+        if (titleView != null) titleView.setText(label);
+        boolean hideTabBarButton = Prefs.get(this).tabBar();
+        if (tabCountView != null) tabCountView.setText(String.valueOf(Math.max(1, space().size())));
+        if (backBtn != null) backBtn.setAlpha(t.canGoBack() ? 1f : 0.38f);
+        if (fwdBtn != null) fwdBtn.setAlpha(t.canGoForward() ? 1f : 0.38f);
+        if (siteIcon != null) {
+            int ic;
+            String cu = t.currentUrl() == null ? "" : t.currentUrl();
+            if (t.isHome()) ic = Icons.SEARCH;
+            else if (cu.startsWith(BrowserTab.INTERNAL_BASE) || t.isInternal || cu.startsWith("file://") || cu.startsWith("jump://")) ic = Icons.GLOBE;
+            else if (cu.startsWith("https://")) ic = Icons.LOCK;
+            else ic = Icons.INFO;
+            siteIcon.setImageDrawable(Icons.get(this, ic, Theme.icon(this), ICON));
+        }
+        if (progressBar != null) {
+            if (t.loading) {
+                progressBar.setVisibility(View.VISIBLE);
+                progressBar.setProgress(Math.max(5, t.progress));
+            } else {
+                progressBar.setVisibility(View.INVISIBLE);
+            }
+        }
+    }
+
+    private void onSiteIconTap() {
+        BrowserTab t = currentTab();
+        if (t == null) return;
+        if (t.isHome()) {
+            searchOverlay.show("", false);
+            return;
+        }
+        SiteSheets.showSiteInfo(this, t);
+    }
+
+    private void openSearchFromChrome() {
+        BrowserTab t = currentTab();
+        if (t == null) return;
+        String initial = t.isHome() ? "" : t.currentUrl();
+        searchOverlay.show(initial, true);
+    }
+
+    // ---- menu ---------------------------------------------------------------------------
+    public MenuActions.State menuState() {
+        return new MenuActions.State() {
+            @Override
+            public boolean night() {
+                return Theme.isNight(MainActivity.this);
+            }
+
+            @Override
+            public boolean incognito() {
+                return inIncognito;
+            }
+
+            @Override
+            public boolean desktop() {
+                BrowserTab t = currentTab();
+                return t != null && (t.desktop || SiteConf.has(MainActivity.this, t.currentUrl(), SiteConf.DESKTOP));
+            }
+
+            @Override
+            public boolean bookmarked() {
+                BrowserTab t = currentTab();
+                return t != null && Data.get(MainActivity.this).findBookmark(t.currentUrl()) != null;
+            }
+
+            @Override
+            public boolean favorite() {
+                BrowserTab t = currentTab();
+                return t != null && Data.get(MainActivity.this).findFavorite(t.currentUrl()) != null;
+            }
+
+            @Override
+            public boolean imagesBlocked() {
+                BrowserTab t = currentTab();
+                return t != null && t.imagesBlocked();
+            }
+
+            @Override
+            public int blockedCount() {
+                BrowserTab t = currentTab();
+                return t == null ? 0 : t.blockedCount;
+            }
+        };
+    }
+
+    public void toggleMenu() {
+        if (menuSheet.isShowing()) {
+            menuSheet.dismiss();
+            return;
+        }
+        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) tabPanel.dismiss();
+        if (searchOverlay.isShowing()) searchOverlay.hide();
+        menuSheet.show();
+    }
+
+    @Override
+    public void onAction(int id) {
+        Features.run(this, id);
+    }
+
+    @Override
+    public void onExit() {
+        if (Prefs.get(this).exitConfirm()) {
+            Dialogs.confirm(this, "Exit", "All open tabs will be deleted and cannot be restored, are you sure you want to exit app?", "Exit", this::performExit);
+        } else {
+            performExit();
+        }
+    }
+
+    public void performExit() {
+        saveSession();
+        // close all tabs and leave: the reference exits the whole task
+        try {
+            finishAndRemoveTask();
+        } catch (Throwable t) {
+            finishAffinity();
+        }
+    }
+
+    @Override
+    public void onDismiss() {
+    }
+
+    // ---- TabPanel.Listener --------------------------------------------------------------
+    @Override
+    public void onSelect(int index) {
+        selectTab(index);
+    }
+
+    @Override
+    public void onClose(int index) {
+        closeTab(index);
+        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) {
+            if (space().isEmpty()) tabPanel.dismiss();
+            else tabPanel.show(space(), Math.max(0, currentIndex()), false);
+        }
+    }
+
+    @Override
+    public void onNewTab() {
+        if (!Prefs.get(this).tabBar() && tabPanel.isShowing()) tabPanel.dismiss();
+        newTab("about:home", inIncognito, true);
+    }
+
+    @Override
+    public void onLongPress(int index) {
+        List<BrowserTab> list = space();
+        if (index < 0 || index >= list.size()) return;
+        Dialogs.build(this).title(list.get(index).title).sheet().rows(java.util.Arrays.asList(
+                new Dialogs.Row(Icons.CLOSE, "Close tab"),
+                new Dialogs.Row(Icons.CLOSE, "Close other tabs"),
+                new Dialogs.Row(Icons.CLOSE, "Close tabs to the bottom"),
+                new Dialogs.Row(Icons.CLOSE, "Close tabs to the top"),
+                new Dialogs.Row(Icons.COPY, "Duplicate tab")
+        ), which -> {
+            if (which == 0) {
+                onClose(index);
+            } else if (which == 1) {
+                BrowserTab keep = list.get(index);
+                for (int i = list.size() - 1; i >= 0; i--) {
+                    if (i != index) {
+                        list.get(i).destroy();
+                        list.remove(i);
+                    }
+                }
+                currentTabHolder = null;
+                selectTab(0);
+            } else if (which == 2) {
+                for (int i = index - 1; i >= 0; i--) {
+                    list.get(i).destroy();
+                    list.remove(i);
+                }
+                currentTabHolder = null;
+                selectTab(Math.min(index, list.size() - 1));
+            } else if (which == 3) {
+                for (int i = list.size() - 1; i > index; i--) {
+                    list.get(i).destroy();
+                    list.remove(i);
+                }
+                currentTabHolder = null;
+                selectTab(Math.min(index, list.size() - 1));
+            } else {
+                newTab(list.get(index).loaded ? list.get(index).currentUrl() : list.get(index).pendingUrl, inIncognito, true);
+            }
+            if (tabPanel.isShowing() && !Prefs.get(this).tabBar() && !list.isEmpty()) tabPanel.show(space(), Math.max(0, currentIndex()), false);
+        }).show();
+    }
+
+    // ---- SearchOverlay.Listener ---------------------------------------------------------
+    @Override
+    public void onSearch(String text) {
+        BrowserTab t = currentTab();
+        if (t == null) return;
+        if (text == null) return;
+        String q = text.trim();
+        if (q.isEmpty()) return;
+        if (q.startsWith("jump://") || q.startsWith("about:") || q.startsWith("v://")) {
+            InternalPages.handleSpecial(this, t, q);
+            return;
+        }
+        if (Urls.isAddress(q)) {
+            t.load(Urls.normalizeAddress(q));
+        } else {
+            String url = Engines.searchUrl(this, Prefs.get(this).searchEngine(), q);
+            if (!inIncognito) Prefs.get(this).putString("search_last", q);
+            t.load(url);
+        }
+    }
+
+    public void loadOrSearch(String text, boolean fresh) {
+        String q = text.trim();
+        if (q.isEmpty()) return;
+        if (q.startsWith("jump://") || q.startsWith("about:")) {
+            BrowserTab t = currentTab();
+            if (t == null) newTab(q, false, true);
+            else InternalPages.handleSpecial(this, t, q);
+            return;
+        }
+        String url = Urls.toUrl(this, q);
+        if (fresh) newTab(url, false, true);
+        else {
+            BrowserTab t = currentTab();
+            if (t != null) t.load(url);
+        }
+    }
+
+    // ---- BrowserTab.Host ----------------------------------------------------------------
+    @Override
+    public Context context() {
+        return this;
+    }
+
+    @Override
+    public void onTabState(BrowserTab tab) {
+        ui.post(() -> {
+            if (destroyed) return;
+            BrowserTab cur = currentTab();
+            if (cur == tab) {
+                updateChrome();
+                if (findVisible && !TextUtils.isEmpty(findInput.getText())) tab.findInPage(findInput.getText().toString());
+            }
+            refreshInternalIfNeeded(tab);
+        });
+    }
+
+    private String lastInternalReloadKey;
+
+    private void refreshInternalIfNeeded(BrowserTab tab) {
+        if (tab == currentTab() && tab.isInternal && !tab.loading) {
+            // internal pages are regenerated on each load; nothing to do here
+        }
+    }
+
+    /** Reloads the current tab if it is showing the internal page with the given name. */
+    public void refreshInternal(String page) {
+        BrowserTab t = currentTab();
+        if (t != null && t.url != null && t.url.startsWith(BrowserTab.INTERNAL_BASE + page) && !t.loading) {
+            t.web.reload();
+        }
+    }
+
+    @Override
+    public void onTabProgress(BrowserTab tab, int p) {
+        ui.post(() -> {
+            if (tab == currentTab() && progressBar != null) {
+                if (p >= 100) {
+                    progressBar.setVisibility(View.INVISIBLE);
+                } else {
+                    progressBar.setVisibility(View.VISIBLE);
+                    progressBar.setProgress(Math.max(5, p));
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onBlocked(BrowserTab tab, String url) {
+        Prefs.get(this).addBlocked(1);
+        Prefs.get(this).addBlockedBytes(50 * 1024);
+        if (tab == currentTab()) ui.post(this::updateChrome);
+    }
+
+    @Override
+    public void onInternalAction(BrowserTab tab, String action, String data) {
+        ui.post(() -> InternalPages.handleSpecial(this, tab, action));
+    }
+
+    @Override
+    public void openSearch(BrowserTab tab, String query, boolean fromAddressBar) {
+        ui.post(() -> {
+            if (tab != currentTab()) selectTab(tab);
+            searchOverlay.show(query == null ? "" : query, false);
+        });
+    }
+
+    @Override
+    public void requestNewTab(String url, boolean background, boolean incognito, boolean fromWindow, Message resultMsg) {
+        ui.post(() -> {
+            BrowserTab t = new BrowserTab(this, incognito || inIncognito);
+            t.pendingUrl = url == null ? "about:blank" : url;
+            t.title = "about:blank".equals(t.pendingUrl) ? "New tab" : Urls.displayUrl(t.pendingUrl);
+            List<BrowserTab> list = t.incognito ? incogTabs : normalTabs;
+            list.add(t);
+            if (fromWindow && resultMsg != null) {
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(t.web);
+                resultMsg.sendToTarget();
+                t.loaded = true;
+            }
+            if (!background) {
+                if (t.incognito && !inIncognito) {
+                    inIncognito = true;
+                }
+                if (space().contains(t)) {
+                    attachTab(t, list.indexOf(t));
+                }
+            } else {
+                Ui.toast(this, "New tab opened in the background");
+            }
+            updateChrome();
+        });
+    }
+
+    @Override
+    public void onDownloadRequested(BrowserTab tab, String url, String userAgent, String contentDisposition, String mime) {
+        ui.post(() -> Features.handleDownloadRequest(this, tab, url, userAgent, contentDisposition, mime));
+    }
+
+    @Override
+    public void onSslError(BrowserTab tab, SslErrorHandler handler, SslError error) {
+        ui.post(() -> {
+            if (Prefs.get(this).ignoreSsl()) {
+                handler.proceed();
+                return;
+            }
+            String msg = "Connection to " + (error != null && error.getUrl() != null ? Urls.host(error.getUrl()) : "this site")
+                    + " is not secure: " + (error != null ? sslReason(error.getPrimaryError()) : "certificate error") + "\nProceed anyway?";
+            Dialogs.build(this).title("Be careful").message(msg + "\n\nBe careful, ignoring ssl certificate warnings may make connection to website insecure.")
+                    .negative("Go back", () -> {
+                        try {
+                            handler.cancel();
+                        } catch (Throwable ignored) {
+                        }
+                    }).positive("Continue", () -> {
+                        try {
+                            handler.proceed();
+                        } catch (Throwable ignored) {
+                        }
+                    }).cancelable(false).show();
+        });
+    }
+
+    private static String sslReason(int e) {
+        switch (e) {
+            case SslError.SSL_EXPIRED:
+                return "Certificate is expired";
+            case SslError.SSL_IDMISMATCH:
+                return "Domain in certificate does not match the site domain";
+            case SslError.SSL_NOTYETVALID:
+                return "Certificate is not yet valid";
+            case SslError.SSL_UNTRUSTED:
+                return "Certificate is not trusted";
+            case SslError.SSL_DATE_INVALID:
+                return "Date of certificate is invalid";
+            default:
+                return "Certificate is invalid";
+        }
+    }
+
+    @Override
+    public void onShowFileChooser(BrowserTab tab, ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+        }
+        filePathCallback = callback;
+        try {
+            Intent intent = params.createIntent();
+            if (params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
+            startActivityForResult(Intent.createChooser(intent, "File chooser"), REQ_FILE);
+        } catch (Exception e) {
+            filePathCallback = null;
+            callback.onReceiveValue(null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            if (filePathCallback != null) {
+                Uri[] results = null;
+                if (resultCode == Activity.RESULT_OK && data != null) {
+                    if (data.getClipData() != null) {
+                        int n = data.getClipData().getItemCount();
+                        results = new Uri[n];
+                        for (int i = 0; i < n; i++) results[i] = data.getClipData().getItemAt(i).getUri();
+                    } else if (data.getData() != null) {
+                        results = new Uri[]{data.getData()};
+                    }
+                }
+                filePathCallback.onReceiveValue(results);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onCustomView(BrowserTab tab, View view, WebChromeClient.CustomViewCallback callback) {
+        ui.post(() -> {
+            if (customView != null) {
+                try {
+                    callback.onCustomViewHidden();
+                } catch (Throwable ignored) {
+                }
+                return;
+            }
+            customView = view;
+            customViewCallback = callback;
+            fullscreenContainer.removeAllViews();
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            fullscreenContainer.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+            fullscreenContainer.setVisibility(View.VISIBLE);
+            fullscreenContainer.bringToFront();
+            hideSystemBars();
+        });
+    }
+
+    @Override
+    public void onHideCustomView(BrowserTab tab) {
+        ui.post(this::exitCustomView);
+    }
+
+    public void exitCustomView() {
+        if (customView == null) return;
+        fullscreenContainer.removeAllViews();
+        fullscreenContainer.setVisibility(View.GONE);
+        customView = null;
+        try {
+            if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+        } catch (Throwable ignored) {
+        }
+        customViewCallback = null;
+        restoreSystemBars();
+        Ui.applySystemBarIcons(this);
+    }
+
+    @Override
+    public void onFindResult(BrowserTab tab, int matches, int current) {
+        ui.post(() -> {
+            if (!findVisible) return;
+            findCount.setText(matches <= 0 ? "0/0" : current + "/" + matches);
+        });
+    }
+
+    @Override
+    public void onPermissionRequest(BrowserTab tab, PermissionRequest request) {
+        ui.post(() -> {
+            if (request == null) return;
+            try {
+                boolean ok = true;
+                for (String r : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                        ok &= ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                    } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                        ok &= ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                    }
+                }
+                if (ok) request.grant(request.getResources());
+                else request.deny();
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    @Override
+    public void onRenderGone(BrowserTab tab) {
+        ui.post(() -> {
+            try {
+                tab.recreate();
+                if (tab == currentTab()) {
+                    webContainer.removeAllViews();
+                    webContainer.addView(tab.web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                Ui.toast(this, "The page has been reloaded");
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    @Override
+    public void onDownloadsChanged() {
+        refreshInternal("downloads");
+    }
+
+    // ---- find bar -----------------------------------------------------------------------
+    public void showFindBar() {
+        if (findBar == null) return;
+        findVisible = true;
+        findBar.setVisibility(View.VISIBLE);
+        findBar.setAlpha(0f);
+        findBar.animate().alpha(1f).setDuration(160).start();
+        findInput.requestFocus();
+        findInput.postDelayed(() -> {
+            try {
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(findInput, InputMethodManager.SHOW_IMPLICIT);
+            } catch (Throwable ignored) {
+            }
+        }, 80);
+        BrowserTab t = currentTab();
+        if (t != null && !TextUtils.isEmpty(findInput.getText())) t.findInPage(findInput.getText().toString());
+    }
+
+    public void hideFindBar() {
+        findVisible = false;
+        BrowserTab t = currentTab();
+        if (t != null) t.exitFind();
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(findInput.getWindowToken(), 0);
+        } catch (Throwable ignored) {
+        }
+        findBar.animate().alpha(0f).setDuration(140).withEndAction(() -> findBar.setVisibility(View.GONE)).start();
+        findInput.setText("");
+        findCount.setText("");
+    }
+
+    private void findStep(boolean forward) {
+        BrowserTab t = currentTab();
+        if (t == null || TextUtils.isEmpty(findInput.getText())) return;
+        t.web.findNext(forward);
+    }
+
+    // ---- fullscreen / system bars -------------------------------------------------------
+    public void toggleFullscreen() {
+        fullscreen = !fullscreen;
+        layoutChrome();
+        if (fullscreen) {
+            hideSystemBars();
+            if (tabPanel != null && !Prefs.get(this).tabBar()) tabPanel.dismiss();
+            Ui.toast(this, "Full-screen");
+        } else {
+            restoreSystemBars();
+            Ui.toast(this, "Exit full-screen");
+            Ui.applySystemBarIcons(this);
+        }
+    }
+
+    private void applyImmersive() {
+        if (inFullscreen() || customView != null) hideSystemBars();
+    }
+
+    public void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    public void restoreSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) c.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+        applyInsets(getWindow().getDecorView().getRootWindowInsets());
+    }
+
+    // ---- night mode / recreate ----------------------------------------------------------
+    public void setNightMode(int mode) {
+        Prefs.get(this).setNightMode(mode);
+        for (BrowserTab t : allTabs()) t.applyPageSettings();
+        recreate();
+    }
+
+    public void toggleNight() {
+        setNightMode(Theme.isNight(this) ? 1 : 2);
+    }
+
+    // ---- back handling ------------------------------------------------------------------
+    public void onBack() {
+        if (customView != null) {
+            exitCustomView();
+            return;
+        }
+        if (gameMode) {
+            gameMode = false;
+            fullscreen = false;
+            layoutChrome();
+            restoreSystemBars();
+            Ui.applySystemBarIcons(this);
+            return;
+        }
+        if (fullscreen) {
+            toggleFullscreen();
+            return;
+        }
+        if (findVisible) {
+            hideFindBar();
+            return;
+        }
+        if (searchOverlay.isShowing()) {
+            searchOverlay.hide();
+            return;
+        }
+        if (menuSheet.isShowing()) {
+            menuSheet.dismiss();
+            return;
+        }
+        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) {
+            tabPanel.dismiss();
+            return;
+        }
+        if (memoMode) {
+            memoMode = false;
+            Ui.toast(this, "Canceled");
+            return;
+        }
+        BrowserTab t = currentTab();
+        if (t != null && t.canGoBack()) {
+            t.goBack();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBackPress < 2200) {
+            performExit();
+        } else {
+            lastBackPress = (int) now;
+            Ui.toast(this, "Press one more time to exit");
+        }
+    }
+
+    // ---- JS bridge ----------------------------------------------------------------------
+    @Override
+    public void onBridgeMessage(BrowserTab tab, String json) {
+        ui.post(() -> handleBridge(tab, json));
+    }
+
+    @Override
+    public void onContextLink(BrowserTab tab, String url) {
+        ui.post(() -> {
+            if (menuSheet.isShowing()) menuSheet.dismiss();
+            SiteSheets.showLinkMenu(this, tab, url);
+        });
+    }
+
+    @Override
+    public void onContextImage(BrowserTab tab, String imageUrl) {
+        ui.post(() -> {
+            if (menuSheet.isShowing()) menuSheet.dismiss();
+            SiteSheets.showImageMenu(this, tab, imageUrl);
+        });
+    }
+
+    private void handleBridge(BrowserTab tab, String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            int action = o.optInt("action", 0);
+            switch (action) {
+                case 106:
+                    onSuggestionQuery(tab, o.optString("text", ""));
+                    break;
+                case 201:
+                case 202:
+                case 203:
+                    Features.onInternalAction(this, tab, action, o);
+                    break;
+                case 301: {
+                    tab.sniffed.clear();
+                    JSONArray arr = o.optJSONArray("items");
+                    if (arr != null) {
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject it = arr.optJSONObject(i);
+                            if (it != null) tab.sniffed.add(new String[]{it.optString("u"), it.optString("t")});
+                        }
+                    }
+                    if (tab.sniffed.isEmpty()) Ui.toast(this, "This site does not support resource sniffing");
+                    else tab.load("jump://res");
+                    break;
+                }
+                case 302:
+                    Features.onMarkAdResult(this, tab, o);
+                    break;
+                case 350:
+                    if (!o.optBoolean("ok", true)) {
+                        Ui.toast(this, o.optString("msg", "It cannot work on this site."));
+                    } else {
+                        tab.readerOn = true;
+                        Ui.toast(this, "Reader is shown");
+                    }
+                    break;
+                case 501:
+                    Features.saveBase64Download(this, o.optString("name", "download"), o.optString("mime", "application/octet-stream"), o.optString("b64", ""));
+                    break;
+                case 601:
+                    Features.copyImageFromBase64(this, o.optString("b64", ""));
+                    break;
+                case 701:
+                    Features.onTranslateText(this, tab, o);
+                    break;
+                default:
+                    break;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void onSuggestionQuery(BrowserTab tab, String text) {
+        final Prefs p = Prefs.get(this);
+        final int engine = p.searchEngine();
+        final String q = text == null ? "" : text.trim();
+        if (q.isEmpty() || p.searchSuggestion() == 0) return;
+        io.execute(() -> {
+            List<String> out = new ArrayList<>();
+            try {
+                String url = Engines.suggestUrl(MainActivity.this, engine, q);
+                if (url != null) {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(3500);
+                    c.setReadTimeout(3500);
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+                    if (c.getResponseCode() == 200) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                            String l;
+                            while ((l = r.readLine()) != null) sb.append(l);
+                        }
+                        out.addAll(Engines.parseSuggestions(engine, sb.toString()));
+                    }
+                    c.disconnect();
+                }
+            } catch (Throwable ignored) {
+            }
+            final List<String> res = out.size() > 10 ? new ArrayList<>(out.subList(0, 10)) : out;
+            ui.post(() -> {
+                if (tab.isHome() && tab == currentTab()) {
+                    JSONArray arr = new JSONArray();
+                    for (String s : res) arr.put(s);
+                    tab.evaluate("window.OpenSuggestion&&window.OpenSuggestion.pushSuggestions(" + arr + ");", null);
+                }
+            });
+        });
+    }
+
+    // ---- theme helper for child activities ----------------------------------------------
+    public static void startSettings(Activity a, String page) {
+        Intent i = new Intent(a, SettingsActivity.class);
+        if (page != null) i.putExtra("page", page);
+        a.startActivity(i);
+        a.overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+    }
+
+    public static void startCustomize(Activity a) {
+        a.startActivity(new Intent(a, CustomizeActivity.class));
+        a.overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+    }
+
+    public static void finishSlide(Activity a) {
+        a.finish();
+        a.overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
+    }
+}
