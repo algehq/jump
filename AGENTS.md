@@ -116,9 +116,12 @@ separately because R8 can break reflection/bridge paths.
   "Open in incognito" row (Open in new tab, Open in background, Copy link, Share link,
   Download link, Add to homepage, Open with).
 
-- Settings → General → Clear data on exit opens the six-item data checklist (Cache,
-  Form data, History, Web storage, Cookies, App cache) and applies the selected mask on
-  browser exit by any path (toolbar/menu exit, double-back, task swipe), without a toast.
+- Settings → General → Clear data on exit opens the seven-item checklist (Cache,
+  Form data, History, Web storage, Cookies, App cache, Tabs) and applies the selected mask
+  on browser exit by any path (toolbar/menu exit, double-back, task swipe), without a
+  toast. Open normal tabs (including internal `jump://` pages) are restored after app
+  closes by default; checking **Tabs** (mask bit 64 in `cleardataonexit2`) clears the saved
+  session on exit so tabs are not restored. Incognito tabs are never restored.
 - Typing `https://jump.internal/` (or with no trailing slash) shows the homepage without
   a network error; unknown internal paths show a local 404 page. A failing network page
   shows the error page, and Reload retries the original URL (no unexpected URL opens).

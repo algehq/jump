@@ -192,12 +192,15 @@ selection. Normal and incognito tab lists exist separately, but enabling incogni
 all open tabs into incognito (`BrowserTab.incognito` is mutable and retagged), so the same
 tabs stay open with ghost icons and history recording off. Exiting incognito asks Keep tabs
 (moves them back to normal mode) or Close tabs (destroys them, clears cookies and opens a
-fresh normal home tab); Cancel stays. Session persistence stores normal tab URLs when
-enabled; incognito tabs are never restored. When the activity finishes normally (or is
-destroyed outside a configuration change / `recreate()`), `MainActivity.runClearOnExit()`
-applies the `cleardataonexit2` mask from Settings → General → Clear data on exit through
-`Features.applyClearData(a, mask, false)` before tabs are destroyed; explicit exits also
-run it in `performExit()`, guarded so it fires only once.
+fresh normal home tab); Cancel stays. Session persistence saves normal tab URLs (including
+internal `jump://` pages) to `last_session` and restores them on startup by default;
+incognito tabs are never restored. The **Tabs** item in Settings → General → Clear data on
+exit (`cleardataonexit2` bit 64, `Prefs.clearTabsOnExit()`) clears the saved session and
+prevents restore on exit; leaving it unchecked keeps tabs across app closes. When the
+activity finishes normally (or is destroyed outside a configuration change / `recreate()`),
+`MainActivity.runClearOnExit()` applies the `cleardataonexit2` data mask through
+`Features.applyClearData(a, mask, false)` and the Tabs bit before tabs are destroyed;
+explicit exits also run it in `performExit()`, guarded so it fires only once.
 
 ## Internal pages and bridge
 

@@ -222,6 +222,9 @@ public final class Prefs {
     }
 
     // ---- Clear data ---------------------------------------------------------------------
+    /** Extra bit in the clear-on-exit mask: remove saved tab session on exit. */
+    public static final int CLEAR_ON_EXIT_TABS = 64;
+
     public int clearDataMask() {
         return getInt("cleardata2", 7);
     }
@@ -238,12 +241,8 @@ public final class Prefs {
         putInt("cleardataonexit2", v);
     }
 
-    public int restoreTabs() {
-        return getInt("restoreclosedtabs", 0);
-    }
-
-    public void setRestoreTabs(int v) {
-        putInt("restoreclosedtabs", v);
+    public boolean clearTabsOnExit() {
+        return (clearOnExit() & CLEAR_ON_EXIT_TABS) != 0;
     }
 
     // ---- Privacy / web flags ------------------------------------------------------------

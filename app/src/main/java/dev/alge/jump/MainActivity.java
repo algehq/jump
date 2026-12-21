@@ -263,7 +263,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         int mask = Prefs.get(this).clearOnExit();
         if (mask == 0) return;
         clearedOnExit = true;
-        Features.applyClearData(this, mask, false);
+        Prefs p = Prefs.get(this);
+        if ((mask & Prefs.CLEAR_ON_EXIT_TABS) != 0) {
+            p.putString("last_session", "");
+            p.putInt("last_incognito", 0);
+        }
+        if ((mask & ~Prefs.CLEAR_ON_EXIT_TABS) != 0) {
+            Features.applyClearData(this, mask, false);
+        }
     }
 
     @Override
@@ -288,32 +295,31 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     private void saveSession() {
         try {
-            if (Prefs.get(this).restoreTabs() == 0) return;
+            Prefs p = Prefs.get(this);
+            if (p.clearTabsOnExit()) {
+                p.putString("last_session", "");
+                p.putInt("last_incognito", 0);
+                return;
+            }
             List<BrowserTab> list = normalTabs;
             StringBuilder sb = new StringBuilder();
             for (BrowserTab t : list) {
                 String u = t.loaded ? t.currentUrl() : t.pendingUrl;
-                if (u == null || u.startsWith("jump://") || u.startsWith(BrowserTab.INTERNAL_BASE) || u.startsWith("about:blank")) continue;
+                if (u == null || u.isEmpty() || u.startsWith("about:blank")) continue;
                 if (sb.length() > 0) sb.append('\n');
                 sb.append(u);
             }
-            Prefs.get(this).putString("last_session", sb.toString());
-            Prefs.get(this).putInt("last_incognito", inIncognito ? 1 : 0);
+            p.putString("last_session", sb.toString());
+            p.putInt("last_incognito", inIncognito ? 1 : 0);
         } catch (Throwable ignored) {
         }
     }
 
     private boolean restoreLastSessionIfNeeded() {
-        int mode = Prefs.get(this).restoreTabs();
-        if (mode == 0) return false;
-        String s = Prefs.get(this).getString("last_session", "");
+        Prefs p = Prefs.get(this);
+        if (p.clearTabsOnExit()) return false;
+        String s = p.getString("last_session", "");
         if (s.trim().isEmpty()) return false;
-        if (mode == 2) {
-            Dialogs.confirm(this, "Restore tabs", "Would you like to restore unclosed tabs from the last session?", "Restore", () -> {
-                restoreSessionUrls(s);
-            });
-            return true;
-        }
         restoreSessionUrls(s);
         return true;
     }
@@ -1284,7 +1290,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     public void onExit() {
         if (Prefs.get(this).exitConfirm()) {
-            Dialogs.confirm(this, "Exit", "All open tabs will be deleted and cannot be restored, are you sure you want to exit app?", "Exit", this::performExit);
+            String msg = Prefs.get(this).clearTabsOnExit()
+                    ? "All open tabs will be deleted and cannot be restored, are you sure you want to exit app?"
+                    : "Open tabs will be restored next time. Are you sure you want to exit app?";
+            Dialogs.confirm(this, "Exit", msg, "Exit", this::performExit);
         } else {
             performExit();
         }

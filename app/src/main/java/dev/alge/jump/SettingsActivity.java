@@ -519,7 +519,7 @@ public class SettingsActivity extends FragmentActivity {
     private String clearOnExitSummary() {
         int mask = p.clearOnExit();
         if (mask == 0) return "Off";
-        String[] names = {"Cache", "Form data", "History", "Web storage", "Cookies", "App cache"};
+        String[] names = {"Cache", "Form data", "History", "Web storage", "Cookies", "App cache", "Tabs"};
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < names.length; i++) {
             if ((mask & (1 << i)) != 0) {
@@ -531,9 +531,13 @@ public class SettingsActivity extends FragmentActivity {
     }
 
     private void clearOnExitDialog() {
-        String[] items = {"Cache", "Form data", "History", "Web storage", "Cookies (Login status)", "App cache"};
+        String[] items = {"Cache", "Form data", "History", "Web storage", "Cookies (Login status)", "App cache", "Tabs"};
         Dialogs.build(this).title("Clear data on exit").checks(items, p.clearOnExit(), mask -> {
             p.setClearOnExit(mask);
+            if ((mask & Prefs.CLEAR_ON_EXIT_TABS) != 0) {
+                p.putString("last_session", "");
+                p.putInt("last_incognito", 0);
+            }
             rebuild();
         }).positive("Save", null).negative("Cancel", null).show();
     }

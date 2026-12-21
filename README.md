@@ -12,7 +12,7 @@ lightweight local HTML.
 
 - **Package:** `dev.alge.jump`
 - **App name:** Jump
-- **Version:** 0.1.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 0.5.0 (see [CHANGELOG.md](CHANGELOG.md))
 - **Stack:** Java 17, AndroidX (Core, Fragment, RecyclerView, ViewPager2, WebKit), system
   WebView, ZXing core for QR decoding
 - **SDK:** minSdk 26, targetSdk 36
@@ -36,7 +36,9 @@ lightweight local HTML.
 
 ### Browsing
 - Multi-tab WebView browser with lazy tabs, tab switching, closing, duplicating, closing
-  others/top/bottom, and session restore options (never / always / ask).
+  others/top/bottom, and session restore: open normal tabs (including `jump://` internal
+  pages) are restored after the app closes unless **Tabs** is checked under Settings →
+  General → Clear data on exit; incognito tabs are never restored.
 - Incognito mode converts the currently open tabs to incognito when enabled (no history
   recording); exiting asks whether to keep the tabs in normal mode or close them (closing
   clears cookies and opens a fresh home tab).
@@ -81,7 +83,7 @@ lightweight local HTML.
 - User scripts with match patterns, stored locally and injected on matching pages.
 - Resource sniffer, network log, Do Not Track / Global Privacy Control signals, WebRTC
   disable option, third-party cookie policy, clear-data dialog, clear-data-on-exit
-  checklist (Cache, Form data, History, Web storage, Cookies, App cache), HTTPS
+  checklist (Cache, Form data, History, Web storage, Cookies, App cache, Tabs), HTTPS
   certificate warnings.
 - User-agent presets and custom user-agent.
 - QR code scanner built on Camera2 + ZXing, with torch control.

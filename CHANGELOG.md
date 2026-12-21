@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.5.0] — 2026-12-21
+
+### Added
+- **Tabs** is now an item in Settings → General → **Clear data on exit**. Checking it
+  removes the saved tab session on browser exit (toolbar/menu exit, double-back, task swipe
+  or normal destruction) so open tabs are not restored next launch; leaving it unchecked
+  keeps open tabs across app closes. Internal `jump://` tabs are preserved too, while
+  incognito tabs are never restored.
+
+### Changed
+- Tab session persistence no longer depends on the hidden reference
+  `restoreclosedtabs` preference: normal tabs (including internal pages) are saved and
+  restored by default, and the Clear data on exit **Tabs** option (mask bit 64 in
+  `cleardataonexit2`) controls whether they are removed on exit.
+- The exit confirmation dialog only warns that tabs will be deleted when **Tabs** is
+  selected in Clear data on exit; otherwise it notes that open tabs will be restored.
+
 ## [0.4.0] — 2026-12-21
 
 ### Removed
