@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.6.0] — 2026-12-21
+
+### Changed
+- Replaced the launcher icon with the new orange squircle kangaroo artwork: legacy
+  `mipmap-*/ic_launcher.png` densities (48–192 px) and `drawable-xxxhdpi`
+  adaptive foreground/background PNGs replace the old blue vector drawable layers.
+- Replaced the home page's default blue inline SVG logo with the orange squircle
+  kangaroo PNG (`assets/jump_logo.png`, 256 px) embedded as a base64 data URI and
+  rendered as a 96dp square; the old logo SVG and its logo-specific CSS variables were
+  removed from the generated home page.
+
 ## [0.5.1] — 2026-12-21
 
 ### Fixed

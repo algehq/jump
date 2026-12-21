@@ -100,6 +100,9 @@ separately because R8 can break reflection/bridge paths.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.
 - Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
   contrast and accent colour.
+- Launcher icon uses the orange squircle kangaroo PNGs (legacy mipmaps + adaptive
+  foreground/background) and the homepage default logo renders `assets/jump_logo.png`
+  as a 96dp square embedded data URI.
 - Bookmarks, History, Downloads, Saved pages and other internal pages (resources, log,
   source) reuse the current tab only when it is the homepage (no URL loaded); from any
   website or another internal page they open in a new foreground tab, leaving the current

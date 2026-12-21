@@ -1,6 +1,10 @@
 package dev.alge.jump;
 
 import android.content.Context;
+import android.util.Base64;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -16,18 +20,21 @@ public final class HomePage {
     private HomePage() {
     }
 
-    public static final String LOGO_SVG =
-            "<svg class=\"jump-logo\" width=\"100\" height=\"73\" viewBox=\"0 0 124 90\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">"
-                    + "<circle cx=\"60\" cy=\"45\" r=\"41\" stroke=\"var(--logo-ring)\" stroke-width=\"2\"/>"
-                    + "<circle cx=\"60\" cy=\"45\" r=\"30\" fill=\"var(--logo-disc)\"/>"
-                    + "<path d=\"M36 31 L50 45 L36 59\" stroke=\"var(--logo-trail1)\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
-                    + "<path d=\"M45 24 L58 45 L45 66\" stroke=\"var(--logo-trail2)\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
-                    + "<path d=\"M46 23 L66 43 L46 63 L55 72 L86 44 L86 42 L55 12 Z\" fill=\"url(#jg)\"/>"
-                    + "<circle cx=\"97\" cy=\"19\" r=\"4\" fill=\"#7FE3FF\"/>"
-                    + "<circle cx=\"104\" cy=\"27\" r=\"1.8\" fill=\"#FFFFFF\" fill-opacity=\".6\"/>"
-                    + "<defs><linearGradient id=\"jg\" x1=\"46\" y1=\"12\" x2=\"86\" y2=\"72\" gradientUnits=\"userSpaceOnUse\">"
-                    + "<stop stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#9DBBFF\"/></linearGradient></defs>"
-                    + "</svg>";
+    private static String sLogoDataUri;
+
+    private static String logoDataUri(Context ctx) {
+        if (sLogoDataUri != null) return sLogoDataUri;
+        try (InputStream in = ctx.getAssets().open("jump_logo.png")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            sLogoDataUri = "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            return sLogoDataUri;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
 
     public static String build(Context ctx, String secret) {
         Prefs p = Prefs.get(ctx);
@@ -55,10 +62,6 @@ public final class HomePage {
         String hintCol = night ? "#aaaaaa" : "#2b2b2b";
         String borderCol = night ? "rgba(255,255,255,0.20)" : "rgba(0,0,0,0.16)";
         String tapCol = night ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-        String logoRing = night ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.12)";
-        String logoDisc = night ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)";
-        String trail1 = night ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.10)";
-        String trail2 = night ? "rgba(255,255,255,0.26)" : "rgba(0,0,0,0.20)";
         int bgColor = p.homeBgColor();
         String bgUrl = p.homeBg();
         String customCss = p.getString("home_css", "");
@@ -68,9 +71,7 @@ public final class HomePage {
                 .append("<meta name=\"color-scheme\" content=\"").append(night ? "dark" : "light").append("\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, user-scalable=no, minimal-ui\">")
                 .append("<title>Homepage</title><style>");
-        sb.append(":root{--text:").append(textCol).append(";--hint:").append(hintCol).append(";--border:").append(borderCol)
-                .append(";--logo-ring:").append(logoRing).append(";--logo-disc:").append(logoDisc)
-                .append(";--logo-trail1:").append(trail1).append(";--logo-trail2:").append(trail2).append(";}");
+        sb.append(":root{--text:").append(textCol).append(";--hint:").append(hintCol).append(";--border:").append(borderCol).append(";}");
         sb.append("* { padding:0; margin:0; box-sizing:border-box; user-drag:none; -webkit-user-drag:none; }");
         sb.append("html { height:100%; overscroll-behavior-y:none; -webkit-focus-ring-color: transparent; -webkit-tap-highlight-color: ")
                 .append(tapCol).append("; -webkit-user-select:none; user-select:none; font-family:-apple-system,system-ui,sans-serif; }");
@@ -85,7 +86,7 @@ public final class HomePage {
         sb.append("#content { position:absolute; max-width:600px; width:100%; }");
         sb.append(".logo { position:relative; display:inline-block; max-width:100%; vertical-align:middle; -webkit-tap-highlight-color:transparent; text-decoration:none; }");
         sb.append(".logo:active::after { content:''; position:absolute; inset:0; border-radius:12px; background:currentColor; opacity:.12; pointer-events:none; }");
-        sb.append(".logo .jump-logo { display:block; }");
+        sb.append(".logo .jump-logo { display:block; width:96px; height:96px; }");
         sb.append(".logo .logo-text { display:inline-block; padding:4px 14px; font-size:46px; font-weight:700; font-style:italic; color:var(--text); letter-spacing:-1px; }");
         sb.append(".logo .logo-html { display:inline-block; color:var(--text); }");
         sb.append(".search_part { display:table; vertical-align:middle; width:90%; max-width:600px; margin:0 auto 20px; padding:0; }");
@@ -146,7 +147,10 @@ public final class HomePage {
             } else if (choice == 4) {
                 // none
             } else {
-                sb.append(LOGO_SVG);
+                String logoUri = logoDataUri(ctx);
+                if (!logoUri.isEmpty()) {
+                    sb.append("<img class=\"jump-logo\" width=\"96\" height=\"96\" alt=\"\" src=\"").append(logoUri).append("\">");
+                }
             }
             sb.append("</a>");
             sb.append("<div class=\"search_bar_wrapper\"><form onsubmit=\"return search()\" class=\"search_bar\" title=\"Search\">");

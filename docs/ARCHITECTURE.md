@@ -264,8 +264,9 @@ Home page highlights:
 - Structure and metrics: `#content` absolute with responsive top offsets, `.search_part`
   (90% width, max 600px), 46px search input with overlay trigger, swipe-down gesture
   threshold 88.2px, favorites grid with configurable icon size/radius.
-- Styling uses CSS variables for day/night text, hints, borders and logo tones; Jump's logo
-  is an inline SVG gradient.
+- Styling uses CSS variables for day/night text, hints and borders; the default Jump logo
+  is the orange squircle kangaroo PNG at `assets/jump_logo.png`, embedded as a base64 data
+  URI and displayed as a 96dp square.
 - Favorites fall back to a muted pastel tile colour derived deterministically from the URL
   hash when a favicon fails to load.
 - Suggestions are rendered in `.opSug_wpr` and request updates through the bridge.
@@ -292,6 +293,10 @@ Activity themes: `Theme.Jump` parents `Theme.Material.NoActionBar` and `Theme.Ju
 parents `Theme.Material.Light.NoActionBar`; `Theme.applyActivityTheme(Activity)` picks one
 from `Theme.isNight()` before `super.onCreate()` (used by `MainActivity` and
 `CustomizeActivity`) so WebView `prefers-color-scheme` matches Jump's theme.
+
+Launcher icons use the orange squircle kangaroo PNGs: legacy `mipmap-*/ic_launcher.png`
+(48–192 px) and adaptive layers in `drawable-xxxhdpi/ic_launcher_foreground.png` /
+`ic_launcher_background.png` referenced by `mipmap-anydpi-v26/ic_launcher.xml`.
 
 Icons are vector XML files in `app/src/main/res/drawable/ic_*.xml` on a 96×96 viewport with
 a 5.923-unit round stroke (the forward chevron and down chevron are rotated variants of the
