@@ -1512,7 +1512,17 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     public void openInternalPage(String url) {
-        ui.post(() -> newTab(url, inIncognito, true));
+        ui.post(() -> openInternalFrom(currentTab(), url));
+    }
+
+    /**
+     * Internal pages replace the current tab only when it is still the homepage; from a
+     * loaded website (or another internal page) they open in a new foreground tab.
+     */
+    public void openInternalFrom(BrowserTab tab, String url) {
+        if (tab == null) tab = currentTab();
+        if (tab != null && tab.isHome()) tab.load(url);
+        else newTab(url, inIncognito, true);
     }
 
     @Override
@@ -1920,7 +1930,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                         }
                     }
                     if (tab.sniffed.isEmpty()) Ui.toast(this, "This site does not support resource sniffing");
-                    else tab.load("jump://resources");
+                    else openInternalFrom(tab, "jump://resources");
                     break;
                 }
                 case 302:

@@ -229,9 +229,13 @@ confirmations. Bridge action `203` handles these via `Features.onInternalAction(
 (`new-download`, `redownload-download`, `copy-download-link`, `share-download`,
 `delete-download`, `delete-downloads`); `Downloader.deleteAll()` removes tasks/files and
 notifies once.
-Hub pages (bookmarks/favorites, history, downloads, saved pages) open in a new foreground
-tab via `InternalPages.opensInNewTab` from the main menu, long-press actions, the home logo
-and internal links; resources, network log and view source still load in the current tab.
+Internal pages (bookmarks/favorites, history, downloads, saved pages, resources, network
+log, view source) all follow one opening rule via `MainActivity.openInternalFrom(tab, url)`
+and the `BrowserTab.Host.openInternalPage` callback: if the current tab is the homepage
+(`BrowserTab.isHome()`, i.e. no real URL loaded) the page replaces that empty tab;
+otherwise the page opens in a new foreground tab (respecting incognito). This applies to
+the main menu, long-press actions, the home logo, internal links, resources/network-log
+results, view source and typed `jump://` page addresses.
 
 Bridge actions:
 

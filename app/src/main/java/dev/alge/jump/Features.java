@@ -193,7 +193,7 @@ public final class Features {
 
     private static void openInternal(MainActivity a, BrowserTab tab, String url) {
         if (a.findVisible) a.hideFindBar();
-        a.newTab(url, a.inIncognito, true);
+        a.openInternalFrom(tab, url);
     }
 
     // ---- bookmarks / favorites ----------------------------------------------------------
@@ -659,7 +659,7 @@ public final class Features {
                 }
                 String id = "src" + System.currentTimeMillis();
                 InternalPages.putSource(id, result);
-                tab.load("jump://source?id=" + id);
+                openInternal(a, tab, "jump://source?id=" + id);
             });
         });
     }

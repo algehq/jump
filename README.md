@@ -66,8 +66,9 @@ lightweight local HTML.
   (open, re-download, copy link, share, delete) and an Edit mode for multi-select
   deletion with explicit confirmations instead of an ambiguous Clear button.
 - Paged 5×2 action menu sheet with page dots, exit and collapse buttons, and state-aware
-  labels. Bookmarks, History, Downloads and Saved pages are generated in-app pages that
-  open in a new tab rather than replacing the current page.
+  labels. Bookmarks, History, Downloads, Saved pages and the other internal pages are
+  generated in-app pages: they reuse the current tab only when it is still the homepage,
+  and otherwise open in a new foreground tab so loaded pages stay intact.
 - Link/image context actions, find in page, reader mode, view source, save page, print/PDF,
   add to home screen, share, open with, full-screen, orientation, text size and game mode.
 - Per-site settings for desktop mode, JavaScript, ad blocking, images and cookies.

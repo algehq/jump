@@ -92,12 +92,14 @@ separately because R8 can break reflection/bridge paths.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.
 - Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
   contrast and accent colour.
-- Bookmarks, History, Downloads and Saved pages open in a new tab (menu, long-press
-  shortcut and home logo), leaving the current tab's page intact; they stay generated
-  in-app web pages rather than native screens, addressed as `jump://bookmarks`,
-  `jump://history`, `jump://downloads` and `jump://saved` (not the synthetic
-  `https://jump.internal/...` origin) in the search overlay, copied/shared links and
-  tab context actions.
+- Bookmarks, History, Downloads, Saved pages and other internal pages (resources, log,
+  source) reuse the current tab only when it is the homepage (no URL loaded); from any
+  website or another internal page they open in a new foreground tab, leaving the current
+  tab's content intact (menu, long-press shortcut, home logo, tools and typed `jump://`
+  addresses). They stay generated in-app web pages rather than native screens, addressed
+  as `jump://bookmarks`, `jump://history`, `jump://downloads` and `jump://saved` (not the
+  synthetic `https://jump.internal/...` origin) in the search overlay, copied/shared links
+  and tab context actions.
 - Downloads page: running task progress updates in place with no page refresh; search and
   category chips (All, Documents, Archives, APK, Images, Video, Audio, Others) filter by
   MIME/extension; items group by day; item action sheet offers Open, Re-download/Retry,

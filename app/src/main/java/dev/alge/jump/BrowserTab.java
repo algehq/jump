@@ -740,12 +740,10 @@ public final class BrowserTab {
                 web.loadUrl(target);
                 return true;
             }
-            if (InternalPages.opensInNewTab(target)) {
-                host.openInternalPage(InternalPages.toPublicUrl(target));
-                return true;
-            }
             if (InternalPages.handles(target)) {
-                load(InternalPages.toPublicUrl(target));
+                String pub = InternalPages.toPublicUrl(target);
+                if (isHome()) load(pub);
+                else host.openInternalPage(pub);
                 return true;
             }
             host.onInternalAction(this, target, null);

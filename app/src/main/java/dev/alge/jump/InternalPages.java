@@ -70,13 +70,6 @@ public final class InternalPages {
                 || p.equals("saved") || p.equals("resources") || p.equals("log") || p.equals("source");
     }
 
-    /** Hub pages (bookmarks, history, downloads, saved pages) open in a fresh tab. */
-    public static boolean opensInNewTab(String target) {
-        if (target == null) return false;
-        String p = jumpPath(normalize(target));
-        return p.equals("bookmarks") || p.equals("history") || p.equals("downloads") || p.equals("saved");
-    }
-
     /** Public address-bar form: jump:// for internal pages, about:home for the homepage. */
     public static String toPublicUrl(String target) {
         if (target == null) return null;
@@ -261,20 +254,8 @@ public final class InternalPages {
                 return;
             }
             String jp = jumpPath(act);
-            if (jp.equals("bookmarks")) {
-                a.newTab("jump://bookmarks", a.inIncognito, true);
-            } else if (jp.equals("history")) {
-                a.newTab("jump://history", a.inIncognito, true);
-            } else if (jp.equals("downloads")) {
-                a.newTab("jump://downloads", a.inIncognito, true);
-            } else if (jp.equals("saved")) {
-                a.newTab("jump://saved", a.inIncognito, true);
-            } else if (jp.equals("log")) {
-                tab.load("jump://log");
-            } else if (jp.equals("resources")) {
-                tab.load("jump://resources");
-            } else if (jp.equals("source")) {
-                tab.load(act);
+            if (InternalPages.handles(act)) {
+                a.openInternalFrom(tab, InternalPages.toPublicUrl(act));
             } else if (act.equals("about:home") || jp.equals("home")) {
                 tab.load("about:home");
             }

@@ -23,6 +23,12 @@ versioning).
   `jump://reload` reuses the same retry path.
 
 ### Changed
+- Internal pages (bookmarks, favorites, history, downloads, saved pages, resources,
+  network log and view source) now follow one opening rule: when the current tab is just
+  the homepage they load in that same tab, while from any loaded website or another
+  internal page they open in a new foreground tab. This applies to menu actions,
+  long-press shortcuts, the home logo, internal links, tools results and typed
+  `jump://` addresses.
 - Internal pages are now addressed publicly with the **`jump://`** scheme
   (`jump://bookmarks`, `jump://history`, `jump://downloads`, `jump://saved`,
   `jump://resources`, `jump://log`, `jump://source`) instead of exposing the synthetic
