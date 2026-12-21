@@ -94,18 +94,22 @@ public final class MenuSheet {
             bottom.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
         }
         ImageView exit = new ImageView(act);
-        exit.setImageDrawable(Icons.get(act, Icons.POWER, Theme.icon(act)));
-        exit.setScaleType(ImageView.ScaleType.CENTER);
-        exit.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        exit.setImageDrawable(Icons.get(act, Icons.POWER, Theme.icon(act), 22));
+        exit.setPadding(Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13));
+        exit.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        exit.setBackground(Ui.rippleRound(act, Theme.ripple(act), Ui.dp(act, 24)));
+        exit.setContentDescription("Exit");
         exit.setOnClickListener(v -> {
             dismiss();
             listener.onExit();
         });
         bottom.addView(exit, new LinearLayout.LayoutParams(0, Ui.dp(act, 48), 1f));
         ImageView collapse = new ImageView(act);
-        collapse.setImageDrawable(Icons.get(act, Icons.CHEVRON_DOWN, Theme.icon(act)));
-        collapse.setScaleType(ImageView.ScaleType.CENTER);
-        collapse.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        collapse.setImageDrawable(Icons.get(act, Icons.CHEVRON_DOWN, Theme.icon(act), 22));
+        collapse.setPadding(Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13));
+        collapse.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        collapse.setBackground(Ui.rippleRound(act, Theme.ripple(act), Ui.dp(act, 24)));
+        collapse.setContentDescription("Collapse");
         collapse.setOnClickListener(v -> dismiss());
         bottom.addView(collapse, new LinearLayout.LayoutParams(0, Ui.dp(act, 48), 1f));
         sheet.addView(bottom);
@@ -143,12 +147,14 @@ public final class MenuSheet {
         buildDots(pages);
         updateDots(0);
         root.setVisibility(View.VISIBLE);
-        root.setAlpha(0f);
+        root.setAlpha(1f);
+        dim.setAlpha(0f);
+        dim.animate().alpha(0.2f).setDuration(200).start();
         sheet.post(() -> {
+            if (!showing) return;
             int h = sheet.getHeight();
             if (h == 0) h = Ui.dp(act, 250);
             sheet.setTranslationY(h);
-            root.animate().alpha(1f).setDuration(200).start();
             sheet.animate().translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         });
     }
@@ -158,10 +164,13 @@ public final class MenuSheet {
         showing = false;
         int h = sheet.getHeight();
         if (h == 0) h = Ui.dp(act, 250);
-        root.animate().alpha(0f).setDuration(180).start();
+        dim.animate().alpha(0f).setDuration(180).start();
         sheet.animate().translationY(h).setDuration(180).setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f))
                 .withEndAction(() -> {
-                    if (!showing) root.setVisibility(View.GONE);
+                    if (!showing) {
+                        root.setVisibility(View.GONE);
+                        sheet.setTranslationY(0);
+                    }
                 }).start();
         listener.onDismiss();
     }
