@@ -1,0 +1,420 @@
+package dev.alge.jump;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** SQLite storage for bookmarks/favorites, history, downloads, scripts and per-site rules. */
+public final class Data {
+    private static Data sInstance;
+    private final Helper helper;
+
+    private Data(Context c) {
+        helper = new Helper(c.getApplicationContext());
+    }
+
+    public static synchronized Data get(Context c) {
+        if (sInstance == null) sInstance = new Data(c);
+        return sInstance;
+    }
+
+    private static final class Helper extends SQLiteOpenHelper {
+        Helper(Context c) {
+            super(c, "jump.db", null, 1);
+        }
+
+        @Override
+        public void onCreate(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE bookmarks(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, fav INTEGER DEFAULT 0, folder TEXT DEFAULT '', created INTEGER, position INTEGER DEFAULT 0)");
+            db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, time INTEGER, visit INTEGER DEFAULT 1)");
+            db.execSQL("CREATE TABLE downloads(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, path TEXT, title TEXT, mime TEXT, total INTEGER DEFAULT 0, done INTEGER DEFAULT 0, status INTEGER DEFAULT 0, time INTEGER, dmid INTEGER DEFAULT -1)");
+            db.execSQL("CREATE TABLE scripts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, namespace TEXT, description TEXT, version TEXT, code TEXT, enabled INTEGER DEFAULT 1, run_at TEXT DEFAULT 'document-end', matches TEXT, created INTEGER)");
+            db.execSQL("CREATE TABLE site_rules(site TEXT PRIMARY KEY, flags INTEGER DEFAULT 0)");
+            db.execSQL("CREATE TABLE site_ua(site TEXT PRIMARY KEY, ua TEXT)");
+        }
+
+        @Override
+        public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        }
+    }
+
+    // ---- Models -------------------------------------------------------------------------
+    public static final class Bookmark {
+        public long id;
+        public String title, url, folder = "";
+        public boolean fav;
+        public long created, position;
+
+        public Bookmark() {
+        }
+
+        public Bookmark(long id, String title, String url, boolean fav) {
+            this.id = id;
+            this.title = title;
+            this.url = url;
+            this.fav = fav;
+        }
+    }
+
+    public static final class HistoryItem {
+        public long id;
+        public String title, url;
+        public long time;
+        public int visit;
+    }
+
+    public static final class DownloadItem {
+        public long id;
+        public String url, path, title, mime;
+        public long total, done, time;
+        public int status; // 0 pending, 1 running, 2 done, 3 failed, 4 paused, 5 queued
+        public long dmid = -1;
+    }
+
+    public static final class Script {
+        public long id;
+        public String name = "New script", namespace = "", description = "", version = "1.0", code = "";
+        public boolean enabled = true;
+        public String runAt = "document-end";
+        public String matches = "*://*/*";
+        public long created;
+    }
+
+    private static Bookmark readBookmark(Cursor c) {
+        Bookmark b = new Bookmark();
+        b.id = c.getLong(0);
+        b.title = c.getString(1);
+        b.url = c.getString(2);
+        b.fav = c.getInt(3) == 1;
+        b.folder = c.getString(4) == null ? "" : c.getString(4);
+        b.created = c.getLong(5);
+        b.position = c.getLong(6);
+        return b;
+    }
+
+    // ---- Bookmarks / favorites ----------------------------------------------------------
+    public List<Bookmark> bookmarks(boolean favoritesOnly) {
+        List<Bookmark> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT id,title,url,fav,folder,created,position FROM bookmarks" + (favoritesOnly ? " WHERE fav=1" : "") + " ORDER BY position ASC, id ASC", null);
+        while (c.moveToNext()) out.add(readBookmark(c));
+        c.close();
+        return out;
+    }
+
+    public List<Bookmark> favorites() {
+        return bookmarks(true);
+    }
+
+    public Bookmark findBookmark(String url) {
+        if (url == null) return null;
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,title,url,fav,folder,created,position FROM bookmarks WHERE url=? LIMIT 1", new String[]{url});
+        Bookmark b = c.moveToFirst() ? readBookmark(c) : null;
+        c.close();
+        return b;
+    }
+
+    public Bookmark findFavorite(String url) {
+        if (url == null) return null;
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,title,url,fav,folder,created,position FROM bookmarks WHERE url=? AND fav=1 LIMIT 1", new String[]{url});
+        Bookmark b = c.moveToFirst() ? readBookmark(c) : null;
+        c.close();
+        return b;
+    }
+
+    public Bookmark findBookmarkById(long id) {
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,title,url,fav,folder,created,position FROM bookmarks WHERE id=? LIMIT 1", new String[]{String.valueOf(id)});
+        Bookmark b = c.moveToFirst() ? readBookmark(c) : null;
+        c.close();
+        return b;
+    }
+
+    public long addBookmark(String title, String url, boolean fav, String folder) {
+        Bookmark existing = fav ? findFavorite(url) : findBookmark(url);
+        if (existing != null && existing.fav == fav) {
+            updateBookmark(existing.id, title, url, folder);
+            return existing.id;
+        }
+        ContentValues v = new ContentValues();
+        v.put("title", title == null || title.isEmpty() ? Urls.displayUrl(url) : title);
+        v.put("url", url);
+        v.put("fav", fav ? 1 : 0);
+        v.put("folder", folder == null ? "" : folder);
+        v.put("created", System.currentTimeMillis());
+        v.put("position", fav ? favorites().size() : bookmarks(false).size());
+        return helper.getWritableDatabase().insert("bookmarks", null, v);
+    }
+
+    public long addBookmark(String title, String url, boolean fav) {
+        return addBookmark(title, url, fav, "");
+    }
+
+    public void updateBookmark(long id, String title, String url, String folder) {
+        ContentValues v = new ContentValues();
+        if (title != null) v.put("title", title);
+        if (url != null) v.put("url", url);
+        if (folder != null) v.put("folder", folder);
+        helper.getWritableDatabase().update("bookmarks", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void deleteBookmark(long id) {
+        helper.getWritableDatabase().delete("bookmarks", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void deleteBookmarkByUrl(String url, boolean fav) {
+        helper.getWritableDatabase().delete("bookmarks", "url=? AND fav=?", new String[]{url, fav ? "1" : "0"});
+    }
+
+    public void reorderBookmarks(List<Bookmark> list) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < list.size(); i++) {
+                ContentValues v = new ContentValues();
+                v.put("position", i);
+                db.update("bookmarks", v, "id=?", new String[]{String.valueOf(list.get(i).id)});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public List<String> folders() {
+        List<String> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT DISTINCT folder FROM bookmarks WHERE folder IS NOT NULL AND folder<>'' ORDER BY folder", null);
+        while (c.moveToNext()) out.add(c.getString(0));
+        c.close();
+        return out;
+    }
+
+    // ---- History ------------------------------------------------------------------------
+    private static HistoryItem readHistory(Cursor c) {
+        HistoryItem h = new HistoryItem();
+        h.id = c.getLong(0);
+        h.title = c.getString(1);
+        h.url = c.getString(2);
+        h.time = c.getLong(3);
+        h.visit = c.getInt(4);
+        return h;
+    }
+
+    public void recordHistory(String title, String url) {
+        if (url == null || url.startsWith("about:") || url.startsWith("jump://") || url.startsWith("data:") || url.startsWith("javascript:"))
+            return;
+        SQLiteDatabase db = helper.getWritableDatabase();
+        Cursor c = db.rawQuery("SELECT id,visit FROM history WHERE url=? ORDER BY time DESC LIMIT 1", new String[]{url});
+        long now = System.currentTimeMillis();
+        if (c.moveToFirst()) {
+            long id = c.getLong(0);
+            ContentValues v = new ContentValues();
+            v.put("title", title == null ? "" : title);
+            v.put("time", now);
+            v.put("visit", c.getInt(1) + 1);
+            db.update("history", v, "id=?", new String[]{String.valueOf(id)});
+        } else {
+            ContentValues v = new ContentValues();
+            v.put("title", title == null ? "" : title);
+            v.put("url", url);
+            v.put("time", now);
+            v.put("visit", 1);
+            db.insert("history", null, v);
+        }
+        c.close();
+    }
+
+    public void updateHistoryTitle(String url, String title) {
+        if (title == null || title.isEmpty()) return;
+        ContentValues v = new ContentValues();
+        v.put("title", title);
+        helper.getWritableDatabase().update("history", v, "url=?", new String[]{url});
+    }
+
+    public List<HistoryItem> history(String filter) {
+        List<HistoryItem> out = new ArrayList<>();
+        String q = "SELECT id,title,url,time,visit FROM history";
+        String[] args = null;
+        if (filter != null && !filter.isEmpty()) {
+            q += " WHERE title LIKE ? OR url LIKE ?";
+            args = new String[]{"%" + filter + "%", "%" + filter + "%"};
+        }
+        q += " ORDER BY time DESC LIMIT 1000";
+        Cursor c = helper.getReadableDatabase().rawQuery(q, args);
+        while (c.moveToNext()) out.add(readHistory(c));
+        c.close();
+        return out;
+    }
+
+    public void deleteHistory(long id) {
+        helper.getWritableDatabase().delete("history", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void deleteHistoryBySite(String site) {
+        helper.getWritableDatabase().delete("history", "url LIKE ?", new String[]{"%" + site + "%"});
+    }
+
+    public void clearHistory() {
+        helper.getWritableDatabase().delete("history", null, null);
+    }
+
+    // ---- Downloads ----------------------------------------------------------------------
+    private static DownloadItem readDownload(Cursor c) {
+        DownloadItem d = new DownloadItem();
+        d.id = c.getLong(0);
+        d.url = c.getString(1);
+        d.path = c.getString(2);
+        d.title = c.getString(3);
+        d.mime = c.getString(4);
+        d.total = c.getLong(5);
+        d.done = c.getLong(6);
+        d.status = c.getInt(7);
+        d.time = c.getLong(8);
+        d.dmid = c.getLong(9);
+        return d;
+    }
+
+    public long addDownload(String url, String path, String title, String mime) {
+        ContentValues v = new ContentValues();
+        v.put("url", url);
+        v.put("path", path);
+        v.put("title", title);
+        v.put("mime", mime);
+        v.put("time", System.currentTimeMillis());
+        v.put("status", 0);
+        return helper.getWritableDatabase().insert("downloads", null, v);
+    }
+
+    public void updateDownload(long id, String path, String title, String mime, long total, long done, int status) {
+        ContentValues v = new ContentValues();
+        if (path != null) v.put("path", path);
+        if (title != null) v.put("title", title);
+        if (mime != null) v.put("mime", mime);
+        v.put("total", total);
+        v.put("done", done);
+        v.put("status", status);
+        helper.getWritableDatabase().update("downloads", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void setDownloadDmid(long id, long dmid) {
+        ContentValues v = new ContentValues();
+        v.put("dmid", dmid);
+        helper.getWritableDatabase().update("downloads", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void setDownloadStatus(long id, int status) {
+        ContentValues v = new ContentValues();
+        v.put("status", status);
+        helper.getWritableDatabase().update("downloads", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void deleteDownload(long id) {
+        helper.getWritableDatabase().delete("downloads", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public List<DownloadItem> downloads() {
+        List<DownloadItem> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,url,path,title,mime,total,done,status,time,dmid FROM downloads ORDER BY time DESC", null);
+        while (c.moveToNext()) out.add(readDownload(c));
+        c.close();
+        return out;
+    }
+
+    // ---- Scripts ------------------------------------------------------------------------
+    private static Script readScript(Cursor c) {
+        Script s = new Script();
+        s.id = c.getLong(0);
+        s.name = c.getString(1);
+        s.namespace = c.getString(2);
+        s.description = c.getString(3);
+        s.version = c.getString(4);
+        s.code = c.getString(5);
+        s.enabled = c.getInt(6) == 1;
+        s.runAt = c.getString(7);
+        s.matches = c.getString(8);
+        s.created = c.getLong(9);
+        return s;
+    }
+
+    public List<Script> scripts() {
+        List<Script> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,name,namespace,description,version,code,enabled,run_at,matches,created FROM scripts ORDER BY id DESC", null);
+        while (c.moveToNext()) out.add(readScript(c));
+        c.close();
+        return out;
+    }
+
+    public long saveScript(Script s) {
+        ContentValues v = new ContentValues();
+        v.put("name", s.name);
+        v.put("namespace", s.namespace);
+        v.put("description", s.description);
+        v.put("version", s.version);
+        v.put("code", s.code);
+        v.put("enabled", s.enabled ? 1 : 0);
+        v.put("run_at", s.runAt);
+        v.put("matches", s.matches);
+        if (s.id > 0) {
+            helper.getWritableDatabase().update("scripts", v, "id=?", new String[]{String.valueOf(s.id)});
+            return s.id;
+        }
+        v.put("created", System.currentTimeMillis());
+        return helper.getWritableDatabase().insert("scripts", null, v);
+    }
+
+    public void deleteScript(long id) {
+        helper.getWritableDatabase().delete("scripts", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    // ---- Site rules ---------------------------------------------------------------------
+    public int siteFlags(String site) {
+        if (site == null || site.isEmpty()) return 0;
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT flags FROM site_rules WHERE site=?", new String[]{site});
+        int f = c.moveToFirst() ? c.getInt(0) : 0;
+        c.close();
+        return f;
+    }
+
+    public void setSiteFlags(String site, int flags) {
+        if (site == null || site.isEmpty()) return;
+        ContentValues v = new ContentValues();
+        v.put("site", site);
+        v.put("flags", flags);
+        helper.getWritableDatabase().insertWithOnConflict("site_rules", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public List<String> configuredSites() {
+        List<String> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT site FROM site_rules ORDER BY site", null);
+        while (c.moveToNext()) out.add(c.getString(0));
+        c.close();
+        return out;
+    }
+
+    public String siteUa(String site) {
+        if (site == null || site.isEmpty()) return null;
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT ua FROM site_ua WHERE site=?", new String[]{site});
+        String ua = c.moveToFirst() ? c.getString(0) : null;
+        c.close();
+        return ua;
+    }
+
+    public void setSiteUa(String site, String ua) {
+        if (site == null || site.isEmpty()) return;
+        ContentValues v = new ContentValues();
+        v.put("site", site);
+        v.put("ua", ua);
+        helper.getWritableDatabase().insertWithOnConflict("site_ua", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void clearAllWebData() {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.delete("history", null, null);
+        db.delete("site_rules", null, null);
+        db.delete("site_ua", null, null);
+    }
+}
