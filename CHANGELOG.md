@@ -8,6 +8,10 @@ versioning).
 
 ## [0.4.0] — 2026-12-21
 
+### Removed
+- The placeholder **Sync** row and its search entry were removed from Settings while
+  Jump has no sync service.
+
 ### Added
 - Settings → General now includes **Clear data on exit**: choose any of Cache,
   Form data, History, Web storage, Cookies (Login status) and App cache to clear when

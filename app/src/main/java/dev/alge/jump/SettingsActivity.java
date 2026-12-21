@@ -54,7 +54,7 @@ public class SettingsActivity extends FragmentActivity {
     private static final String[][] INDEX = {
             {"General", "general", ""}, {"Customization", "customization", ""}, {"Privacy", "privacy", ""},
             {"Advanced", "advanced", ""}, {"Scripts", "scripts", ""}, {"About", "about", ""},
-            {"Sync", "general", "General"}, {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
+            {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
             {"Clear data on exit", "general", "General"},
             {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"}, {"Password manager", "passwords", "General"},
             {"Night mode", "night", "General"}, {"Reader mode", "reader", "General"}, {"Toolbars settings", "toolbars", "General"},
@@ -461,7 +461,6 @@ public class SettingsActivity extends FragmentActivity {
     // ---- general ------------------------------------------------------------------------
     private LinearLayout buildGeneral() {
         LinearLayout c = column();
-        c.addView(row(0, "Sync", null, () -> Dialogs.build(this).title("Sync").message("Sync data across devices with WebDAV or a Jump cloud server.\n\nCloud data server: not configured\nLast sync: " + (p.getLong("last_sync", 0) == 0 ? "Has never been synced" : android.text.format.DateFormat.format("MMM dd, yyyy HH:mm", p.getLong("last_sync", 0)))).positive("OK", null).show()));
         c.addView(row(0, "User-agent", Ua.NAMES[Math.min(p.uaChoice(), Ua.NAMES.length - 1)], this::uaDialog));
         c.addView(row(0, "Clear data", null, this::clearDataDialog));
         c.addView(row(0, "Clear data on exit", clearOnExitSummary(), this::clearOnExitDialog));
