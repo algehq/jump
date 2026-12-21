@@ -11,6 +11,7 @@ versioning).
 ### Removed
 - The placeholder **Sync** row and its search entry were removed from Settings while
   Jump has no sync service.
+- The **Open in incognito** row was removed from the link long-press context menu.
 
 ### Changed
 - Internal pages are now addressed publicly with the **`jump://`** scheme

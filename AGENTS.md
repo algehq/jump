@@ -105,7 +105,10 @@ separately because R8 can break reflection/bridge paths.
   (count), Done and an explicit native confirmation that downloaded files are deleted;
   there is no ambiguous top-level Clear button.
 - Settings → General has no Sync row or search entry; its local-only features stay
-  usable without accounts or cloud services.
+  usable without accounts or cloud services. The link long-press context menu has no
+  "Open in incognito" row (Open in new tab, Open in background, Copy link, Share link,
+  Download link, Add to homepage, Open with).
+
 - Settings → General → Clear data on exit opens the six-item data checklist (Cache,
   Form data, History, Web storage, Cookies, App cache) and applies the selected mask on
   browser exit by any path (toolbar/menu exit, double-back, task swipe), without a toast.

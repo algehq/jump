@@ -186,7 +186,6 @@ public final class SiteSheets {
         List<Dialogs.Row> rows = new ArrayList<>();
         rows.add(new Dialogs.Row(Icons.OPEN_TAB, "Open in new tab"));
         rows.add(new Dialogs.Row(Icons.PLUS_CIRCLE, "Open in background"));
-        rows.add(new Dialogs.Row(Icons.INCOGNITO, "Open in incognito"));
         rows.add(new Dialogs.Row(Icons.COPY, "Copy link"));
         rows.add(new Dialogs.Row(Icons.SHARE, "Share link"));
         rows.add(new Dialogs.Row(Icons.DOWNLOAD, "Download link"));
@@ -201,28 +200,25 @@ public final class SiteSheets {
                     a.newTab(url, a.inIncognito, false);
                     break;
                 case 2:
-                    a.newTab(url, true, true);
-                    break;
-                case 3:
                     copy(a, url, "Link copied successfully");
                     break;
-                case 4:
+                case 3:
                     Intent s = new Intent(Intent.ACTION_SEND);
                     s.setType("text/plain");
                     s.putExtra(Intent.EXTRA_TEXT, url);
                     a.startActivity(Intent.createChooser(s, "Share link"));
                     break;
-                case 5:
+                case 4:
                     Features.handleDownloadRequest(a, tab, url, Ua.forTab(a, url, false), null, Urls.guessMime(url));
                     break;
-                case 6: {
+                case 5: {
                     String title = Urls.displayUrl(url);
                     Data.get(a).addBookmark(title, url, true, "");
                     Ui.toast(a, "Favorite added");
                     if (tab != null && tab.isHome()) tab.web.reload();
                     break;
                 }
-                case 7:
+                case 6:
                     try {
                         a.startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "Open with"));
                     } catch (Throwable t) {
