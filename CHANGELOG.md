@@ -16,6 +16,9 @@ versioning).
 - Site information and Ad blocking bottom sheets now update their rows in place when
   an option is toggled instead of reopening a second sheet on top of the previous one.
   `Dialogs.D.updateRows(...)` replaces the row list inside the existing dialog.
+- The Downloads page no longer reloads continuously while a download is running:
+  progress bars, percentages and status labels are pushed into the page and updated in
+  place through `window.__jumpUpdateDownloads(...)`.
 
 ### Changed
 - Opening Bookmarks, History, Downloads or Saved pages now opens the internal page in
@@ -34,10 +37,9 @@ versioning).
   ambiguous top-level Clear button is removed. Multi-delete removes selected tasks and
   their files after one confirmation.
 
-### Fixed
-- The Downloads page no longer reloads continuously while a download is running:
-  progress bars, percentages and status labels are pushed into the page and updated in
-  place through `window.__jumpUpdateDownloads(...)`.
+### Docs
+- Updated `AGENTS.md`, `README.md` and `docs/ARCHITECTURE.md` for the in-place site
+  sheets, new-tab hub pages, in-place download progress and advanced Downloads manager.
 
 ## [0.3.0] — 2026-12-21
 
