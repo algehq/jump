@@ -2,22 +2,25 @@ package dev.alge.jump;
 
 import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.transition.ChangeBounds;
+import android.transition.TransitionManager;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -35,9 +38,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Native search page matching the reference: rounded search pill at the top (search-engine
- * icon, field, expand icon, chevron submit), monochrome live suggestions below and the
- * previous page tinted beneath a scrim. Tapping outside the pill cancels.
+ * Native search / URL overlay matching the reference browser:
+ * a full-width rounded panel that replaces the address bar (anchored to the top or bottom
+ * chrome, 48dp row, 16sp text, 22dp icons), monochrome suggestions inside the growing panel,
+ * a tinted #40808080 scrim that dismisses on outside tap, a 240ms cross-fade in/out and a
+ * full-height multi-line editor animated with ChangeBounds.
  */
 public final class SearchOverlay {
     public interface Listener {
@@ -49,22 +54,28 @@ public final class SearchOverlay {
     private final Activity act;
     private final Listener listener;
     private final FrameLayout root;
-    private final LinearLayout content;
-    private final LinearLayout header;
-    private final FrameLayout engineBtn;
+    private final LinearLayout panel;
+    private final LinearLayout row;
+    private final HorizontalScrollView singleScroll;
     private final EditText input;
+    private final EditText multiInput;
+    private final ImageView engineBtn;
+    private final ImageView clearBtn;
     private final ImageView expandBtn;
     private final ImageView actionBtn;
-    private final ScrollView scroll;
+    private final MaxScroll scroll;
     private final LinearLayout suggestions;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private Runnable pending;
     private int seq;
     private int engineId;
+    private int statusInset;
+    private int bottomInset;
     private boolean showing;
     private boolean programmatic;
     private boolean expanded;
+    private boolean top;
 
     public SearchOverlay(Activity act, FrameLayout host, Listener listener) {
         this.act = act;
@@ -73,67 +84,83 @@ public final class SearchOverlay {
         root.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.setVisibility(View.GONE);
         root.setClickable(true);
+        root.setContentDescription("Cancel");
         root.setOnClickListener(v -> cancel());
+        root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> updateScrollLimit());
 
-        content = new LinearLayout(act);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(content);
+        panel = new LinearLayout(act);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClickable(true);
+        panel.setClipToOutline(true);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        root.addView(panel, plp);
 
-        header = new LinearLayout(act);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setClickable(true);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 48));
-        content.addView(header, hlp);
+        row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        panel.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 48)));
 
-        engineBtn = new FrameLayout(act);
-        engineBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
-        engineBtn.setContentDescription("Search engine");
-        ImageView searchIcon = new ImageView(act);
-        searchIcon.setImageDrawable(Icons.get(act, Icons.SEARCH, Theme.icon(act), 24));
-        engineBtn.addView(searchIcon, new FrameLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24), Gravity.CENTER));
-        header.addView(engineBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+        engineBtn = iconButton(Icons.SEARCH, "Search engine");
         engineBtn.setOnClickListener(v -> pickEngine());
+        row.addView(engineBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
 
+        singleScroll = new HorizontalScrollView(act);
+        singleScroll.setHorizontalScrollBarEnabled(false);
+        singleScroll.setFillViewport(true);
+        singleScroll.setHorizontalFadingEdgeEnabled(true);
+        singleScroll.setFadingEdgeLength(Ui.dp(act, 12));
         input = new EditText(act);
         input.setBackground(null);
-        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         input.setTextColor(Theme.text(act));
-        input.setHintTextColor(Theme.icon(act));
+        input.setHintTextColor(Theme.text(act));
         input.setHint("Search");
         input.setSingleLine(true);
+        input.setSelectAllOnFocus(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        input.setPadding(Ui.dp(act, 4), 0, Ui.dp(act, 4), 0);
-        header.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(act, 48), 1f));
+        input.setPadding(0, 0, 0, 0);
+        input.setGravity(Gravity.CENTER_VERTICAL);
+        singleScroll.addView(input, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(act, 48)));
+        row.addView(singleScroll, new LinearLayout.LayoutParams(0, Ui.dp(act, 48), 1f));
 
-        expandBtn = new ImageView(act);
-        expandBtn.setImageDrawable(Icons.get(act, Icons.EXPAND, Theme.icon(act), 24));
-        expandBtn.setScaleType(ImageView.ScaleType.CENTER);
-        expandBtn.setContentDescription("Expand text");
-        expandBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
-        header.addView(expandBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+        clearBtn = iconButton(Icons.CLOSE, "Clear text");
+        clearBtn.setVisibility(View.GONE);
+        clearBtn.setOnClickListener(v -> clearText());
+        row.addView(clearBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+
+        expandBtn = iconButton(Icons.EXPAND, "Expand text");
         expandBtn.setOnClickListener(v -> toggleExpand());
+        row.addView(expandBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
 
-        actionBtn = new ImageView(act);
-        actionBtn.setImageDrawable(Icons.get(act, Icons.FORWARD, Theme.icon(act), 24));
-        actionBtn.setScaleType(ImageView.ScaleType.CENTER);
-        actionBtn.setContentDescription("Search");
-        actionBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
-        header.addView(actionBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+        actionBtn = iconButton(Icons.FORWARD, "Search");
         actionBtn.setOnClickListener(v -> submit());
+        row.addView(actionBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
 
-        scroll = new ScrollView(act);
+        scroll = new MaxScroll(act);
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFillViewport(true);
+        scroll.setFillViewport(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         suggestions = new LinearLayout(act);
         suggestions.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(suggestions);
-        content.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        scroll.addView(suggestions, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        input.addTextChangedListener(new TextWatcher() {
+        multiInput = new EditText(act);
+        multiInput.setBackground(null);
+        multiInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        multiInput.setTextColor(Theme.text(act));
+        multiInput.setHintTextColor(Theme.text(act));
+        multiInput.setHint("Search");
+        multiInput.setSingleLine(false);
+        multiInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        multiInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        multiInput.setGravity(Gravity.TOP | Gravity.START);
+        multiInput.setLineSpacing(0, 1.2f);
+        multiInput.setVisibility(View.GONE);
+        panel.addView(multiInput, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextWatcher singleWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -144,8 +171,24 @@ public final class SearchOverlay {
 
             @Override
             public void afterTextChanged(Editable s) {
+                updateClear();
                 if (programmatic) return;
-                scheduleSuggestions(s.toString());
+                if (!expanded) scheduleSuggestions(s.toString());
+            }
+        };
+        input.addTextChangedListener(singleWatcher);
+        multiInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                updateClear();
             }
         });
         input.setOnEditorActionListener((v, actionId, event) -> {
@@ -155,23 +198,27 @@ public final class SearchOverlay {
             }
             return false;
         });
-
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = Ui.statusBarHeight(act);
-            int bottom = 0;
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                android.graphics.Insets nav = insets.getInsets(WindowInsets.Type.navigationBars());
-                bottom = Math.max(ime.bottom, nav.bottom);
-            } else {
-                bottom = insets.getSystemWindowInsetBottom();
+        multiInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                submit();
+                return true;
             }
-            content.setPadding(Ui.dp(act, 8), top + Ui.dp(act, 4), Ui.dp(act, 8), 0);
-            v.setPadding(0, 0, 0, bottom);
-            return insets;
+            return false;
         });
 
+        statusInset = Ui.statusBarHeight(act);
+        root.setPadding(0, statusInset, 0, 0);
         host.addView(root);
+    }
+
+    private ImageView iconButton(int icon, String desc) {
+        ImageView iv = new ImageView(act);
+        iv.setPadding(Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setImageDrawable(Icons.get(act, icon, Theme.icon(act), 22));
+        iv.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        iv.setContentDescription(desc);
+        return iv;
     }
 
     public boolean isShowing() {
@@ -182,46 +229,87 @@ public final class SearchOverlay {
         return root;
     }
 
+    /** Updates the panel insets: status bar above and IME / navigation bar below. */
+    public void setInsets(int topPx, int bottomPx) {
+        statusInset = Math.max(0, topPx);
+        bottomInset = Math.max(0, bottomPx);
+        int curTop = root.getPaddingTop();
+        int curBottom = root.getPaddingBottom();
+        if (curTop != statusInset || curBottom != bottomInset) {
+            root.setPadding(0, statusInset, 0, bottomInset);
+        }
+        updateScrollLimit();
+    }
+
+    private void updateScrollLimit() {
+        int h = root.getHeight();
+        if (h <= 0) h = Ui.screenHeight(act);
+        int avail = Math.max(0, h - statusInset - bottomInset);
+        int rowH = Ui.dp(act, 48);
+        int panelMax = Math.min(avail, Math.max(rowH, avail - Ui.dp(act, 72)));
+        scroll.maxHeight = Math.max(0, panelMax - rowH);
+    }
+
     public void show(String initial, boolean selectAll) {
         engineId = Prefs.get(act).searchEngine();
+        top = Prefs.get(act).toolbarMode() != 2;
         ensureTheme();
-        setExpanded(false);
+        resetCollapsed();
         showing = true;
         root.setVisibility(View.VISIBLE);
+        root.animate().cancel();
         root.setAlpha(0f);
-        content.setTranslationY(Ui.dp(act, 14));
-        content.setScaleX(0.97f);
-        content.setScaleY(0.97f);
-        root.animate().alpha(1f).setDuration(200).start();
-        content.animate().translationY(0).scaleX(1f).scaleY(1f).setDuration(220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f)).start();
+        root.animate().alpha(1f).setDuration(240).setInterpolator(new AccelerateDecelerateInterpolator()).start();
         programmatic = true;
         input.setText(initial == null ? "" : initial);
+        multiInput.setText("");
         programmatic = false;
+        updateClear();
         input.requestFocus();
-        if (selectAll && initial != null && !initial.isEmpty()) input.setSelection(0, initial.length());
-        else if (initial != null && !initial.isEmpty()) input.setSelection(initial.length());
-        input.postDelayed(() -> {
+        int len = input.getText().length();
+        if (selectAll && len > 0) input.setSelection(0, len);
+        else if (len > 0) input.setSelection(len);
+        ui.postDelayed(() -> {
             if (!showing) return;
-            try {
-                InputMethodManager imm = (InputMethodManager) act.getSystemService(Activity.INPUT_METHOD_SERVICE);
-                if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
-            } catch (Throwable ignored) {
-            }
+            showKeyboard(expanded ? multiInput : input);
         }, 120);
         if (initial != null && !initial.isEmpty()) scheduleSuggestions(initial);
         else renderSuggestions(new ArrayList<>());
     }
 
     private void ensureTheme() {
-        root.setBackgroundColor(0x33999999);
-        boolean night = Theme.isNight(act);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(Theme.bg(act));
-        g.setCornerRadius(Ui.dp(act, 24));
-        header.setBackground(g);
+        root.setBackgroundColor(0x40808080);
+        panel.setBackground(Ui.round(Theme.bg(act), Ui.dp(act, 16)));
         input.setTextColor(Theme.text(act));
-        input.setHintTextColor(Theme.icon(act));
+        input.setHintTextColor(Theme.text(act));
+        multiInput.setTextColor(Theme.text(act));
+        multiInput.setHintTextColor(Theme.text(act));
+        multiInput.setPadding(Ui.dp(act, 16), Ui.dp(act, top ? 6 : 12), Ui.dp(act, 16), Ui.dp(act, 16));
+        int icon = Theme.icon(act);
+        engineBtn.setImageDrawable(Icons.get(act, Icons.SEARCH, icon, 22));
+        clearBtn.setImageDrawable(Icons.get(act, Icons.CLOSE, icon, 22));
+        expandBtn.setImageDrawable(Icons.get(act, expanded ? Icons.COLLAPSE : Icons.EXPAND, icon, 22));
+        actionBtn.setImageDrawable(Icons.get(act, Icons.FORWARD, icon, 22));
+        engineBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        clearBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        expandBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        actionBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+    }
+
+    private void resetCollapsed() {
+        expanded = false;
+        input.setVisibility(View.VISIBLE);
+        multiInput.setVisibility(View.GONE);
+        multiInput.setAlpha(1f);
+        scroll.setVisibility(View.VISIBLE);
+        expandBtn.setImageDrawable(Icons.get(act, Icons.EXPAND, Theme.icon(act), 22));
+        expandBtn.setContentDescription("Expand text");
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        lp.gravity = (top ? Gravity.TOP : Gravity.BOTTOM);
+        panel.setLayoutParams(lp);
+        panel.setTranslationY(0);
+        panel.setAlpha(1f);
     }
 
     private void cancel() {
@@ -234,48 +322,129 @@ public final class SearchOverlay {
         if (!showing) return;
         showing = false;
         hideKeyboard();
-        content.animate().translationY(Ui.dp(act, 10)).alpha(0f).setDuration(160)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator(1.3f)).withEndAction(() -> {
+        root.animate().cancel();
+        root.animate().alpha(0f).setDuration(240).setInterpolator(new AccelerateDecelerateInterpolator())
+                .withEndAction(() -> {
                     if (!showing) {
                         root.setVisibility(View.GONE);
-                        content.setAlpha(1f);
-                        content.setTranslationY(0);
+                        root.setAlpha(1f);
+                        resetCollapsed();
+                        input.setText("");
+                        multiInput.setText("");
+                        renderSuggestions(new ArrayList<>());
                     }
                 }).start();
     }
 
-    private void hideKeyboard() {
-        try {
-            InputMethodManager imm = (InputMethodManager) act.getSystemService(Activity.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
-        } catch (Throwable ignored) {
-        }
+    private void clearText() {
+        EditText cur = expanded ? multiInput : input;
+        programmatic = true;
+        input.setText("");
+        multiInput.setText("");
+        programmatic = false;
+        updateClear();
+        renderSuggestions(new ArrayList<>());
+        if (!expanded) scheduleSuggestions("");
+        cur.requestFocus();
+        cur.setSelection(0);
+        showKeyboard(cur);
+    }
+
+    private void updateClear() {
+        EditText cur = expanded ? multiInput : input;
+        int len = cur.getText() == null ? 0 : cur.getText().length();
+        clearBtn.setVisibility(len == 0 ? View.GONE : View.VISIBLE);
     }
 
     private void submit() {
-        String text = input.getText().toString().trim();
+        EditText cur = expanded ? multiInput : input;
+        String text = cur.getText().toString().trim();
         if (text.isEmpty()) return;
         hide();
         listener.onSearch(text);
     }
 
     private void toggleExpand() {
-        setExpanded(!expanded);
-        input.requestFocus();
-        input.setSelection(input.getText().length());
+        final boolean toExpand = !expanded;
+        final EditText oldEdit = expanded ? multiInput : input;
+        final String text = oldEdit.getText().toString();
+        final int selStart = oldEdit.getSelectionStart();
+        final int selEnd = oldEdit.getSelectionEnd();
+
+        if (panel.isLaidOut()) {
+            ChangeBounds cb = new ChangeBounds();
+            cb.addTarget(panel);
+            cb.setDuration(toExpand ? 220 : 180);
+            cb.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+            TransitionManager.beginDelayedTransition(root, cb);
+        }
+
+        expanded = toExpand;
+        if (toExpand) {
+            programmatic = true;
+            multiInput.setText(text);
+            programmatic = false;
+            input.setVisibility(View.INVISIBLE);
+            multiInput.setVisibility(View.VISIBLE);
+            multiInput.setAlpha(0f);
+            scroll.setVisibility(View.GONE);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            lp.gravity = Gravity.TOP;
+            panel.setLayoutParams(lp);
+            expandBtn.setImageDrawable(Icons.get(act, Icons.COLLAPSE, Theme.icon(act), 22));
+            expandBtn.setContentDescription("Collapse text");
+            multiInput.animate().alpha(1f).setDuration(150).start();
+            multiInput.requestFocus();
+            int len = multiInput.getText().length();
+            if (selStart >= 0 && selEnd >= 0 && selEnd <= len) multiInput.setSelection(Math.min(selStart, len), Math.min(selEnd, len));
+            else multiInput.setSelection(len);
+            ui.postDelayed(() -> {
+                if (showing) showKeyboard(multiInput);
+            }, 50);
+        } else {
+            programmatic = true;
+            input.setText(text);
+            programmatic = false;
+            multiInput.setVisibility(View.GONE);
+            multiInput.setAlpha(1f);
+            input.setVisibility(View.VISIBLE);
+            scroll.setVisibility(View.VISIBLE);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.gravity = (top ? Gravity.TOP : Gravity.BOTTOM);
+            panel.setLayoutParams(lp);
+            expandBtn.setImageDrawable(Icons.get(act, Icons.EXPAND, Theme.icon(act), 22));
+            expandBtn.setContentDescription("Expand text");
+            input.requestFocus();
+            int len = input.getText().length();
+            if (selStart >= 0 && selEnd >= 0 && selEnd <= len) input.setSelection(Math.min(selStart, len), Math.min(selEnd, len));
+            else input.setSelection(len);
+            updateClear();
+            scheduleSuggestions(text);
+            ui.postDelayed(() -> {
+                if (showing) showKeyboard(input);
+            }, 50);
+        }
+        updateClear();
     }
 
-    private void setExpanded(boolean on) {
-        expanded = on;
-        input.setSingleLine(!on);
-        input.setMaxLines(on ? 4 : 1);
-        input.setMinLines(on ? 3 : 1);
-        ViewGroup.LayoutParams lp = header.getLayoutParams();
-        int h = Ui.dp(act, on ? 104 : 48);
-        if (lp.height != h) {
-            lp.height = h;
-            header.setLayoutParams(lp);
+    private void showKeyboard(View v) {
+        try {
+            InputMethodManager imm = (InputMethodManager) act.getSystemService(Activity.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
+        } catch (Throwable ignored) {
         }
+    }
+
+    private void hideKeyboard() {
+        try {
+            InputMethodManager imm = (InputMethodManager) act.getSystemService(Activity.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+        } catch (Throwable ignored) {
+        }
+        input.clearFocus();
+        multiInput.clearFocus();
     }
 
     private void pickEngine() {
@@ -311,21 +480,21 @@ public final class SearchOverlay {
     private void setEngine(int id) {
         engineId = id;
         Prefs.get(act).setSearchEngine(id);
-        scheduleSuggestions(input.getText().toString());
+        scheduleSuggestions(expanded ? multiInput.getText().toString() : input.getText().toString());
     }
 
     private void scheduleSuggestions(String q) {
         if (pending != null) ui.removeCallbacks(pending);
         final int mySeq = ++seq;
         final String query = q == null ? "" : q.trim();
-        if (query.isEmpty()) {
+        if (query.isEmpty() || expanded) {
             renderSuggestions(new ArrayList<>());
             return;
         }
         pending = () -> pool.execute(() -> {
             List<String> list = fetchSuggestions(query);
             ui.post(() -> {
-                if (mySeq != seq || !showing) return;
+                if (mySeq != seq || !showing || expanded) return;
                 if (input.getText().toString().trim().equals(query)) renderSuggestions(list);
             });
         });
@@ -360,32 +529,68 @@ public final class SearchOverlay {
         suggestions.removeAllViews();
         if (list == null || list.isEmpty()) return;
         for (String s : list) {
-            LinearLayout row = new LinearLayout(act);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 48)));
-            row.setPadding(Ui.dp(act, 16), 0, Ui.dp(act, 16), 0);
-            row.setBackground(Ui.rippleRect(act, Theme.ripple(act)));
+            LinearLayout r = new LinearLayout(act);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 56)));
+            r.setPadding(0, Ui.dp(act, 4), 0, Ui.dp(act, 4));
+            r.setBackground(Ui.rippleRect(act, Theme.ripple(act)));
+
             ImageView ic = new ImageView(act);
-            ic.setImageDrawable(Icons.get(act, Icons.SEARCH_LIGHT, Theme.icon(act), 20));
-            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(act, 20), Ui.dp(act, 20)));
+            ic.setPadding(Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13));
+            ic.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            ic.setImageDrawable(Icons.get(act, Icons.SEARCH_LIGHT, Theme.icon(act), 22));
+            ic.setContentDescription("Suggestion");
+            r.addView(ic, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+
             TextView tv = new TextView(act);
             tv.setText(s);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             tv.setTextColor(Theme.text(act));
             tv.setSingleLine(true);
             tv.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.leftMargin = Ui.dp(act, 16);
-            row.addView(tv, tlp);
-            row.setOnClickListener(v -> {
+            tv.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            ImageView fill = new ImageView(act);
+            fill.setPadding(Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13), Ui.dp(act, 13));
+            fill.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            fill.setImageDrawable(Icons.get(act, Icons.FILL_URL, Theme.icon(act), 22));
+            fill.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+            fill.setContentDescription("Fill in text");
+            if (!top) fill.setRotation(-90f);
+            fill.setOnClickListener(v -> {
                 programmatic = true;
                 input.setText(s);
                 input.setSelection(s.length());
                 programmatic = false;
-                submit();
+                updateClear();
+                scheduleSuggestions(s);
             });
-            suggestions.addView(row);
+            r.addView(fill, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+
+            r.setOnClickListener(v -> {
+                hide();
+                listener.onSearch(s);
+            });
+            suggestions.addView(r);
+        }
+        updateScrollLimit();
+    }
+
+    private static final class MaxScroll extends ScrollView {
+        int maxHeight = Integer.MAX_VALUE;
+
+        MaxScroll(Activity a) {
+            super(a);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (maxHeight > 0 && maxHeight < Integer.MAX_VALUE) {
+                heightMeasureSpec = MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST);
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
     }
 }
