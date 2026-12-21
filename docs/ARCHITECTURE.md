@@ -363,8 +363,18 @@ expanded search state and suggestion fill-in button.
   ZXing internals.
 - `packaging.resources.excludes` removes `META-INF/*.version`, license and notice files.
 - `resourceConfigurations += ["en"]` keeps only English resources.
-- Optional `keystore.properties` overrides the default debug signing config; without it the
-  release APK is signed with the debug keystore for local installs.
+- Optional `keystore.properties` in the repo root (`storeFile`, `storePassword`, `keyAlias`,
+  `keyPassword`) replaces the default debug signing config; without it the release APK is
+  signed with the debug keystore for local installs.
+- `.github/workflows/ci.yml` validates version sources and `CHANGELOG.md`, enforces a
+  `versionCode` bump on pushes to `master` (except `ci(release):`/`docs(release):`
+  commits), runs unit tests and uploads the debug APK.
+- `.github/workflows/release.yml` runs on `vX.Y.Z` tags or manual dispatch with an existing
+  tag: validates the tag against `app/build.gradle`, `JumpApp.VERSION` and `CHANGELOG.md`,
+  builds the release APK, repacks it with `scripts/repack_apk.py` (zopfli), re-signs it with
+  the configured signing key, and publishes a GitHub Release containing
+  `Jump-<version>.apk`, `SHA256SUMS.txt` and the changelog section. Signed with the debug key
+  with a warning if the four `RELEASE_*` signing secrets are not configured.
 
 ## Versioning and changelog
 

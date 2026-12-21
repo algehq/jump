@@ -154,7 +154,18 @@ separately because R8 can break reflection/bridge paths.
 - **User-facing copy:** English, concise, no third-party credits or contact links. About
   links to `https://github.com/mhs003` only.
 - **Release signing:** debug keystore by default; keep `keystore.properties` optional and
-  out of git.
+  out of git (`app/build.gradle` loads it when present). The release workflow reads
+  `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
+  `RELEASE_KEY_PASSWORD` from repository secrets and falls back to the debug key with a
+  warning when `RELEASE_KEYSTORE_BASE64` is unset.
+- **CI and releases:** `.github/workflows/ci.yml` validates version/changelog agreement,
+  requires a `versionCode` bump on pushes to `master` (commits titled `ci(release): ...` or
+  `docs(release): ...` are exempt), runs unit tests and uploads the debug APK.
+  `.github/workflows/release.yml` runs on `vX.Y.Z` tags (or manual dispatch with an existing
+  tag), checks the tag against `app/build.gradle`/`JumpApp.VERSION`/`CHANGELOG.md`, builds
+  the release APK, repacks it with zopfli and re-signs it, and publishes a GitHub Release
+  with `Jump-<version>.apk` and `SHA256SUMS.txt`. Version helpers live in `.github/version.sh`
+  and `.github/release-notes.sh`.
 
 ## Code conventions
 

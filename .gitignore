@@ -3,6 +3,7 @@ build/
 app/build/
 .gradle/
 .kotlin/
+__pycache__/
 *.apk
 *.aab
 *.ap_
@@ -10,6 +11,7 @@ app/build/
 
 # Local machine config
 local.properties
+keystore.properties
 
 # Reverse-engineering workspace (pulled reference APK, decompiled sources, captures)
 .re/

@@ -7,6 +7,8 @@
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-%3C%201%20MB-E63B12?style=flat-square">
     <img alt="Version 0.7.0" src="https://img.shields.io/badge/version-0.7.0-111214?style=flat-square">
+    <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
+    <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
 </div>
 
@@ -108,8 +110,34 @@ ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/grad
 ```
 
 The release APK is written to `app/build/outputs/apk/release/app-release.apk`. Release builds
-use the debug keystore by default so the APK is installable out of the box. Add a
-`keystore.properties` file for a private signing key.
+use the debug keystore by default so the APK is installable out of the box. A root
+`keystore.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) signs
+release builds with a private key instead.
+
+## Continuous integration and releases
+
+- **CI** (`.github/workflows/ci.yml`) runs on pushes to `master`, pull requests, and manual
+  dispatch. It checks that `app/build.gradle`, `JumpApp.VERSION`, and `CHANGELOG.md` agree,
+  requires pushes to `master` to bump `versionCode` (commits starting with `ci(release):` or
+  `docs(release):` are exempt), runs unit tests, builds the debug APK, and uploads it as the
+  `Jump-debug` artifact.
+- **Release** (`.github/workflows/release.yml`) runs on `vX.Y.Z` tags or manual dispatch
+  with an existing tag. It verifies the tag matches the app version and changelog, runs
+  tests, builds the R8-minified release APK, repacks it with zopfli and re-signs it, then
+  publishes a GitHub Release with `Jump-<version>.apk`, `SHA256SUMS.txt`, and the matching
+  `CHANGELOG.md` section as release notes.
+
+Cut a release by bumping `versionCode`/`versionName` in `app/build.gradle`,
+`JumpApp.VERSION`, and `CHANGELOG.md`, committing, then pushing a matching tag:
+
+```bash
+git tag v0.8.0
+git push origin v0.8.0
+```
+
+Release signing reads four repository secrets: `RELEASE_KEYSTORE_BASE64`,
+`RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`. If
+`RELEASE_KEYSTORE_BASE64` is unset the workflow warns and falls back to the debug key.
 
 ## Project layout
 
@@ -124,6 +152,8 @@ use the debug keystore by default so the APK is installable out of the box. Add 
 | `app/src/main/java/dev/alge/jump/` | Remaining browser, data, ad-block, and UI classes |
 | `app/src/main/res/drawable/ic_*.xml` | Original vector icon set |
 | `app/src/main/assets/jump_logo.png` | Compressed homepage banner logo embedded as a data URI |
+| `.github/workflows/` | CI (debug APK) and Release (tagged release APK + GitHub Release) workflows |
+| `scripts/repack_apk.py` | Zopfli APK repacker used by the release workflow |
 | `docs/ARCHITECTURE.md` | Architecture and data-flow reference |
 | `CHANGELOG.md` | Release history |
 | `AGENTS.md` | Build, testing, and contribution conventions |

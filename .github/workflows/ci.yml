@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Unit tests and debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check version and changelog agree
+        run: bash .github/version.sh check
+
+      - name: Check the version was bumped
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          # A PR may legitimately keep the version; a push to master may not.
+          # Every push ships a new installable build, so versionCode must move
+          # or devices cannot update over each other.
+          if [ "$EVENT" != "push" ]; then
+            echo "not a push; skipping the bump check"
+            exit 0
+          fi
+          git fetch --no-tags --depth=2 origin master
+          prev="$(git show HEAD~1:app/build.gradle 2>/dev/null | awk '/^[[:space:]]*versionCode[[:space:]]/ { print $2; exit }' || true)"
+          now="$(bash .github/version.sh code)"
+          if [ -z "$prev" ]; then
+            echo "no previous app/build.gradle (first push); nothing to compare"
+            exit 0
+          fi
+          if [ "$prev" -ge "$now" ]; then
+            # Some pushes legitimately ship no new app build: fixing the
+            # release tooling, workflows or docs carries no user-facing change.
+            subject="$(git log -1 --pretty=%s)"
+            case "$subject" in
+              "chore(release): "*|"ci(release): "*|"docs(release): "*)
+                echo "no bump needed for '$subject'"
+                exit 0
+                ;;
+            esac
+            echo "::error::versionCode did not increase ($prev -> $now). Bump app/build.gradle, JumpApp.VERSION and CHANGELOG.md before pushing, or start the commit with ci(release):/docs(release):."
+            exit 1
+          fi
+          echo "versionCode $prev -> $now"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Jump-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
