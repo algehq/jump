@@ -57,12 +57,17 @@ public class QrScanActivity extends FragmentActivity {
     private HandlerThread thread;
     private Handler handler;
     private String cameraId;
+    private CaptureRequest.Builder previewBuilder;
     private boolean decoded = false;
     private boolean torch = false;
     private boolean paused = false;
     private final ActivityResultLauncher<String> permLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-        if (granted) startCamera();
-        else hint.setText("Camera permission is required to scan QR codes");
+        if (granted) {
+            hint.setText("Scan QR code");
+            startCamera();
+        } else {
+            hint.setText("Camera permission is required to scan QR codes");
+        }
     });
 
     @Override
@@ -230,9 +235,11 @@ public class QrScanActivity extends FragmentActivity {
             if (st == null || camera == null) return;
             Surface surface = new Surface(st);
             final CaptureRequest.Builder b = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+            previewBuilder = b;
             b.addTarget(surface);
             b.addTarget(reader.getSurface());
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+            b.set(CaptureRequest.FLASH_MODE, torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
             List<Surface> targets = new ArrayList<>();
             targets.add(surface);
             targets.add(reader.getSurface());
@@ -255,13 +262,11 @@ public class QrScanActivity extends FragmentActivity {
     }
 
     private void toggleTorch() {
-        if (camera == null) return;
+        if (camera == null || session == null || previewBuilder == null) return;
         try {
             torch = !torch;
-            CaptureRequest.Builder b = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
-            b.addTarget(reader.getSurface());
-            b.set(CaptureRequest.FLASH_MODE, torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
-            // simpler: use a fresh preview session builder is expensive; toggle via CameraManager not available for torch mode except session
+            previewBuilder.set(CaptureRequest.FLASH_MODE, torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+            session.setRepeatingRequest(previewBuilder.build(), null, handler);
         } catch (Throwable ignored) {
         }
     }
