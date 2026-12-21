@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.5.1] — 2026-12-21
+
+### Fixed
+- Night mode no longer injects `html{color-scheme:dark !important}` into web pages.
+  That rule overrode page colour schemes and made WebView's algorithmic darkening
+  produce unreadable dark-on-dark text on some sites (for example testfile.org's
+  headings); WebView now handles dark rendering like the reference browser, keeping
+  contrast and link colours consistent with Via on light-only pages.
+- Settings → Night mode → **Force dark operation for web contents** now actually
+  controls algorithmic darkening. The toggle persists to the reference `nightcss`
+  preference (migrating from the old `force_dark` key) and enables WebView's
+  `setAlgorithmicDarkeningAllowed` only when night mode and force dark are both on, so
+  light-only pages stay light in night mode when the toggle is disabled while pages
+  with their own dark styles still follow the app theme.
+
 ## [0.5.0] — 2026-12-21
 
 ### Added

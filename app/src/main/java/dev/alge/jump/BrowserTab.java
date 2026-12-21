@@ -154,7 +154,7 @@ public final class BrowserTab {
         if (Prefs.get(c).webDebug()) WebView.setWebContentsDebuggingEnabled(true);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             try {
-                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c));
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c) && Prefs.get(c).forceDark());
             } catch (Throwable ignored) {
             }
         }
@@ -391,7 +391,7 @@ public final class BrowserTab {
         s.setBlockNetworkImage(noImages);
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c));
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c) && Prefs.get(c).forceDark());
             }
         } catch (Throwable ignored) {
         }

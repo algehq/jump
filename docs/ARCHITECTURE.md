@@ -183,7 +183,12 @@ bottom toolbar):
   video), permission requests, JS dialogs.
 - JS bridge `window.jump.postMessage(secret, json)` exposed as `@JavascriptInterface`.
 - Injection of the bridge secret, helper scripts, user scripts, reader extraction, find
-  helpers and cosmetic ad-blocking CSS.
+  helpers and cosmetic ad-blocking CSS. Night mode leaves page `color-scheme` untouched;
+  `BrowserTab` applies `WebSettingsCompat.setAlgorithmicDarkeningAllowed(night &&
+  Prefs.forceDark())`, where `forceDark()` maps to the reference `nightcss` key (legacy
+  `force_dark` is migrated), so light-only sites are algorithmically darkened only when
+  Settings → Night mode → Force dark operation for web contents is on. The activity
+  `uiMode` override still drives `prefers-color-scheme` for sites with their own dark CSS.
 - Long-press context handling for links and images (open in new/background/incognito tab,
   copy, share, download, save image, copy image via canvas, search by image, mark as ad).
 

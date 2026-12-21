@@ -143,6 +143,18 @@ public final class Prefs {
         putInt("nightmode2", mode == 3 ? 0 : mode);
     }
 
+    /** Reference nightcss toggle: allow WebView to force-dark light web content at night. */
+    public boolean forceDark() {
+        if (has("nightcss")) return getBool("nightcss", true);
+        if (has("force_dark")) return getBool("force_dark", true);
+        return true;
+    }
+
+    public void setForceDark(boolean v) {
+        putBool("nightcss", v);
+        remove("force_dark");
+    }
+
     public int textSize() {
         int v = getInt("textsize", 100);
         if (v > 5) return v;

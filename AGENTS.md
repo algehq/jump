@@ -80,7 +80,10 @@ separately because R8 can break reflection/bridge paths.
   `keyhome`/`keytab`/`keymenu`). Focus address bar opens the native URL/search overlay with
   the current URL selected on non-home pages.
 - Day mode renders sites (including Google) light and night mode dark; WebView colour scheme
-  follows the app theme rather than the system theme.
+  follows the app theme rather than the system theme. Night mode does not inject forced
+  `color-scheme` CSS; light-only pages are algorithmically darkened only when Settings →
+  Night mode → Force dark operation for web contents is enabled (`nightcss`), and pages keep
+  readable contrast like the reference (testfile.org).
 - Incognito mode converts every open tab to incognito when enabled (tabs stay open with
   ghost icons and no history recording); exiting prompts Keep tabs / Close tabs / Cancel.
   Keep returns the same tabs to normal mode; Close destroys them, clears cookies and opens a

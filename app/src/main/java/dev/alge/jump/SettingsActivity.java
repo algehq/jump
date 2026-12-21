@@ -978,7 +978,7 @@ public class SettingsActivity extends FragmentActivity {
                 rebuild();
             }).show();
         }));
-        c.addView(toggleRow("Force dark operation for web contents", "When enabled, webpages will be forced to darken, which may cause some pages to behave abnormally.", () -> p.getBool("force_dark", true), v -> p.putBool("force_dark", v)));
+        c.addView(toggleRow("Force dark operation for web contents", "When enabled, webpages will be forced to darken, which may cause some pages to behave abnormally.", p::forceDark, p::setForceDark));
         c.addView(row(0, "Follow system dark mode is enabled", Theme.isNight(this) ? "Currently dark" : "Currently light", null));
         return scaffold("Night mode", scroll(c));
     }

@@ -12,7 +12,7 @@ lightweight local HTML.
 
 - **Package:** `dev.alge.jump`
 - **App name:** Jump
-- **Version:** 0.5.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Version:** 0.5.1 (see [CHANGELOG.md](CHANGELOG.md))
 - **Stack:** Java 17, AndroidX (Core, Fragment, RecyclerView, ViewPager2, WebKit), system
   WebView, ZXing core for QR decoding
 - **SDK:** minSdk 26, targetSdk 36
@@ -92,7 +92,9 @@ lightweight local HTML.
 - Light and dark palettes with a restrained accent colour and the same row heights, icon
   sizes and dialog metrics throughout. Day mode uses a light activity theme so WebView
   `prefers-color-scheme` and adaptive sites (e.g. Google) stay light even when the system is
-  in dark mode.
+  in dark mode; night mode uses WebView algorithmic darkening for light-only pages when
+  Settings → Night mode → Force dark operation for web contents is enabled, leaving pages
+  with their own dark styles (and contrast) intact.
 - Tab panel confined to the page area above the bottom toolbar with 24dp top corners, a
   12% scrim and a 160ms fade/60dp rise; bottom menu dims the screen by 20% black and is
   pre-positioned below the screen before becoming visible (no opening flicker); navbar

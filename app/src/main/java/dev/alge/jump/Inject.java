@@ -13,11 +13,6 @@ public final class Inject {
         Prefs p = Prefs.get(c);
         StringBuilder css = new StringBuilder();
         boolean night = Theme.isNight(c);
-        if (night) {
-            css.append("html{color-scheme:dark !important;}");
-        } else {
-            css.append("html{color-scheme:light !important;}");
-        }
         if (tab.imagesBlocked()) {
             css.append("img,picture,video{visibility:hidden !important;}");
         }
