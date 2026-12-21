@@ -569,17 +569,27 @@ public final class Features {
     }
 
     public static void applyClearData(MainActivity a, int mask) {
+        applyClearData(a, mask, true);
+    }
+
+    /** Clears the selected browsing data (1 cache, 2 form data, 4 history, 8 web storage, 16 cookies, 32 app cache). */
+    public static void applyClearData(MainActivity a, int mask, boolean feedback) {
+        if (a == null || mask == 0) return;
         for (BrowserTab t : a.allTabs()) {
             try {
                 if ((mask & 1) != 0) t.web.clearCache(true);
                 if ((mask & 2) != 0) t.web.clearFormData();
-                if ((mask & 8) != 0) {
-                    android.webkit.WebStorage.getInstance().deleteAllData();
-                    android.webkit.WebViewDatabase db = android.webkit.WebViewDatabase.getInstance(a);
-                    if (db != null) db.clearFormData();
-                }
             } catch (Throwable ignored) {
             }
+        }
+        try {
+            if ((mask & 2) != 0) android.webkit.WebViewDatabase.getInstance(a).clearFormData();
+            if ((mask & 8) != 0) {
+                android.webkit.WebStorage.getInstance().deleteAllData();
+                android.webkit.WebViewDatabase db = android.webkit.WebViewDatabase.getInstance(a);
+                if (db != null) db.clearFormData();
+            }
+        } catch (Throwable ignored) {
         }
         if ((mask & 4) != 0) Data.get(a).clearHistory();
         if ((mask & 16) != 0) {
@@ -596,8 +606,10 @@ public final class Features {
             } catch (Throwable ignored) {
             }
         }
-        Ui.toast(a, "Data cleared");
-        a.refreshInternal("history");
+        if (feedback) {
+            Ui.toast(a, "Data cleared");
+            a.refreshInternal("history");
+        }
     }
 
     private static void deleteRecursive(File f) {

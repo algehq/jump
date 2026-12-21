@@ -55,6 +55,7 @@ public class SettingsActivity extends FragmentActivity {
             {"General", "general", ""}, {"Customization", "customization", ""}, {"Privacy", "privacy", ""},
             {"Advanced", "advanced", ""}, {"Scripts", "scripts", ""}, {"About", "about", ""},
             {"Sync", "general", "General"}, {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
+            {"Clear data on exit", "general", "General"},
             {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"}, {"Password manager", "passwords", "General"},
             {"Night mode", "night", "General"}, {"Reader mode", "reader", "General"}, {"Toolbars settings", "toolbars", "General"},
             {"Customize menu", "general", "General"}, {"Customize context menu", "general", "General"}, {"Language", "language", "General"},
@@ -463,6 +464,7 @@ public class SettingsActivity extends FragmentActivity {
         c.addView(row(0, "Sync", null, () -> Dialogs.build(this).title("Sync").message("Sync data across devices with WebDAV or a Jump cloud server.\n\nCloud data server: not configured\nLast sync: " + (p.getLong("last_sync", 0) == 0 ? "Has never been synced" : android.text.format.DateFormat.format("MMM dd, yyyy HH:mm", p.getLong("last_sync", 0)))).positive("OK", null).show()));
         c.addView(row(0, "User-agent", Ua.NAMES[Math.min(p.uaChoice(), Ua.NAMES.length - 1)], this::uaDialog));
         c.addView(row(0, "Clear data", null, this::clearDataDialog));
+        c.addView(row(0, "Clear data on exit", clearOnExitSummary(), this::clearOnExitDialog));
         c.addView(row(0, "Ad blocking", p.adBlock() ? "Enabled" : "Disabled", () -> openPage("adblock", null, true)));
         c.addView(row(0, "Site configuration", null, () -> openPage("sites", null, true)));
         c.addView(row(0, "Password manager", null, () -> openPage("passwords", null, true)));
@@ -515,9 +517,32 @@ public class SettingsActivity extends FragmentActivity {
         }).positive("Clear", null).negative("Cancel", null).show();
     }
 
+    private String clearOnExitSummary() {
+        int mask = p.clearOnExit();
+        if (mask == 0) return "Off";
+        String[] names = {"Cache", "Form data", "History", "Web storage", "Cookies", "App cache"};
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < names.length; i++) {
+            if ((mask & (1 << i)) != 0) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(names[i]);
+            }
+        }
+        return sb.toString();
+    }
+
+    private void clearOnExitDialog() {
+        String[] items = {"Cache", "Form data", "History", "Web storage", "Cookies (Login status)", "App cache"};
+        Dialogs.build(this).title("Clear data on exit").checks(items, p.clearOnExit(), mask -> {
+            p.setClearOnExit(mask);
+            rebuild();
+        }).positive("Save", null).negative("Cancel", null).show();
+    }
+
     private void applyClearData(int mask) {
         try {
             if ((mask & 1) != 0) new WebView(this).clearCache(true);
+            if ((mask & 2) != 0) android.webkit.WebViewDatabase.getInstance(this).clearFormData();
             if ((mask & 8) != 0) WebStorage.getInstance().deleteAllData();
             if ((mask & 16) != 0) {
                 CookieManager.getInstance().removeAllCookies(null);

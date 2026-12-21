@@ -192,7 +192,11 @@ all open tabs into incognito (`BrowserTab.incognito` is mutable and retagged), s
 tabs stay open with ghost icons and history recording off. Exiting incognito asks Keep tabs
 (moves them back to normal mode) or Close tabs (destroys them, clears cookies and opens a
 fresh normal home tab); Cancel stays. Session persistence stores normal tab URLs when
-enabled; incognito tabs are never restored.
+enabled; incognito tabs are never restored. When the activity finishes normally (or is
+destroyed outside a configuration change / `recreate()`), `MainActivity.runClearOnExit()`
+applies the `cleardataonexit2` mask from Settings → General → Clear data on exit through
+`Features.applyClearData(a, mask, false)` before tabs are destroyed; explicit exits also
+run it in `performExit()`, guarded so it fires only once.
 
 ## Internal pages and bridge
 

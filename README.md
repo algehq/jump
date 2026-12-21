@@ -79,7 +79,9 @@ lightweight local HTML.
 - In-place page translation and read-aloud through the platform TextToSpeech engine.
 - User scripts with match patterns, stored locally and injected on matching pages.
 - Resource sniffer, network log, Do Not Track / Global Privacy Control signals, WebRTC
-  disable option, third-party cookie policy, clear-data dialog, HTTPS certificate warnings.
+  disable option, third-party cookie policy, clear-data dialog, clear-data-on-exit
+  checklist (Cache, Form data, History, Web storage, Cookies, App cache), HTTPS
+  certificate warnings.
 - User-agent presets and custom user-agent.
 - QR code scanner built on Camera2 + ZXing, with torch control.
 

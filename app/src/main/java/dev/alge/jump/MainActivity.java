@@ -119,6 +119,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private static final int REQ_FILE = 4321;
     private int lastBackPress = 0;
     private boolean destroyed = false;
+    private boolean clearedOnExit = false;
 
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
@@ -248,12 +249,22 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     protected void onDestroy() {
+        if (!isChangingConfigurations()) runClearOnExit();
         destroyed = true;
         saveSession();
         for (BrowserTab t : normalTabs) t.destroy();
         for (BrowserTab t : incogTabs) t.destroy();
         io.shutdownNow();
         super.onDestroy();
+    }
+
+    /** Applies the "Clear data on exit" selection once the browser is really leaving. */
+    private void runClearOnExit() {
+        if (clearedOnExit) return;
+        int mask = Prefs.get(this).clearOnExit();
+        if (mask == 0) return;
+        clearedOnExit = true;
+        Features.applyClearData(this, mask, false);
     }
 
     @Override
@@ -1287,6 +1298,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     public void performExit() {
         saveSession();
+        runClearOnExit();
         // close all tabs and leave: the reference exits the whole task
         try {
             finishAndRemoveTask();

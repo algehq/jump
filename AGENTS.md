@@ -101,6 +101,9 @@ separately because R8 can break reflection/bridge paths.
   Copy link, Share and Delete/Cancel; Edit enters multi-select with Select all, Delete
   (count), Done and an explicit native confirmation that downloaded files are deleted;
   there is no ambiguous top-level Clear button.
+- Settings → General → Clear data on exit opens the six-item data checklist (Cache,
+  Form data, History, Web storage, Cookies, App cache) and applies the selected mask on
+  browser exit by any path (toolbar/menu exit, double-back, task swipe), without a toast.
 - Back stack: overlays dismiss before page back; double-back exits.
 - Release APK installs, launches and bridge actions still work.
 

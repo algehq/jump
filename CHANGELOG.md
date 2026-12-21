@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.4.0] — 2026-12-21
+
+### Added
+- Settings → General now includes **Clear data on exit**: choose any of Cache,
+  Form data, History, Web storage, Cookies (Login status) and App cache to clear when
+  the browser exits (toolbar/menu exit, double-back, task swipe or normal destruction).
+  The checklist uses the reference `cleardataonexit2` preference mask and is applied
+  once on exit before tabs are destroyed without showing a toast or reloading pages.
+
 ## [0.3.1] — 2026-12-21
 
 ### Fixed
