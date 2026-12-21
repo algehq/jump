@@ -70,7 +70,9 @@ separately because R8 can break reflection/bridge paths.
   suggestions live inside the panel and fill-in works, expand opens a full-height animated
   editor (220ms expand / 180ms collapse) with collapse icon and multi-line text.
 - Long-press shortcuts include the reference title-bar Copy / Paste / Paste & Go popup
-  (rounded capsule below the bar, 220/180ms dialog animation) and site-icon engine picker;
+  (rounded capsule below the bar, 220/180ms dialog animation, 1dp gray border instead of a
+  shadow in both day/night themes, pressed/hover/focus states with rounded ripple per
+  button) and site-icon engine picker;
   the bottom toolbar long-press actions are configurable in Settings → Toolbars settings →
   Long-press actions with the reference defaults (back=scroll to top, forward=scroll to
   bottom, home=focus address bar, tab=new tab, menu=reload; keys `keyback`/`keyforward`/

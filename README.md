@@ -44,7 +44,8 @@ lightweight local HTML.
 - Address bar with page title, security/site icon and a context-aware right action: QR
   scan on the homepage, reload on other pages, stop while loading. Tapping the title opens
   the native search/URL overlay; long-pressing it opens the Copy / Paste / Paste & Go
-  capsule popup, and long-pressing the site icon picks the default search engine.
+  capsule popup (gray rounded border and pressed/hover states in day and night themes), and
+  long-pressing the site icon picks the default search engine.
 - Configurable long-press actions for the bottom toolbar Back, Forward, Home, Tab and Menu
   buttons (Settings → Toolbars settings → Long-press actions), including Focus address bar
   (the default for Home), Reload, New tab, Close/duplicate tab, tab switching, scrolling,

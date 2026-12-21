@@ -24,6 +24,7 @@ import android.util.TypedValue;
 import android.net.http.SslError;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -577,7 +578,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
-        box.setBackground(Ui.round(Theme.panel(this), Ui.dp(this, 24)));
+        box.setBackground(Ui.roundStroke(Theme.panel(this), Theme.border(this), Ui.dp(this, 1), Ui.dp(this, 24)));
 
         if (!url.isEmpty()) {
             addPopupItem(box, "Copy", v -> {
@@ -602,7 +603,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         pw.setOutsideTouchable(true);
         pw.setAnimationStyle(R.style.Anim_Jump_Dialog);
-        pw.setElevation(Ui.dp(this, 8));
+        pw.setElevation(0);
         titlePopup = pw;
         box.measure(View.MeasureSpec.makeMeasureSpec(Ui.screenWidth(this) - Ui.dp(this, 12), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(Ui.screenHeight(this), View.MeasureSpec.AT_MOST));
@@ -622,6 +623,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         tv.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
         tv.setSingleLine(true);
         tv.setClickable(true);
+        tv.setFocusable(true);
+        tv.setBackground(Ui.rippleRoundStates(this, Ui.dp(this, 24), Theme.pressed(this), Theme.hover(this), Theme.ripple(this)));
+        tv.setOnHoverListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_HOVER_ENTER) v.setHovered(true);
+            else if (action == MotionEvent.ACTION_HOVER_EXIT) v.setHovered(false);
+            return false;
+        });
         tv.setOnClickListener(click);
         box.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 48)));
     }

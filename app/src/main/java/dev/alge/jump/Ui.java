@@ -9,6 +9,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -84,6 +85,20 @@ public final class Ui {
         mask.setShape(GradientDrawable.OVAL);
         mask.setColor(Color.BLACK);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), null, mask);
+    }
+
+    /**
+     * Rounded ripple with persistent pressed / hovered / focused highlight states.
+     * Hover and focus use [hoverColor], press uses [pressedColor].
+     */
+    public static Drawable rippleRoundStates(Context c, float radiusPx, int pressedColor, int hoverColor, int rippleColor) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled}, round(pressedColor, radiusPx));
+        states.addState(new int[]{android.R.attr.state_hovered, android.R.attr.state_enabled}, round(hoverColor, radiusPx));
+        states.addState(new int[]{android.R.attr.state_focused, android.R.attr.state_enabled}, round(hoverColor, radiusPx));
+        states.addState(new int[]{}, round(Color.TRANSPARENT, radiusPx));
+        GradientDrawable mask = round(Color.BLACK, radiusPx);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), states, mask);
     }
 
     /** Ripple with a content drawable underneath. */

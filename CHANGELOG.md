@@ -31,6 +31,9 @@ versioning).
 - Bottom menu no longer flashes at its final position for a frame when opening: the
   sheet is translated below the screen before it becomes visible, then animates up, and
   running show/dismiss animations are cancelled first.
+- Title-bar Copy / Paste / Paste & Go capsule replaces its elevation shadow with a 1dp
+  gray rounded border in both day and night themes, and each button now has pressed,
+  hover and focus highlight states with a rounded ripple.
 
 ### Docs
 - Updated `AGENTS.md`, `README.md` and `docs/ARCHITECTURE.md` for configurable

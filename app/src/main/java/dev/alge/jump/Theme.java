@@ -62,6 +62,11 @@ public final class Theme {
         return isNight(c) ? 0x14FFFFFF : 0x14000000;
     }
 
+    /** Visible outline used where a surface needs a boundary without relying on shadows. */
+    public static int border(Context c) {
+        return isNight(c) ? 0xFF3F3F3F : 0xFFC8C8C8;
+    }
+
     /** Theme accent follows the reference palette (darker in night mode). */
     public static int accent(Context c) {
         return isNight(c) ? 0xFF617AC1 : 0xFF6F8DE1;
@@ -74,6 +79,10 @@ public final class Theme {
 
     public static int pressed(Context c) {
         return isNight(c) ? 0x33FFFFFF : 0x1F000000;
+    }
+
+    public static int hover(Context c) {
+        return isNight(c) ? 0x26FFFFFF : 0x14000000;
     }
 
     public static int ripple(Context c) {
