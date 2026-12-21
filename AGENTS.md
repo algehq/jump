@@ -95,6 +95,12 @@ separately because R8 can break reflection/bridge paths.
 - Bookmarks, History, Downloads and Saved pages open in a new tab (menu, long-press
   shortcut and home logo), leaving the current tab's page intact; they stay generated
   in-app web pages rather than native screens.
+- Downloads page: running task progress updates in place with no page refresh; search and
+  category chips (All, Documents, Archives, APK, Images, Video, Audio, Others) filter by
+  MIME/extension; items group by day; item action sheet offers Open, Re-download/Retry,
+  Copy link, Share and Delete/Cancel; Edit enters multi-select with Select all, Delete
+  (count), Done and an explicit native confirmation that downloaded files are deleted;
+  there is no ambiguous top-level Clear button.
 - Back stack: overlays dismiss before page back; double-back exits.
 - Release APK installs, launches and bridge actions still work.
 

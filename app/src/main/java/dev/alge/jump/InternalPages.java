@@ -201,6 +201,10 @@ public final class InternalPages {
     }
 
     private static String page(Context ctx, String title, String body, String script) {
+        return page(ctx, title, body, script, "");
+    }
+
+    private static String page(Context ctx, String title, String body, String script, String extraCss) {
         boolean night = Theme.isNight(ctx);
         String bg = night ? "#121212" : "#ffffff";
         String text = night ? "#dedede" : "#1b1b1b";
@@ -244,6 +248,7 @@ public final class InternalPages {
                 + ".pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:12px 16px 36px}"
                 + ".toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--field);color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}"
                 + ".toast.show{opacity:1}"
+                + (extraCss == null ? "" : extraCss)
                 + "</style></head><body>" + body
                 + "<div class=\"toast\" id=\"toast\"></div>"
                 + "<script>var __JUMP_SECRET__=" + HomePage.jsString(JumpApp.bridgeSecret(ctx)) + ";"
@@ -349,6 +354,177 @@ public final class InternalPages {
     }
 
     // ---- downloads ----------------------------------------------------------------------
+    private static final String DL_CSS = """
+            .dl-top .tbtn{min-width:48px}
+            .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+            .chips::-webkit-scrollbar{display:none}
+            .chip{appearance:none;flex:none;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:999px;height:32px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+            .chip.on{border-color:var(--text);background:var(--field);font-weight:600}
+            .dl-item{padding-right:6px}
+            .dl-item.sel{background:var(--field)}
+            .dl-prog{height:3px;border-radius:2px;background:var(--border);overflow:hidden;margin-top:7px;max-width:260px}
+            .dl-prog i{display:block;height:100%;background:var(--hint)}
+            .dl-more{width:44px;height:44px}
+            .chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--hint);flex:none;margin:0 13px 0 0;position:relative;box-sizing:border-box}
+            .chk.on{background:var(--text);border-color:var(--text)}
+            .chk.on:after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+            .dl-editbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:600px;height:52px;background:var(--bg);border-top:1px solid var(--border);display:none;align-items:center;justify-content:space-between;padding:0 8px;z-index:40;box-sizing:border-box}
+            .dl-editing .dl-editbar{display:flex}
+            .dl-editing .list{padding-bottom:76px}
+            .dl-editbar button{appearance:none;border:0;background:transparent;color:var(--text);font:inherit;font-size:14px;padding:10px 14px;border-radius:20px;cursor:pointer}
+            .dl-editbar button:disabled{opacity:.38;cursor:default}
+            .dl-scrim{position:fixed;inset:0;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .18s;z-index:60}
+            .dl-scrim.on{opacity:1;pointer-events:auto}
+            .dl-sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%) translateY(102%);width:100%;max-width:600px;background:var(--bg);border-radius:24px 24px 0 0;z-index:61;transition:transform .2s ease-out;padding-bottom:8px;box-sizing:border-box}
+            .dl-sheet.on{transform:translateX(-50%) translateY(0)}
+            .dl-sh-head{display:flex;align-items:center;gap:14px;padding:18px 20px 10px}
+            .dl-sh-ic{width:24px;height:24px;flex:none;color:var(--hint)}
+            .dl-sh-txt{flex:1;min-width:0}
+            .dl-sh-title{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+            .dl-sh-sub{font-size:12px;color:var(--hint);margin-top:2px}
+            .dl-sh-item{display:flex;align-items:center;gap:16px;min-height:48px;padding:0 20px;font-size:15px;cursor:pointer}
+            .dl-sh-item:active{background:var(--field)}
+            .dl-sh-item .fav{width:22px;height:22px;color:var(--hint)}
+            .dl-empty-icon{width:56px;height:56px;margin:0 auto 12px;color:var(--hint);opacity:.6}
+            .dl-sub{font-size:12px;color:var(--hint);margin-top:6px}
+            """;
+
+    private static final String DL_JS = """
+            var DL_CATS=[[0,"All"],[6,"Documents"],[5,"Archives"],[3,"APK"],[7,"Images"],[2,"Video"],[1,"Audio"],[8,"Others"]];
+            var dlCat=0,dlQuery="",dlEditing=false,dlSel={};
+            function dlEsc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+            function dlById(id){id=Number(id);for(var i=0;i<DL.length;i++){if(Number(DL[i].id)===id)return DL[i];}return null;}
+            function dlSameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
+            function dlDayGroup(t){
+                var d=new Date(Number(t)||Date.now()),now=new Date();
+                if(dlSameDay(d,now))return "Today";
+                var y=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+                if(dlSameDay(d,y))return "Yesterday";
+                var months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                return months[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();
+            }
+            function dlFiltered(){
+                var q=dlQuery.replace(/^\\s+|\\s+$/g,"").toLowerCase(),out=[];
+                for(var i=0;i<DL.length;i++){
+                    var it=DL[i];
+                    if(dlCat!==0&&Number(it.category)!==dlCat)continue;
+                    if(q&&String(it.title||"").toLowerCase().indexOf(q)<0&&String(it.url||"").toLowerCase().indexOf(q)<0)continue;
+                    out.push(it);
+                }
+                return out;
+            }
+            function dlMeta(it){return Number(it.status)===2?it.sizeText:(it.statusText+" · "+it.sizeText);}
+            function dlRow(it){
+                var cat=Number(it.category)||8,icon=ICONS[cat]||ICONS[8],sel=!!dlSel[it.id];
+                var pct=Math.max(0,Math.min(100,Number(it.percent)||0));
+                var h='<div class="item dl-item'+(sel?' sel':'')+'" data-id="'+it.id+'">';
+                h+='<div class="row dl-row" onclick="dlRowClick('+it.id+')"><span class="fav">'+icon+'</span><div class="txt"><div class="t">'+dlEsc(it.title)+'</div><div class="u">'+dlEsc(dlMeta(it))+'</div>';
+                if(Number(it.status)!==2)h+='<div class="dl-prog"><i style="width:'+pct.toFixed(0)+'%"></i></div>';
+                h+='</div></div>';
+                if(dlEditing)h+='<span class="chk'+(sel?' on':'')+'" onclick="dlRowClick('+it.id+')"></span>';
+                else h+='<button class="act dl-more" onclick="dlOpenActions('+it.id+',event)" aria-label="More options">'+ICONS.more+'</button>';
+                return h+'</div>';
+            }
+            function dlRender(){
+                var items=dlFiltered(),list=document.getElementById("dl-list"),empty=document.getElementById("dl-empty");
+                var filters=document.getElementById("dl-filters"),newBtn=document.getElementById("dl-new"),editBtn=document.getElementById("dl-edit");
+                var hasAny=DL.length>0;
+                if(!hasAny){dlEditing=false;dlSel={};}
+                filters.style.display=hasAny?"":"none";
+                newBtn.style.display=dlEditing?"none":"";
+                editBtn.style.display=(hasAny&&!dlEditing)?"":"none";
+                document.body.classList.toggle("dl-editing",dlEditing);
+                var chips=document.querySelectorAll(".chip");
+                for(var c=0;c<chips.length;c++){if(Number(chips[c].getAttribute("data-cat"))===dlCat)chips[c].classList.add("on");else chips[c].classList.remove("on");}
+                if(!items.length){
+                    list.innerHTML="";
+                    empty.style.display="";
+                    if(!hasAny)empty.innerHTML='<div class="dl-empty-icon">'+ICONS[8]+'</div>No downloads yet<div class="dl-sub">Downloaded files will appear here.</div>';
+                    else if(dlQuery.replace(/^\\s+|\\s+$/g,""))empty.innerHTML='No matching downloads<div class="dl-sub">Try a different search or category.</div>';
+                    else empty.innerHTML='No downloads in this category';
+                }else{
+                    empty.style.display="none";
+                    var html="",lastGroup="";
+                    for(var i=0;i<items.length;i++){
+                        var it=items[i],g=dlDayGroup(it.time);
+                        if(g!==lastGroup){html+='<div class="group">'+dlEsc(g)+'</div>';lastGroup=g;}
+                        html+=dlRow(it);
+                    }
+                    list.innerHTML=html;
+                }
+                if(dlEditing){
+                    var allSel=items.length>0;
+                    for(var i=0;i<items.length;i++){if(!dlSel[items[i].id]){allSel=false;break;}}
+                    var count=0;
+                    for(var k in dlSel){if(dlSel[k]&&dlById(k))count++;}
+                    document.getElementById("dl-selall").textContent=allSel?"Deselect all":"Select all";
+                    var del=document.getElementById("dl-del");
+                    del.disabled=(count===0);
+                    del.textContent=count>0?"Delete ("+count+")":"Delete";
+                }
+            }
+            function dlSetCat(c){c=Number(c);if(c===dlCat)return;dlCat=c;if(dlEditing)dlSel={};dlRender();}
+            function dlSearch(v){dlQuery=String(v||"");if(dlEditing)dlSel={};dlRender();}
+            function dlRowClick(id){
+                id=Number(id);
+                if(dlEditing){if(dlSel[id])delete dlSel[id];else dlSel[id]=true;dlRender();return;}
+                var it=dlById(id);
+                if(!it)return;
+                if(Number(it.status)===2&&it.path)dlOpenFile(id);
+                else dlOpenActions(id);
+            }
+            function dlToggleEdit(){if(!DL.length)return;dlEditing=!dlEditing;if(!dlEditing)dlSel={};dlRender();}
+            function dlSelectAll(){
+                var items=dlFiltered(),all=true;
+                for(var i=0;i<items.length;i++){if(!dlSel[items[i].id]){all=false;break;}}
+                for(var i=0;i<items.length;i++){if(all)delete dlSel[items[i].id];else dlSel[items[i].id]=true;}
+                dlRender();
+            }
+            function dlDeleteSelected(){
+                var ids=[];
+                for(var k in dlSel){if(dlSel[k]&&dlById(k))ids.push(Number(k));}
+                if(!ids.length)return;
+                req("delete-downloads",0,{ids:ids.join(",")});
+            }
+            function dlNew(){req("new-download");}
+            function dlCloseActions(){document.getElementById("dl-sheet").classList.remove("on");document.getElementById("dl-scrim").classList.remove("on");}
+            function dlOpenFile(id){
+                var it=dlById(id);if(!it||!it.path)return;
+                dlCloseActions();
+                location.href="jump://openfile?path="+encodeURIComponent(it.path)+"&mime="+encodeURIComponent(it.mime||"");
+            }
+            function dlRedownload(id){dlCloseActions();req("redownload-download",id);}
+            function dlCopyLink(id){dlCloseActions();req("copy-download-link",id);}
+            function dlShare(id){dlCloseActions();req("share-download",id);}
+            function dlAskDelete(id){dlCloseActions();req("delete-download",id);}
+            function dlAction(label,onclick){return '<div class="dl-sh-item" onclick="'+onclick+'"><span>'+label+'</span></div>';}
+            function dlOpenActions(id){
+                var it=dlById(id);if(!it)return;
+                var cat=Number(it.category)||8,ic=ICONS[cat]||ICONS[8],st=Number(it.status);
+                var h='<div class="dl-sh-head"><span class="dl-sh-ic">'+ic+'</span><div class="dl-sh-txt"><div class="dl-sh-title">'+dlEsc(it.title)+'</div><div class="dl-sh-sub">'+dlEsc(dlMeta(it))+'</div></div></div>';
+                if(st===2&&it.path)h+=dlAction("Open","dlOpenFile("+it.id+")");
+                if(it.url&&(st===2||st===3||st===4))h+=dlAction(st===2?"Re-download":"Retry download","dlRedownload("+it.id+")");
+                if(it.url)h+=dlAction("Copy link","dlCopyLink("+it.id+")");
+                if(st===2&&it.path)h+=dlAction("Share","dlShare("+it.id+")");
+                h+=dlAction(st===2?"Delete":"Cancel download","dlAskDelete("+it.id+")");
+                document.getElementById("dl-sheet").innerHTML=h;
+                document.getElementById("dl-sheet").classList.add("on");
+                document.getElementById("dl-scrim").classList.add("on");
+            }
+            window.__jumpUpdateDownloads=function(items){
+                DL=items||[];
+                if(!DL.length){dlEditing=false;dlSel={};}
+                for(var k in dlSel){if(dlSel[k]&&!dlById(k))delete dlSel[k];}
+                dlRender();
+            };
+            (function(){
+                var chips=document.getElementById("dl-chips"),html="";
+                for(var i=0;i<DL_CATS.length;i++)html+='<button class="chip" data-cat="'+DL_CATS[i][0]+'" onclick="dlSetCat('+DL_CATS[i][0]+')">'+DL_CATS[i][1]+'</button>';
+                chips.innerHTML=html;
+                dlRender();
+            })();
+            """;
+
     /** Serialises downloads for in-place page updates without reloading the WebView. */
     public static String downloadsJson(Context ctx) {
         JSONArray arr = new JSONArray();
@@ -377,6 +553,7 @@ public final class InternalPages {
                 o.put("mime", mime);
                 o.put("status", it.status);
                 o.put("time", it.time);
+                o.put("category", downloadCategory(name, mime));
                 o.put("statusText", statusText);
                 o.put("sizeText", sizeText);
                 o.put("percent", pct);
@@ -388,49 +565,53 @@ public final class InternalPages {
                 .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
     }
 
-    private static String downloadsPage(Context ctx, String secret) {
-        Data d = Data.get(ctx);
-        List<Data.DownloadItem> items = d.downloads();
-        StringBuilder body = new StringBuilder();
-        body.append("<div class=\"top\"><h1>Downloads</h1>");
-        if (!items.isEmpty()) body.append("<button class=\"tbtn\" onclick=\"req('clear-downloads')\">Clear</button>");
-        body.append("</div><div class=\"list\" id=\"dl-list\">");
-        if (items.isEmpty()) {
-            body.append("<div class=\"empty\">No downloads</div>");
-        } else {
-            for (Data.DownloadItem it : items) {
-                String status = it.status == 2 ? "Completed" : it.status == 3 ? "Failed" : it.status == 4 ? "Paused" : "Downloading…";
-                long total = it.total > 0 ? it.total : it.done;
-                double pct = total > 0 ? Math.min(100.0, it.done * 100.0 / total) : 0;
-                String size = it.status == 2 ? formatSize(it.total > 0 ? it.total : it.done)
-                        : formatSize(it.done) + (it.total > 0 ? " / " + formatSize(it.total) : "");
-                body.append("<div class=\"item\" data-id=\"").append(it.id).append("\">");
-                if (it.status == 2 && it.path != null && !it.path.isEmpty()) {
-                    body.append("<a class=\"row\" href=\"jump://openfile?path=").append(Uri.encode(it.path)).append("&mime=").append(Uri.encode(it.mime == null ? "" : it.mime)).append("\">");
-                } else {
-                    body.append("<div class=\"row\">");
-                }
-                body.append("<span class=\"fav\">").append(HtmlIcons.DOWNLOAD).append("</span><div class=\"txt\"><div class=\"t\">")
-                        .append(esc(it.title == null || it.title.isEmpty() ? Urls.fileNameFromUrl(it.url) : it.title)).append("</div><div class=\"u\">")
-                        .append(esc(status)).append(" &middot; ").append(esc(size)).append("</div>");
-                if (it.status != 2) {
-                    body.append("<div class=\"prog\"><i style=\"width:").append(String.format(Locale.US, "%.0f", pct)).append("%\"></i></div>");
-                }
-                body.append("</div>");
-                body.append(it.status == 2 && it.path != null && !it.path.isEmpty() ? "</a>" : "</div>");
-                body.append("<button class=\"act\" onclick=\"req('delete-download',").append(it.id).append(",{path:").append(js(it.path == null ? "" : it.path)).append(",done:").append(it.status == 2 ? 1 : 0).append("})\" aria-label=\"Delete\">").append(HtmlIcons.TRASH).append("</button></div>");
-            }
+    private static int downloadCategory(String name, String mime) {
+        String fname = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        String lower = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
+        int dot = fname.lastIndexOf('.');
+        String ext = dot >= 0 && dot < fname.length() - 1 ? fname.substring(dot + 1) : "";
+        if (lower.isEmpty() || lower.equals("application/octet-stream")) {
+            String guessed = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (guessed != null) lower = guessed.toLowerCase(Locale.ROOT);
         }
-        body.append("</div>");
-        String script = "var __dl=" + downloadsJson(ctx) + ";"
-                + "window.__jumpUpdateDownloads=function(items){var rows=document.querySelectorAll('#dl-list .item');"
-                + "if(rows.length!==items.length){location.reload();return;}"
-                + "for(var i=0;i<items.length;i++){var it=items[i];var row=document.querySelector('#dl-list .item[data-id=\"'+it.id+'\"]');"
-                + "if(!row){location.reload();return;}"
-                + "if(it.status===2&&row.querySelector('.prog')){location.reload();return;}"
-                + "var u=row.querySelector('.u');if(u)u.textContent=it.statusText+' · '+it.sizeText;"
-                + "var bar=row.querySelector('.prog i');if(bar)bar.style.width=Math.max(0,Math.min(100,it.percent))+'%';}};";
-        return page(ctx, "Downloads", body.toString(), script);
+        if (lower.startsWith("audio/")) return 1;
+        if (lower.startsWith("video/")) return 2;
+        if (lower.startsWith("image/")) return 7;
+        if (ext.equals("apk") || ext.equals("xapk")) return 3;
+        if (lower.startsWith("text/")) return 6;
+        if (!ext.isEmpty() && ",mht,docx,doc,xml,xul,xls,xlsx,json,jsonld,epub,js,pdf,ppt,pptx,ts,azw,rtf,odp,ods,odt,sh,php,py,".contains("," + ext + ",")) return 6;
+        if (!ext.isEmpty() && ",zip,rar,gz,7z,tar,gtar,bz,bz2,xz,lzma,z,arj,cab,lzh,iso,jar,ace,tgz,".contains("," + ext + ",")) return 5;
+        return 8;
+    }
+
+    private static String downloadsPage(Context ctx, String secret) {
+        String body = "<div class=\"top dl-top\"><h1>Downloads</h1>"
+                + "<button class=\"tbtn\" id=\"dl-new\" onclick=\"dlNew()\">New</button>"
+                + "<button class=\"tbtn\" id=\"dl-edit\" onclick=\"dlToggleEdit()\">Edit</button></div>"
+                + "<div id=\"dl-filters\"><div class=\"searchwrap\"><div class=\"search\"><span class=\"ic\">" + HtmlIcons.SEARCH + "</span>"
+                + "<input id=\"dl-q\" placeholder=\"Search\" oninput=\"dlSearch(this.value)\"></div></div>"
+                + "<div class=\"chips\" id=\"dl-chips\"></div></div>"
+                + "<div class=\"list\" id=\"dl-list\"></div>"
+                + "<div class=\"empty\" id=\"dl-empty\">No downloads yet</div>"
+                + "<div class=\"dl-editbar\" id=\"dl-editbar\">"
+                + "<button id=\"dl-selall\" onclick=\"dlSelectAll()\">Select all</button>"
+                + "<button id=\"dl-del\" onclick=\"dlDeleteSelected()\" disabled>Delete</button>"
+                + "<button id=\"dl-done\" onclick=\"dlToggleEdit()\">Done</button></div>"
+                + "<div class=\"dl-scrim\" id=\"dl-scrim\" onclick=\"dlCloseActions()\"></div>"
+                + "<div class=\"dl-sheet\" id=\"dl-sheet\"></div>";
+        StringBuilder script = new StringBuilder();
+        script.append("var DL=").append(downloadsJson(ctx)).append(";\n");
+        script.append("var ICONS={0:").append(HomePage.jsString(HtmlIcons.DOWNLOAD));
+        script.append(",1:").append(HomePage.jsString(HtmlIcons.AUDIO));
+        script.append(",2:").append(HomePage.jsString(HtmlIcons.VIDEO));
+        script.append(",3:").append(HomePage.jsString(HtmlIcons.APK));
+        script.append(",5:").append(HomePage.jsString(HtmlIcons.ARCHIVE));
+        script.append(",6:").append(HomePage.jsString(HtmlIcons.PAGE));
+        script.append(",7:").append(HomePage.jsString(HtmlIcons.IMAGE));
+        script.append(",8:").append(HomePage.jsString(HtmlIcons.FILE));
+        script.append(",more:").append(HomePage.jsString(HtmlIcons.DOTS));
+        script.append("};\n").append(DL_JS);
+        return page(ctx, "Downloads", body, script.toString(), DL_CSS);
     }
 
     public static String formatSize(long bytes) {

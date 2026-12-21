@@ -61,6 +61,10 @@ lightweight local HTML.
   while the input is focused.
 - Home page with the Jump logo, pill search bar, favorites grid, swipe-down search gesture
   and inline suggestions.
+- Downloads manager page with live in-place progress updates, search, category chips (All,
+  Documents, Archives, APK, Images, Video, Audio, Others), date groups, per-item actions
+  (open, re-download, copy link, share, delete) and an Edit mode for multi-select
+  deletion with explicit confirmations instead of an ambiguous Clear button.
 - Paged 5×2 action menu sheet with page dots, exit and collapse buttons, and state-aware
   labels. Bookmarks, History, Downloads and Saved pages are generated in-app pages that
   open in a new tab rather than replacing the current page.

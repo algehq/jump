@@ -882,6 +882,73 @@ public final class Features {
     }
 
     // ---- downloads ----------------------------------------------------------------------
+    private static Data.DownloadItem findDownload(MainActivity a, long id) {
+        for (Data.DownloadItem it : Data.get(a).downloads()) if (it.id == id) return it;
+        return null;
+    }
+
+    private static void showNewDownloadDialog(MainActivity a, BrowserTab tab) {
+        Dialogs.build(a).title("New download").input("https://", "https://", false, text -> {
+            String u = text == null ? "" : text.trim();
+            if (!Urls.isHttp(u)) {
+                Ui.toast(a, "Enter a valid http or https URL");
+                return;
+            }
+            Downloader.get(a).start(u, Ua.forTab(a, u, false), null, null, tab == null ? null : tab.currentUrl());
+        }).positive("Download", null).negative("Cancel", null).show();
+    }
+
+    private static void confirmDeleteDownloads(MainActivity a, List<Data.DownloadItem> targets) {
+        if (targets == null || targets.isEmpty()) return;
+        boolean single = targets.size() == 1;
+        Data.DownloadItem first = targets.get(0);
+        boolean active = first.status == 0 || first.status == 1 || first.status == 4;
+        String title, message, positive, negative;
+        if (single) {
+            String name = first.title == null || first.title.isEmpty() ? Urls.fileNameFromUrl(first.url) : first.title;
+            if (active) {
+                title = "Cancel download";
+                message = "Stop this download and delete the partial file?\n\n" + name;
+                positive = "Cancel download";
+                negative = "Keep";
+            } else {
+                title = "Delete download";
+                message = "Delete this download and its downloaded file?\n\n" + name;
+                positive = "Delete";
+                negative = "Cancel";
+            }
+        } else {
+            title = "Delete downloads";
+            message = "Delete " + targets.size() + " downloads and their downloaded files?";
+            positive = "Delete";
+            negative = "Cancel";
+        }
+        Dialogs.build(a).title(title).message(message).negative(negative, null)
+                .positive(positive, () -> Downloader.get(a).deleteAll(targets, true)).show();
+    }
+
+    private static void shareDownload(MainActivity a, Data.DownloadItem item) {
+        if (item.path == null || item.path.isEmpty()) {
+            Ui.toast(a, "The file does not exist");
+            return;
+        }
+        File f = new File(item.path);
+        if (!f.exists()) {
+            Ui.toast(a, "The file does not exist");
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".provider", f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(item.mime == null || item.mime.isEmpty() ? Urls.guessMime(item.path) : item.mime);
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            a.startActivity(Intent.createChooser(i, "Share"));
+        } catch (Throwable t) {
+            Ui.toast(a, "Unable to share this file");
+        }
+    }
+
     public static void handleDownloadRequest(MainActivity a, BrowserTab tab, String url, String ua, String cd, String mime) {
         if (url == null) return;
         if (url.startsWith("blob:")) {
@@ -992,25 +1059,70 @@ public final class Features {
                     });
                     return;
                 }
-                case "delete-download": {
-                    boolean done = o.optInt("done", 0) == 1;
-                    Data.DownloadItem target = null;
-                    for (Data.DownloadItem it : Data.get(a).downloads()) if (it.id == id) target = it;
-                    if (target != null) {
-                        Downloader.get(a).delete(target, done);
-                    } else {
-                        Data.get(a).deleteDownload(id);
+                case "new-download": {
+                    showNewDownloadDialog(a, tab);
+                    return;
+                }
+                case "redownload-download": {
+                    Data.DownloadItem target = findDownload(a, id);
+                    if (target == null) return;
+                    if (target.url == null || !Urls.isHttp(target.url)) {
+                        Ui.toast(a, "Cannot re-download this file");
+                        return;
                     }
-                    if (tab.url != null && tab.url.startsWith(BrowserTab.INTERNAL_BASE + "downloads")) tab.web.reload();
+                    Downloader.get(a).start(target.url, Ua.forTab(a, target.url, false), null, target.mime, tab == null ? null : tab.currentUrl());
+                    return;
+                }
+                case "copy-download-link": {
+                    Data.DownloadItem target = findDownload(a, id);
+                    if (target == null || target.url == null || target.url.isEmpty()) {
+                        Ui.toast(a, "No link available");
+                        return;
+                    }
+                    ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("link", target.url));
+                    Ui.toast(a, "Link copied");
+                    return;
+                }
+                case "share-download": {
+                    Data.DownloadItem target = findDownload(a, id);
+                    if (target == null) return;
+                    shareDownload(a, target);
+                    return;
+                }
+                case "delete-download": {
+                    Data.DownloadItem target = findDownload(a, id);
+                    if (target == null) {
+                        Data.get(a).deleteDownload(id);
+                        a.onDownloadsChanged();
+                        return;
+                    }
+                    List<Data.DownloadItem> one = new ArrayList<>();
+                    one.add(target);
+                    confirmDeleteDownloads(a, one);
+                    return;
+                }
+                case "delete-downloads": {
+                    List<Data.DownloadItem> all = Data.get(a).downloads();
+                    List<Data.DownloadItem> targets = new ArrayList<>();
+                    String csv = o.optString("ids", "");
+                    if (!csv.isEmpty()) {
+                        for (String part : csv.split(",")) {
+                            try {
+                                long wanted = Long.parseLong(part.trim());
+                                for (Data.DownloadItem it : all) if (it.id == wanted) {
+                                    targets.add(it);
+                                    break;
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                    confirmDeleteDownloads(a, targets);
                     return;
                 }
                 case "clear-downloads": {
-                    List<Data.DownloadItem> all = Data.get(a).downloads();
-                    if (all.isEmpty()) return;
-                    Dialogs.confirm(a, "Delete download tasks", "Delete these download tasks (" + all.size() + " in total)?\nIncluding the downloaded file", "Delete", () -> {
-                        for (Data.DownloadItem it : all) Downloader.get(a).delete(it, true);
-                        if (tab.url != null && tab.url.startsWith(BrowserTab.INTERNAL_BASE + "downloads")) tab.web.reload();
-                    });
+                    confirmDeleteDownloads(a, Data.get(a).downloads());
                     return;
                 }
                 case "delete-saved": {

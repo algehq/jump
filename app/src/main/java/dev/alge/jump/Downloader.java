@@ -256,15 +256,24 @@ public final class Downloader {
     }
 
     public void delete(Data.DownloadItem it, boolean deleteFile) {
-        try {
-            if (it.dmid >= 0) dm.remove(it.dmid);
-        } catch (Throwable ignored) {
+        deleteAll(java.util.Collections.singletonList(it), deleteFile);
+    }
+
+    /** Removes one or more download tasks/files and notifies listeners once. */
+    public void deleteAll(List<Data.DownloadItem> items, boolean deleteFile) {
+        if (items == null || items.isEmpty()) return;
+        for (Data.DownloadItem it : items) {
+            if (it == null) continue;
+            try {
+                if (it.dmid >= 0) dm.remove(it.dmid);
+            } catch (Throwable ignored) {
+            }
+            if (deleteFile && it.path != null) {
+                File f = new File(it.path);
+                if (f.exists()) f.delete();
+            }
+            Data.get(ctx).deleteDownload(it.id);
         }
-        if (deleteFile && it.path != null) {
-            File f = new File(it.path);
-            if (f.exists()) f.delete();
-        }
-        Data.get(ctx).deleteDownload(it.id);
         notifyChanged();
     }
 

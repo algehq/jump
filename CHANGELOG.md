@@ -23,11 +23,21 @@ versioning).
   pages. This applies from the main menu, long-press shortcuts, the home logo and
   internal links, and respects the current incognito mode.
 
-### Fixed (downloads)
-- The Downloads page no longer reloads continuously while a download is running.
-  Progress and status updates are pushed into the page and applied in place through
-  `window.__jumpUpdateDownloads(...)`; a reload is only used if rows are added or
-  removed or a task finishes outside the visible progress update.
+### Added
+- Downloads page rebuilt as an advanced manager while remaining a generated in-app web
+  page: search field, horizontally scrollable category chips (All, Documents, Archives,
+  APK, Images, Video, Audio, Others), Today/Yesterday/date groups, category-specific
+  monochrome icons, empty states, per-item action sheet (Open, Re-download/Retry, Copy
+  link, Share, Delete/Cancel download), New download URL dialog, and an Edit mode with
+  circled selection, Select all/Deselect all, Delete (count) and Done.
+- Download deletion confirmations explicitly name the action and the file impact; the
+  ambiguous top-level Clear button is removed. Multi-delete removes selected tasks and
+  their files after one confirmation.
+
+### Fixed
+- The Downloads page no longer reloads continuously while a download is running:
+  progress bars, percentages and status labels are pushed into the page and updated in
+  place through `window.__jumpUpdateDownloads(...)`.
 
 ## [0.3.0] — 2026-12-21
 
