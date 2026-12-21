@@ -1,0 +1,742 @@
+package dev.alge.jump;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
+import android.webkit.SslErrorHandler;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** One browser tab: a WebView plus its clients, state and page-level injections. */
+public final class BrowserTab {
+    public static final String INTERNAL_BASE = "https://jump.internal/";
+
+    public interface Host {
+        Context context();
+
+        void onTabState(BrowserTab tab);
+
+        void onTabProgress(BrowserTab tab, int progress);
+
+        void onInternalAction(BrowserTab tab, String action, String data);
+
+        void openSearch(BrowserTab tab, String query, boolean fromAddressBar);
+
+        void requestNewTab(String url, boolean background, boolean incognito, boolean foregroundFromWindow, Message resultMsg);
+
+        void onDownloadRequested(BrowserTab tab, String url, String userAgent, String contentDisposition, String mime);
+
+        void onSslError(BrowserTab tab, SslErrorHandler handler, SslError error);
+
+        void onShowFileChooser(BrowserTab tab, ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params);
+
+        void onCustomView(BrowserTab tab, View view, WebChromeClient.CustomViewCallback callback);
+
+        void onHideCustomView(BrowserTab tab);
+
+        void onFindResult(BrowserTab tab, int matches, int current);
+
+        void onPermissionRequest(BrowserTab tab, PermissionRequest request);
+
+        void onRenderGone(BrowserTab tab);
+
+        void onBlocked(BrowserTab tab, String url);
+
+        void onBridgeMessage(BrowserTab tab, String json);
+
+        void onContextLink(BrowserTab tab, String url);
+
+        void onContextImage(BrowserTab tab, String imageUrl);
+    }
+
+    public WebView web;
+    public final boolean incognito;
+    public boolean desktop;
+    public String url = "about:home";
+    public String title = "Homepage";
+    public Bitmap favicon;
+    public int progress;
+    public int blockedCount;
+    public boolean imagesBlocked;
+    public boolean isInternal;
+    public boolean loading;
+    public boolean loaded;
+    public String pendingUrl;
+    public boolean readerOn;
+    public long createdAt = System.currentTimeMillis();
+    public boolean isForeground;
+    public final List<String> blockedUrls = new ArrayList<>();
+    public final List<String> networkLog = new ArrayList<>();
+    public final List<String[]> sniffed = new ArrayList<>();
+    private final Host host;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean failed;
+
+    public BrowserTab(Host host, boolean incognito) {
+        this.host = host;
+        this.incognito = incognito;
+        this.web = createWebView();
+    }
+
+    public Context ctx() {
+        return host.context();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView createWebView() {
+        Context c = ctx();
+        WebView w = new WebView(c);
+        w.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        w.setBackgroundColor(Theme.bg(c));
+        w.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        w.setVerticalScrollBarEnabled(true);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setLoadsImagesAutomatically(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setSupportMultipleWindows(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setGeolocationEnabled(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setTextZoom(Prefs.get(c).textSize());
+        s.setUserAgentString(Ua.preset(c, Prefs.get(c).uaChoice()));
+        if (Prefs.get(c).webDebug()) WebView.setWebContentsDebuggingEnabled(true);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            try {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c));
+            } catch (Throwable ignored) {
+            }
+        }
+        Cookies.applyToWebView(c, w);
+        w.setWebViewClient(new TabClient());
+        w.setWebChromeClient(new TabChrome());
+        w.addJavascriptInterface(new Bridge(), "jump");
+        w.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
+                host.onDownloadRequested(BrowserTab.this, url, userAgent, contentDisposition, mimetype));
+        w.setOnLongClickListener(v -> {
+            try {
+                WebView.HitTestResult r = w.getHitTestResult();
+                if (r == null) return false;
+                int type = r.getType();
+                String extra = r.getExtra();
+                if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE && extra != null) {
+                    host.onContextLink(BrowserTab.this, extra);
+                    return true;
+                }
+                if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE && extra != null) {
+                    host.onContextLink(BrowserTab.this, extra);
+                    return true;
+                }
+                if (type == WebView.HitTestResult.IMAGE_TYPE && extra != null) {
+                    host.onContextImage(BrowserTab.this, extra);
+                    return true;
+                }
+                if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+            return false;
+        });
+        return w;
+    }
+
+    /** Lazy tabs are only created when first shown. */
+    public void ensureLoaded() {
+        if (loaded) return;
+        String target = pendingUrl;
+        pendingUrl = null;
+        load(target == null ? "about:home" : target);
+    }
+
+    private final class Bridge {
+        @android.webkit.JavascriptInterface
+        public void postMessage(String secret, String json) {
+            try {
+                if (secret == null || !secret.equals(JumpApp.bridgeSecret(ctx()))) return;
+                host.onBridgeMessage(BrowserTab.this, json);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** Recreates the WebView after a renderer crash and reloads the last URL. */
+    public void recreate() {
+        ViewGroup parent = web.getParent() instanceof ViewGroup ? (ViewGroup) web.getParent() : null;
+        String last = url;
+        boolean desk = desktop;
+        if (parent != null) {
+            int idx = parent.indexOfChild(web);
+            parent.removeView(web);
+            web.destroy();
+            web = createWebView();
+            parent.addView(web, Math.min(idx, parent.getChildCount()), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            web.destroy();
+            web = createWebView();
+        }
+        desktop = desk;
+        applyPageSettings();
+        if (last == null || last.startsWith("https://jump.internal/")) last = "about:home";
+        load(last);
+    }
+
+    public void destroy() {
+        try {
+            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+            web.stopLoading();
+            web.destroy();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void load(String target) {
+        if (target == null || target.isEmpty()) target = "about:home";
+        loaded = true;
+        failed = false;
+        readerOn = false;
+        if (target.equals("about:home") || target.equals("jump://home") || target.equals("v://home")) {
+            isInternal = true;
+            url = "about:home";
+            title = "Homepage";
+            desktop = false;
+            applyPageSettings();
+            web.loadUrl(INTERNAL_BASE + "home");
+            host.onTabState(this);
+            return;
+        }
+        if (InternalPages.handles(target)) {
+            isInternal = true;
+            applyPageSettings();
+            web.loadUrl(InternalPages.toInternalUrl(target));
+            return;
+        }
+        if (target.startsWith("jump://") || target.startsWith("v://")) {
+            // non-page internal commands
+            host.onInternalAction(this, target, null);
+            return;
+        }
+        isInternal = false;
+        url = target;
+        applyPageSettings();
+        Map<String, String> headers = new HashMap<>();
+        if (Prefs.get(ctx()).dnt()) headers.put("DNT", "1");
+        if (Prefs.get(ctx()).doNotSell()) {
+            headers.put("Sec-GPC", "1");
+            headers.put("X-GPC", "1");
+        }
+        web.loadUrl(target, headers);
+        host.onTabState(this);
+    }
+
+    public void reload() {
+        if (isInternal || url.startsWith("about:") || url.startsWith(INTERNAL_BASE)) {
+            if ("about:home".equals(url)) load("about:home");
+            else web.reload();
+        } else {
+            web.reload();
+        }
+    }
+
+    public boolean canGoBack() {
+        return web.canGoBack();
+    }
+
+    public boolean canGoForward() {
+        return web.canGoForward();
+    }
+
+    public void goBack() {
+        if (web.canGoBack()) web.goBack();
+    }
+
+    public void goForward() {
+        if (web.canGoForward()) web.goForward();
+    }
+
+    public String currentUrl() {
+        if (isInternal && "about:home".equals(url)) return "about:home";
+        return url == null ? "" : url;
+    }
+
+    /** Public-facing URL (internal pages use clean about:/jump:// schemes). */
+    public String displayUrl() {
+        if (url != null && url.startsWith(INTERNAL_BASE)) {
+            String p = url.substring(INTERNAL_BASE.length());
+            if (p.startsWith("home")) return "about:home";
+            if (p.startsWith("bookmarks")) return "jump://bookmarks";
+            if (p.startsWith("history")) return "jump://history";
+            if (p.startsWith("downloads")) return "jump://downloader";
+            if (p.startsWith("saved")) return "jump://offline";
+            if (p.startsWith("reader")) return "jump://reader";
+            if (p.startsWith("error")) return "about:blank";
+        }
+        return url;
+    }
+
+    public boolean isHome() {
+        return "about:home".equals(url) || (url != null && url.startsWith(INTERNAL_BASE + "home"));
+    }
+
+    public boolean isBookmarksPage() {
+        return url != null && url.startsWith(INTERNAL_BASE + "bookmarks");
+    }
+
+    /** Re-applies UA, JS, text zoom, image blocking and dark mode for the current page. */
+    public void applyPageSettings() {
+        Context c = ctx();
+        Prefs p = Prefs.get(c);
+        WebSettings s = web.getSettings();
+        String target = url == null ? "" : url;
+        boolean js = !SiteConf.has(c, target, SiteConf.JS_OFF);
+        s.setJavaScriptEnabled(js);
+        s.setTextZoom(p.textSize());
+        s.setUserAgentString(Ua.forTab(c, target, desktop));
+        boolean noImages = imagesBlocked && Urls.isHttp(target);
+        s.setLoadsImagesAutomatically(!noImages);
+        s.setBlockNetworkImage(noImages);
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void setDesktop(boolean on) {
+        desktop = on;
+        applyPageSettings();
+        web.reload();
+    }
+
+    public void setTextZoom() {
+        web.getSettings().setTextZoom(Prefs.get(ctx()).textSize());
+    }
+
+    public void setImagesBlocked(boolean blocked) {
+        imagesBlocked = blocked;
+        applyPageSettings();
+        web.reload();
+    }
+
+    public boolean imagesBlocked() {
+        return imagesBlocked || SiteConf.has(ctx(), url, SiteConf.IMAGES_BLOCK);
+    }
+
+    public void evaluate(String js, ValueCallback<String> cb) {
+        try {
+            web.evaluateJavascript(js, cb);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public void injectCss(String css) {
+        if (css == null || css.isEmpty()) return;
+        String js = "(function(){var s=document.getElementById('__jump_style');if(!s){s=document.createElement('style');s.id='__jump_style';(document.head||document.documentElement).appendChild(s);}s.textContent+=" + HomePage.jsString(css) + ";})();";
+        evaluate(js, null);
+    }
+
+    public void injectJs(String code) {
+        if (code == null || code.isEmpty()) return;
+        evaluate("(function(){" + code + "\n})();", null);
+    }
+
+    /** Scripts, cosmetic filters and per-site CSS to run once a page finishes. */
+    void onPageReady() {
+        Context c = ctx();
+        if (!Urls.isHttp(url) && !isInternal) {
+            // still allow cosmetic css on internal pages? no
+        }
+        if (Prefs.get(c).adBlock() && isHttpPage() && !AdBlock.siteDisabled(c, url)) {
+            String css = AdBlock.get(c).cosmeticCss(url);
+            if (!css.isEmpty()) injectCss(css);
+        }
+        if (isHttpPage()) {
+            if (Prefs.get(c).scriptsEnabled()) injectUserScripts();
+            Inject.applyNightAndMedia(this);
+        }
+        evaluate("window.__jumpApply && window.__jumpApply();", null);
+    }
+
+    public boolean isHttpPage() {
+        return url != null && (url.startsWith("http://") || url.startsWith("https://")) && !url.startsWith(INTERNAL_BASE);
+    }
+
+    private void injectUserScripts() {
+        String host = Urls.host(url);
+        for (Data.Script s : Data.get(ctx()).scripts()) {
+            if (!s.enabled) continue;
+            if (!matchesScript(s, url, host)) continue;
+            String wrapped = "(function(){\n" + s.code + "\n})();";
+            evaluate(wrapped, null);
+        }
+    }
+
+    private static boolean matchesScript(Data.Script s, String url, String host) {
+        String m = s.matches == null || s.matches.trim().isEmpty() ? "*://*/*" : s.matches;
+        for (String line : m.split("[\\n,]+")) {
+            String pat = line.trim();
+            if (pat.isEmpty()) continue;
+            if (pat.equals("*") || pat.equals("*://*/*") || pat.equals("<all_urls>")) return true;
+            if (pat.equals("*://*/*") || pat.equals("*://*")) return true;
+            String p = pat;
+            if (p.matches("\\*://\\*/\\.?")) return true;
+            // very small match-pattern implementation: scheme://host/path
+            String rest = p;
+            String scheme = "*";
+            int i = p.indexOf("://");
+            if (i > 0) {
+                scheme = p.substring(0, i);
+                rest = p.substring(i + 3);
+            }
+            if (scheme.equals("http") && !url.startsWith("http://")) continue;
+            if (scheme.equals("https") && !url.startsWith("https://")) continue;
+            int slash = rest.indexOf('/');
+            String phost = slash >= 0 ? rest.substring(0, slash) : rest;
+            String ppath = slash >= 0 ? rest.substring(slash) : "/*";
+            if (phost.startsWith("*.")) {
+                String base = phost.substring(2);
+                if (!(host.equals(base) || host.endsWith("." + base))) continue;
+            } else if (!phost.equals("*") && !host.equalsIgnoreCase(phost)) {
+                continue;
+            }
+            String regex = ("^" + ppath.replace(".", "\\.").replace("*", ".*") + "$");
+            String path = Uri.parse(url).getEncodedPath();
+            if (path == null || path.isEmpty()) path = "/";
+            if (path.matches(regex)) return true;
+        }
+        return false;
+    }
+
+    public void findInPage(String q) {
+        web.setFindListener((activeMatchOrdinal, numberOfMatches, isDoneCounting) -> host.onFindResult(this, numberOfMatches, activeMatchOrdinal));
+        if (q == null || q.isEmpty()) {
+            web.clearMatches();
+            host.onFindResult(this, 0, 0);
+        } else {
+            web.findAllAsync(q);
+        }
+    }
+
+    public void clearFind() {
+        web.clearMatches();
+    }
+
+    public void exitFind() {
+        try {
+            web.clearMatches();
+            web.setFindListener(null);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---- Clients ------------------------------------------------------------------------
+    private class TabClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return handleNavigation(request.getUrl().toString(), request.isForMainFrame());
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean shouldOverrideUrlLoading(WebView view, String target) {
+            return handleNavigation(target, true);
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String target, Bitmap favicon) {
+            super.onPageStarted(view, target, favicon);
+            loading = true;
+            failed = false;
+            if (target != null) {
+                url = target;
+                isInternal = target.startsWith(INTERNAL_BASE);
+            }
+            if (isInternal) {
+                String p = url.substring(INTERNAL_BASE.length());
+                if (p.startsWith("home")) {
+                    title = "Homepage";
+                    url = "about:home";
+                }
+            } else if (target != null && target.startsWith("about:")) {
+                isInternal = true;
+            }
+            host.onTabState(BrowserTab.this);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String target) {
+            super.onPageFinished(view, target);
+            loading = false;
+            if (isInternal && target != null && target.startsWith(INTERNAL_BASE)) {
+                url = target;
+                if (target.startsWith(INTERNAL_BASE + "home")) {
+                    url = "about:home";
+                    isInternal = true;
+                }
+            } else if (target != null) {
+                url = target;
+            }
+            if (failed) return;
+            onPageReady();
+            if (Prefs.get(ctx()).adBlock() && !AdBlock.siteDisabled(ctx(), url) && blockedCount > 0) {
+                // refresh the counter shown in the menu on next open
+            }
+            if (!incognito && !isInternal && Urls.isHttp(url)) {
+                Data.get(ctx()).recordHistory(title, url);
+            }
+            host.onTabState(BrowserTab.this);
+        }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView view, String target, boolean isReload) {
+            if (target != null && !target.startsWith(INTERNAL_BASE)) {
+                if (url == null || !url.equals(target)) {
+                    url = target;
+                    isInternal = target.startsWith("about:");
+                }
+            }
+            host.onTabState(BrowserTab.this);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (request != null && request.isForMainFrame()) {
+                failed = true;
+                loading = false;
+                int code = error != null ? error.getErrorCode() : 0;
+                String desc = error != null && error.getDescription() != null ? error.getDescription().toString() : "Connection error";
+                String html = InternalPages.errorPage(url, code, desc);
+                isInternal = true;
+                url = INTERNAL_BASE + "error?url=" + Uri.encode(BrowserTab.this.url == null ? "" : targetOf(request));
+                title = "Oops";
+                web.loadDataWithBaseURL(INTERNAL_BASE, html, "text/html", "utf-8", null);
+                host.onTabState(BrowserTab.this);
+            }
+        }
+
+        @Override
+        public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+            if (Prefs.get(ctx()).ignoreSsl()) {
+                handler.proceed();
+            } else {
+                host.onSslError(BrowserTab.this, handler, error);
+            }
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            if (request == null || request.getUrl() == null) return null;
+            String u = request.getUrl().toString();
+            if (u.startsWith(INTERNAL_BASE)) {
+                String prefix = INTERNAL_BASE;
+                String path = u.substring(prefix.length());
+                if (path.startsWith("favicon.ico") || path.startsWith("robots.txt")) {
+                    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                }
+                String html = null;
+                try {
+                    html = InternalPages.serve(ctx(), BrowserTab.this, path);
+                } catch (Throwable t) {
+                    android.util.Log.e("JumpBrowser", "internal page failed: " + path, t);
+                }
+                if (html != null) {
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("Cache-Control", "no-store");
+                    WebResourceResponse r = new WebResourceResponse("text/html", "utf-8", 200, "OK", headers, new ByteArrayInputStream(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    return r;
+                }
+            }
+            if (isHttpPage() && Prefs.get(ctx()).adBlock()) {
+                if (AdBlock.get(ctx()).shouldBlock(u, url)) {
+                    if (!request.isForMainFrame()) {
+                        blockedCount++;
+                        host.onBlocked(BrowserTab.this, u);
+                        networkLog.add("BLOCK " + u);
+                        return new WebResourceResponse("text/plain", "utf-8", 200, "OK", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+                    }
+                } else if (request.isForMainFrame() || "GET".equalsIgnoreCase(request.getMethod())) {
+                    networkLog.add((request.isForMainFrame() ? "DOC " : "REQ ") + request.getMethod() + " " + u);
+                    if (networkLog.size() > 200) networkLog.remove(0);
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+            host.onRenderGone(BrowserTab.this);
+            return true;
+        }
+    }
+
+    private static String targetOf(WebResourceRequest r) {
+        try {
+            return r.getUrl().toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private boolean handleNavigation(String target, boolean mainFrame) {
+        if (target == null) return false;
+        if (target.startsWith("jump://") || target.startsWith("v://")) {
+            if (target.startsWith("jump://open?")) {
+                String u = Uri.parse(target).getQueryParameter("url");
+                if (u != null && !u.isEmpty()) load(u);
+                return true;
+            }
+            if (target.startsWith("jump://reload")) {
+                if (isInternal) reload();
+                else web.reload();
+                return true;
+            }
+            if (target.startsWith("jump://openfile") || target.startsWith("jump://savedfile") || target.startsWith("jump://download")) {
+                host.onInternalAction(this, target, null);
+                return true;
+            }
+            if (target.startsWith("jump://search")) {
+                String q = Uri.parse(target).getQueryParameter("q");
+                host.openSearch(this, q == null ? "" : q, false);
+                return true;
+            }
+            if (target.startsWith("jump://home")) {
+                load("about:home");
+                return true;
+            }
+            if (target.startsWith("jump://reader")) {
+                web.loadUrl(target);
+                return true;
+            }
+            if (InternalPages.handles(target)) {
+                web.loadUrl(InternalPages.toInternalUrl(target));
+                return true;
+            }
+            host.onInternalAction(this, target, null);
+            return true;
+        }
+        if (target.startsWith("about:home") || target.equals("about:blank#home")) {
+            load("about:home");
+            return true;
+        }
+        if (target.startsWith("intent://")) {
+            host.onInternalAction(this, "intent:" + target, null);
+            return true;
+        }
+        String scheme = Urls.scheme(target).toLowerCase(Locale.ROOT);
+        if (!scheme.isEmpty() && !scheme.equals("http") && !scheme.equals("https") && !scheme.equals("file")
+                && !scheme.equals("content") && !scheme.equals("about") && !scheme.equals("data")
+                && !scheme.equals("javascript") && !scheme.equals("blob")) {
+            host.onInternalAction(this, "external:" + target, null);
+            return true;
+        }
+        return false;
+    }
+
+    private class TabChrome extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            progress = newProgress;
+            host.onTabProgress(BrowserTab.this, newProgress);
+        }
+
+        @Override
+        public void onReceivedTitle(WebView view, String t) {
+            if (t != null && !t.isEmpty()) {
+                if (!isHome()) title = t;
+                host.onTabState(BrowserTab.this);
+            }
+        }
+
+        @Override
+        public void onReceivedIcon(WebView view, Bitmap icon) {
+            favicon = icon;
+            host.onTabState(BrowserTab.this);
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+            host.requestNewTab(null, !isUserGesture, incognito, true, resultMsg);
+            return true;
+        }
+
+        @Override
+        public void onCloseWindow(WebView window) {
+            host.onInternalAction(BrowserTab.this, "close-window", null);
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+            host.onShowFileChooser(BrowserTab.this, filePathCallback, fileChooserParams);
+            return true;
+        }
+
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            host.onPermissionRequest(BrowserTab.this, request);
+        }
+
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+            boolean granted = ctx().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            callback.invoke(origin, granted, false);
+        }
+
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            host.onCustomView(BrowserTab.this, view, callback);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            host.onHideCustomView(BrowserTab.this);
+        }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage consoleMessage) {
+            return true;
+        }
+    }
+}
