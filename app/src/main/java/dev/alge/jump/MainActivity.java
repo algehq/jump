@@ -1328,7 +1328,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void onFindResult(BrowserTab tab, int matches, int current) {
         ui.post(() -> {
             if (!findVisible) return;
-            findCount.setText(matches <= 0 ? "0/0" : current + "/" + matches);
+            findCount.setText(matches <= 0 ? "0/0" : (current + 1) + "/" + matches);
         });
     }
 
@@ -1369,6 +1369,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     public void onDownloadsChanged() {
+        refreshInternal("downloader");
         refreshInternal("downloads");
     }
 

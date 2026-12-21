@@ -58,6 +58,7 @@ public final class InternalPages {
             case "history":
                 return historyPage(ctx, secret);
             case "downloads":
+            case "downloader":
                 return downloadsPage(ctx, secret);
             case "saved":
                 return savedPage(ctx, secret);
