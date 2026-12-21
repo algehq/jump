@@ -1,78 +1,112 @@
 # Jump Browser
 
-Jump is a lightweight, single-activity Android browser built as a faithful clone of the **Via browser**
-(`mark.via.gp` 7.6.1) — same interaction model, layout metrics, palette, motion and feature set —
-with its own original code, icon set and "Forward Motion" logo.
+Jump is a small, fast, privacy-respecting Android web browser. It is deliberately minimal:
+one activity, the system WebView, and a compact set of native AndroidX components — no
+bundled browser engine, no telemetry, no bloat.
 
-- Package: `dev.alge.jump`
-- App name (launcher): **Jump**
-- Version: 7.6.1
-- Stack: Java 17, AndroidX (Core, Fragment, RecyclerView, ViewPager2, WebKit) + system WebView,
-  ZXing core for QR scanning. `minSdk 26`, `targetSdk 36`, no native libraries.
-- Release APK: **~0.68 MB** (R8 minified + resource-shrunk).
+The idea behind Jump is simple: a browser should load fast, stay out of the way, remember
+your habits locally, and fit comfortably in under a megabyte. Everything in the app is built
+from scratch: the icon set is a hand-picked original vector family, the interface is generated
+from a small palette and a handful of layout primitives, and internal pages are rendered as
+lightweight local HTML.
 
-## Build & install
+- **Package:** `dev.alge.jump`
+- **App name:** Jump
+- **Version:** 0.1.0 (see [CHANGELOG.md](CHANGELOG.md))
+- **Stack:** Java 17, AndroidX (Core, Fragment, RecyclerView, ViewPager2, WebKit), system
+  WebView, ZXing core for QR decoding
+- **SDK:** minSdk 26, targetSdk 36
+- **Release APK:** under 1 MB (R8 minified, resources shrunk)
 
-The machine's Android SDK and Gradle cache are picked up from `ANDROID_HOME` / `GRADLE_USER_HOME`
-(see `.re`-independent `build.sh`). `local.properties` points at `~/.local/android/sdk`.
+## Philosophy and work style
 
-```bash
-# debug build + install on the phone + launch + screenshot
-./build.sh
-
-# release build (minified, resource-shrunk)
-ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
-  ./gradlew --no-daemon :app:assembleRelease
-# -> app/build/outputs/apk/release/app-release.apk   (~0.68 MB)
-```
-
-Release signing uses the debug keystore by default so the APK installs out of the box; supply your
-own `keystore.properties` / `signingConfig` for a private key.
-
-## Source layout (`app/src/main/java/dev/alge/jump/`)
-
-| Area | Classes |
-|------|---------|
-| App / settings | `JumpApp`, `Prefs`, `Theme`, `Ui`, `SwitchView` |
-| Browser core | `MainActivity` (chrome, tabs, overlays, bridge), `BrowserTab` (WebView + clients), `Features` (41 menu actions), `SiteSheets` (site info, ad-blocking, link/image menus) |
-| Pages | `HomePage` (about:home generator), `InternalPages` (bookmarks/history/downloads/saved/resources/log/source/error), `Js`, `Inject` |
-| Overlays | `MenuSheet`, `TabPanel`, `SearchOverlay`, `Dialogs` |
-| Data / net | `Data` (SQLite), `AdBlock`, `SiteConf`, `Cookies`, `Downloader`, `Engines`, `Urls`, `Ua` |
-| Settings | `SettingsActivity`, `CustomizeActivity`, `QrScanActivity` |
-| Icons | `Icons` — 90+ outline icons drawn in code on the reference's 96-unit grid |
+- **Small by construction.** Prefer platform APIs and code-drawn UI over extra libraries.
+  Every dependency must justify its bytes.
+- **Quiet by default.** No analytics, crash reporting, tracking or account system. Browsing
+  data stays in local SQLite databases and preferences on the device.
+- **Native where it matters.** Tabs, toolbars, dialogs, sheets, settings and gestures are
+  native views; content pages are compact HTML served internally through the WebView.
+- **Predictable motion.** Sheets slide, dialogs scale and fade, settings pages slide between
+  levels, and the chrome reflects the active day/night theme consistently.
+- **Incremental, documented work.** Commits are small and logical. User-visible changes are
+  recorded in [CHANGELOG.md](CHANGELOG.md) and released with a version bump in
+  `app/build.gradle` and `JumpApp.VERSION`.
 
 ## Features
 
-**Browsing**
-- Real multi-tab WebView browser with lazy tabs, tab switching/closing/duplicating, close others/top/bottom, session restore (Don't restore / Always restore / Ask first)
-- Incognito space: separate tab list, no history recording, cookies cleared on exit, incognito notice
-- Toolbar UI modes: Sandwich (default: address bar top, navigation bar bottom), Toolbar at top, Toolbar at bottom, Two-row toolbar; persistent tab bar option
-- Address bar: page title, site icon (search on home, lock on https, globe on internal pages), QR scan button; tap title for the native search/URL page
-- Native search page: selected engine button, search/URL field with keyboard handling, live suggestions (Google, Bing, DuckDuckGo, Baidu, 360, Sogou, Yandex, Yahoo, Startpage, …), engine toolbar pills, custom search URL
-- Home page: Jump logo, pill search bar, favorites grid with site favicons, swipe-down gesture to open native search, search suggestions dropdown, configurable through live customization
-- Menu bottom sheet: paged 5×2 grid of 10 actions per page, page dots, exit/collapse buttons, state-aware labels (Day/Night mode, Exit incognito, Edit bookmark, Desktop/Mobile site, Show/Block images, Ad blocking counter)
-- Long-press link/image context sheets (open in new tab/background/incognito, copy, share, download, add to homepage, open with, save/copy/search image, mark as ad)
-- Find in page bar with match counter and next/previous
-- Reader mode (article extraction + clean typography), View source, Save page, Print / Save as PDF, Add to home screen shortcut, Share, Open with, Full-screen, Orientation, Text size, Game mode
-- Per-site configuration (desktop site, JavaScript, ad blocking, images, cookies) and site rules reset
+### Browsing
+- Multi-tab WebView browser with lazy tabs, tab switching, closing, duplicating, closing
+  others/top/bottom, and session restore options (never / always / ask).
+- Incognito space with separate tabs, no history recording and cookies cleared on exit.
+- Four toolbar layouts (Sandwich, toolbar at top, toolbar at bottom, two-row toolbar).
+- Address bar with page title, security/site icon, and QR scan shortcut; tapping the title
+  opens the native search/URL page.
+- Native search page with live suggestions, engine picker (Google, Bing, DuckDuckGo, Baidu,
+  360, Sogou, Yandex, Yahoo, Startpage and more) and custom search URL.
+- Home page with the Jump logo, pill search bar, favorites grid, swipe-down search gesture
+  and inline suggestions.
+- Paged 5×2 action menu sheet with page dots, exit and collapse buttons, and state-aware
+  labels.
+- Link/image context actions, find in page, reader mode, view source, save page, print/PDF,
+  add to home screen, share, open with, full-screen, orientation, text size and game mode.
+- Per-site settings for desktop mode, JavaScript, ad blocking, images and cookies.
 
-**Privacy / power**
-- Ad blocking: ABP-style engine (`||domain^`, URL fragments, wildcards, `@@` exceptions, `##` cosmetic rules, `#@#` exceptions, built-in list + user filter list), per-site toggle, blocked counter and saved-bytes estimate, "Mark as ad" element picker that adds a cosmetic rule
-- Translation: in-place text-node translation via Google's public translate endpoint, 12 target languages
-- Read aloud with system TTS (chunked, speed from preferences)
-- User scripts: create/edit/delete scripts with match patterns, injected on matching pages; script storage in SQLite
-- Resource sniffer (media/link discovery), Network log, Do Not Track + Global Privacy Control headers/shims, WebRTC disable shim, third-party cookie policy, clear-data dialog (cache, form data, history, web storage, cookies, app cache), HTTPS certificate warnings, ignore-SSL option
-- User-agent presets (Android Phone/Tablet, Custom, iPad, iPhone, macOS, Symbian, Windows Chrome/IE11)
-- AI prompt shortcut to ChatGPT / DeepSeek / Perplexity / Claude / Grok / Gemini in a new tab
+### Privacy and power tools
+- Ad blocking with an ABP-style engine (`||domain^`, wildcards, `@@` exceptions, `##`
+  cosmetic rules), built-in filters, user rules, per-site toggles, a blocked counter and a
+  "Mark as ad" picker.
+- In-place page translation and read-aloud through the platform TextToSpeech engine.
+- User scripts with match patterns, stored locally and injected on matching pages.
+- Resource sniffer, network log, Do Not Track / Global Privacy Control signals, WebRTC
+  disable option, third-party cookie policy, clear-data dialog, HTTPS certificate warnings.
+- User-agent presets and custom user-agent.
+- QR code scanner built on Camera2 + ZXing, with torch control.
 
-**Design**
-- Light/dark palettes from the reference (`#121212` window, `#1c1b1d` panels, `#dedede` text, `#6f8de1` accent, …)
-- Code-drawn 24dp outline icons with 5.8/96 round strokes matching reference glyph sizes
-- Motion: 220 ms decelerate slide transitions between settings pages, 220/180 ms dialog scale+fade, 220 ms sheet slide-up, search page fade+scale, smooth home page swipe-down
-- Edge-to-edge system bars with light/dark icon contrast following Jump's own theme (not the system's)
+### Look and feel
+- Light and dark palettes with a restrained accent colour and the same row heights, icon
+  sizes and dialog metrics throughout.
+- Flat modal tab panel and bottom sheets, circular toggle indicators, scrollable dialogs
+  capped to a safe height.
+- Live customization screen for logo style/text, search bar, background, favorites grid and
+  custom CSS.
 
-## Reverse-engineering notes
+## Build and install
 
-See [`docs/REVERSE_ENGINEERING.md`](docs/REVERSE_ENGINEERING.md) for the full report: components, key classes,
-preference keys and defaults, menu action table, home page CSS metrics, bridge protocol, the list of
-deliberate differences, and how the size budget was met.
+The Android SDK location is read from `ANDROID_HOME` (the local `local.properties` points at
+`~/.local/android/sdk`). Gradle's user home can be overridden with `GRADLE_USER_HOME`.
+
+```bash
+# Debug build + install on the connected device + launch
+./build.sh
+
+# Debug build only
+./build.sh --no-install
+
+# Release build (R8 minified, resources shrunk)
+ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
+  ./gradlew --no-daemon :app:assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
+```
+
+Release builds use the debug keystore by default so the APK can be installed directly.
+Supply your own `keystore.properties` and signing configuration for a private release key.
+
+## Project layout
+
+| Path | Contents |
+|------|----------|
+| `app/src/main/java/dev/alge/jump/` | Application source (Java) |
+| `app/src/main/res/drawable/ic_*.xml` | Original 96-unit outline vector icons |
+| `app/src/main/res/anim/` | Dialog, sheet and page transitions |
+| `app/src/main/java/dev/alge/jump/HomePage.java` | Generated `about:home` page |
+| `app/src/main/java/dev/alge/jump/InternalPages.java` | Generated bookmarks/history/downloads/saved/resources/log/source/error pages |
+| `app/src/main/java/dev/alge/jump/MainActivity.java` | Browser shell, chrome, overlays, bridge and intents |
+| `app/src/main/java/dev/alge/jump/BrowserTab.java` | Per-tab WebView, clients, interceptors, find-in-page |
+| `app/src/main/java/dev/alge/jump/Features.java` | Implementation of the menu actions |
+| `app/src/main/java/dev/alge/jump/SettingsActivity.java` | Settings tree and sub-pages |
+| `docs/ARCHITECTURE.md` | Architecture and data-flow reference |
+| `AGENTS.md` | Working agreements for future contributors and agents |
+| `CHANGELOG.md` | Version history |
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed architecture and
+[AGENTS.md](AGENTS.md) for build, testing and contribution conventions.

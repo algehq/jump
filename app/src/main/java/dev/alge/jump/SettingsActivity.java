@@ -64,7 +64,7 @@ public class SettingsActivity extends FragmentActivity {
             {"Disable Custom Tabs", "advanced", "Advanced"}, {"Ignore SSL certificate warnings", "advanced", "Advanced"},
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
             {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"}, {"Scripts", "scripts", "Scripts"},
-            {"Toolbar UI mode", "toolbars", "General"}, {"Enable tab bar", "toolbars", "General"}, {"Text size", "reader", "General"},
+            {"Toolbar UI mode", "toolbars", "General"}, {"Text size", "reader", "General"},
             {"Search engine", "language", "General"}
     };
 
@@ -399,7 +399,7 @@ public class SettingsActivity extends FragmentActivity {
             content.addView(row(Icons.PALETTE, "Customization", null, () -> MainActivity.startCustomize(this)));
             content.addView(row(Icons.SHIELD_CHECK, "Privacy", null, () -> openPage("privacy", null, true)));
             content.addView(row(Icons.SLIDERS, "Advanced", null, () -> openPage("advanced", null, true)));
-            content.addView(row(Icons.SCRIPTS, "Scripts", null, () -> openPage("scripts", null, true)));
+            content.addView(row(Icons.SOURCE, "Scripts", null, () -> openPage("scripts", null, true)));
             content.addView(row(Icons.INFO, "About", null, () -> openPage("about", null, true)));
         };
         fillCategories.run();
@@ -811,7 +811,7 @@ public class SettingsActivity extends FragmentActivity {
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nlp.topMargin = Ui.dp(this, 12);
         c.addView(name, nlp);
-        TextView ver = Ui.text(this, "7.6.1", 15, Theme.subText(this));
+        TextView ver = Ui.text(this, JumpApp.VERSION, 15, Theme.subText(this));
         ver.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.topMargin = Ui.dp(this, 4);
@@ -827,15 +827,14 @@ public class SettingsActivity extends FragmentActivity {
                 ua = new WebView(this).getSettings().getUserAgentString();
             } catch (Throwable ignored) {
             }
-            Dialogs.alert(this, "Debugging info", "App: Jump 7.6.1 (dev.alge.jump)\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
+            Dialogs.alert(this, "Debugging info", "App: Jump " + JumpApp.VERSION + " (dev.alge.jump)\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
                     + "\nWebView UA: " + ua + "\nPackage: " + getPackageName());
         }));
-        list.addView(row(0, "Join Telegram group", null, () -> openUrl("https://t.me/viayoo")));
-        list.addView(row(0, "Email me", null, () -> openUrl("mailto:support@viayoo.com")));
+        list.addView(row(0, "GitHub", "github.com/mhs003", () -> openUrl("https://github.com/mhs003")));
         list.addView(row(0, "Help us translate", null, () -> Dialogs.alert(this, "Help us translate", "Jump is available in English. Translation contributions are welcome.")));
         list.addView(row(0, "Terms of use", null, () -> Dialogs.alert(this, "Terms of use", "Jump is a web browser. You are responsible for the content you access and for complying with the laws that apply to you. The software is provided as-is, without warranty of any kind.")));
         list.addView(row(0, "Privacy policy", null, () -> Dialogs.alert(this, "Privacy policy", "Jump does not collect analytics or telemetry. Browsing history, bookmarks, downloads and settings stay on this device. Network requests are made only to the sites you visit, your chosen search engine, and the translation service when you explicitly use Translate.")));
-        list.addView(row(0, "Open source licenses", null, () -> Dialogs.alert(this, "Open source licenses", "AndroidX Core, Fragment, RecyclerView, ViewPager2, WebKit and DynamicAnimation (Apache License 2.0).\n\nJump's browser engine is the system Android WebView.")));
+        list.addView(row(0, "Open source licenses", null, () -> Dialogs.alert(this, "Open source licenses", "AndroidX Core, Fragment, RecyclerView, ViewPager2 and WebKit (Apache License 2.0).\nZXing core (Apache License 2.0).\n\nJump's browser engine is the system Android WebView.")));
         c.addView(list);
         return scaffold("About", scroll(c));
     }
@@ -864,7 +863,7 @@ public class SettingsActivity extends FragmentActivity {
                 rebuild();
             });
         }));
-        c.addView(row(0, "Supported filters", "Via supports almost all Adblock Plus filters", () -> Dialogs.alert(this, "Ad blocking",
+        c.addView(row(0, "Supported filters", "Jump supports almost all Adblock Plus filters", () -> Dialogs.alert(this, "Ad blocking",
                 "Supports almost all Adblock Plus filters.\nYou can block requests from example.com with a filter such as:\n||example.com^ (or simply: example.com)\n\nWildcard is acceptable such as:\n||example.com/js/ads_*.js\n\nFor webpage elements use a filter such as:\nexample.com###ad\n\nYou can unblock special requests with a filter such as:\n@@||example.com^")));
         return scaffold("Ad blocking", scroll(c));
     }
@@ -1009,10 +1008,6 @@ public class SettingsActivity extends FragmentActivity {
             p.setAutoHide(idx);
             rebuild();
         }).show()));
-        c.addView(toggleRow("Enable tab bar", "Show the tab bar above the bottom toolbar", p::tabBar, v -> {
-            p.setTabBar(v);
-            toast("Restart Jump to apply.");
-        }));
         c.addView(row(0, "Full-screen", "Hide toolbars and system bars: " + (p.fullscreenMode() == 1 ? "On" : "Off"), () -> {
             p.setFullscreenMode(p.fullscreenMode() == 1 ? 0 : 1);
             rebuild();
