@@ -60,6 +60,7 @@ separately because R8 can break reflection/bridge paths.
   8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
   outside/back/the tab button closes it; switching day/night recreates without reopening.
 - Bottom menu dims the whole screen by 20% black; its dismissable area closes on tap.
+  Opening the menu has no first-frame flash at its final position before it slides up.
 - Navbar buttons use the rounded-rectangle (24dp radius) ripple rather than an oval.
 - Top bar right action: scan on homepage, reload on other pages, stop-while-loading; tapping
   reload/stop works and the icon returns to reload/scan when done.
@@ -68,12 +69,19 @@ separately because R8 can break reflection/bridge paths.
   fly-in), scrim is #40808080, outside tap cancels even while the field is focused,
   suggestions live inside the panel and fill-in works, expand opens a full-height animated
   editor (220ms expand / 180ms collapse) with collapse icon and multi-line text.
-- Long-press shortcuts match the reference: title opens Copy / Paste / Paste & Go popup
-  (rounded capsule below the bar, 220/180ms dialog animation) and site icon opens the engine
-  picker; long-press back=bookmarks, forward=history, home=downloads, tab=incognito,
-  menu=night mode (configurable via `keyback`/`keyforward`/`keyhome`/`keytab`/`keymenu`).
+- Long-press shortcuts include the reference title-bar Copy / Paste / Paste & Go popup
+  (rounded capsule below the bar, 220/180ms dialog animation) and site-icon engine picker;
+  the bottom toolbar long-press actions are configurable in Settings → Toolbars settings →
+  Long-press actions with the reference defaults (back=scroll to top, forward=scroll to
+  bottom, home=focus address bar, tab=new tab, menu=reload; keys `keyback`/`keyforward`/
+  `keyhome`/`keytab`/`keymenu`). Focus address bar opens the native URL/search overlay with
+  the current URL selected on non-home pages.
 - Day mode renders sites (including Google) light and night mode dark; WebView colour scheme
   follows the app theme rather than the system theme.
+- Incognito mode converts every open tab to incognito when enabled (tabs stay open with
+  ghost icons and no history recording); exiting prompts Keep tabs / Close tabs / Cancel.
+  Keep returns the same tabs to normal mode; Close destroys them, clears cookies and opens a
+  fresh home tab; Cancel stays in incognito.
 - Dialogs have clean rounded corners (no grey halo), are capped in height, scroll when long,
   and use circular toggle indicators.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.

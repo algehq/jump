@@ -37,15 +37,20 @@ lightweight local HTML.
 ### Browsing
 - Multi-tab WebView browser with lazy tabs, tab switching, closing, duplicating, closing
   others/top/bottom, and session restore options (never / always / ask).
-- Incognito space with separate tabs, no history recording and cookies cleared on exit.
+- Incognito mode converts the currently open tabs to incognito when enabled (no history
+  recording); exiting asks whether to keep the tabs in normal mode or close them (closing
+  clears cookies and opens a fresh home tab).
 - Four toolbar layouts (Sandwich, toolbar at top, toolbar at bottom, two-row toolbar).
 - Address bar with page title, security/site icon and a context-aware right action: QR
   scan on the homepage, reload on other pages, stop while loading. Tapping the title opens
   the native search/URL overlay; long-pressing it opens the Copy / Paste / Paste & Go
   capsule popup, and long-pressing the site icon picks the default search engine.
-- Long-press shortcuts on the bottom toolbar: back → bookmarks, forward → history,
-  home → downloads, tab → incognito mode, menu → night mode (preference keys `keyback`,
-  `keyforward`, `keyhome`, `keytab`, `keymenu`).
+- Configurable long-press actions for the bottom toolbar Back, Forward, Home, Tab and Menu
+  buttons (Settings → Toolbars settings → Long-press actions), including Focus address bar
+  (the default for Home), Reload, New tab, Close/duplicate tab, tab switching, scrolling,
+  bookmarks/history/downloads, settings, reader, translate, find, view source and more.
+  Defaults follow the reference action table (`keyback`=scroll to top, `keyforward`=scroll
+  to bottom, `keyhome`=focus address bar, `keytab`=new tab, `keymenu`=reload).
 - Native search overlay that replaces the address bar (48dp row, 16sp text, 22dp icons,
   full-width 16dp-rounded panel, #40808080 scrim, 240ms fade), with live monochrome
   suggestions inside the panel, fill-in button, clear button, engine picker (Google, Bing,
@@ -77,7 +82,8 @@ lightweight local HTML.
   `prefers-color-scheme` and adaptive sites (e.g. Google) stay light even when the system is
   in dark mode.
 - Tab panel confined to the page area above the bottom toolbar with 24dp top corners, a
-  12% scrim and a 160ms fade/60dp rise; bottom menu dims the screen by 20% black; navbar
+  12% scrim and a 160ms fade/60dp rise; bottom menu dims the screen by 20% black and is
+  pre-positioned below the screen before becoming visible (no opening flicker); navbar
   buttons use rounded-rectangle ripples.
 - Flat modal tab panel and bottom sheets, circular toggle indicators, scrollable dialogs
   capped to a safe height.

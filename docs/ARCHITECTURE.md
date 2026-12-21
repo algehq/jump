@@ -66,8 +66,12 @@ theme. `CustomizeActivity` applies the same activity theme for its preview WebVi
   (scan QR on homepage, reload on other pages, stop while loading; 48dp touch target with
   13dp padding / 22dp glyph).
 - `navBar` (navigation row): back, forward, home, tab count button, menu; each has a
-  24dp-radius rounded-rectangle ripple and a long-press action (`Prefs.keyBack()`,
-  `keyForward()`, `keyHome()`, `keyTab()`, `keyMenu()` mapped to `Features.run`).
+  24dp-radius rounded-rectangle ripple and a configurable long-press action. `Prefs` stores
+  the reference action ids (`keyback`=2, `keyforward`=3, `keyhome`=4, `keytab`=5,
+  `keymenu`=1) and `LongPressActions.run()` dispatches them: focus address bar (opens the
+  native search/URL overlay), scroll top/bottom or page up/down (JS scroll), tab
+  switching/creation/closing/duplication, toolbar panel, plus mapped `Features.run()`
+  actions.
 - `fullscreenContainer` for custom video views.
 - `findBar` for find-in-page.
 - Overlays in z-order: `tabPanel` → `searchOverlay` → `menuSheet` → `dialogs` (separate
@@ -91,7 +95,10 @@ and all native views pick up the new palette cleanly.
   the bottom pivot; close in 180 ms.
 - Bottom sheets slide up 220 ms and down 180 ms.
 - The paged menu sheet slides up over a full-screen 20% black dim; tabs/indicator dots stay
-  in sync with `ViewPager2`.
+  in sync with `ViewPager2`. Before `root` becomes `VISIBLE`, `show()` cancels running
+  animations and translates the sheet fully below the screen (using its measured height or
+  screen height), then animates it to `0`; this prevents a first-frame flash at the final
+  position. `dismiss()` leaves the sheet off-screen while hidden.
 
 ### Tab panel
 
@@ -173,8 +180,12 @@ bottom toolbar):
   copy, share, download, save image, copy image via canvas, search by image, mark as ad).
 
 Tabs are lazy: a tab starts with a pending URL and creates/loads its WebView on first
-selection. Normal and incognito tab lists are kept separately; session persistence stores
-normal tab URLs when enabled.
+selection. Normal and incognito tab lists exist separately, but enabling incognito converts
+all open tabs into incognito (`BrowserTab.incognito` is mutable and retagged), so the same
+tabs stay open with ghost icons and history recording off. Exiting incognito asks Keep tabs
+(moves them back to normal mode) or Close tabs (destroys them, clears cookies and opens a
+fresh normal home tab); Cancel stays. Session persistence stores normal tab URLs when
+enabled; incognito tabs are never restored.
 
 ## Internal pages and bridge
 
@@ -241,9 +252,9 @@ expanded search state and suggestion fill-in button.
 
 - `Prefs` wraps `SharedPreferences("jump_prefs")` with typed accessors. Defaults and key
   names cover search, home/appearance, toolbar layout, night mode, reader, downloads,
-  privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 bookmarks,
-  `keyforward`=3 history, `keyhome`=4 downloads, `keytab`=5 incognito, `keymenu`=1 night
-  mode) and counters.
+  privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 scroll to
+  top, `keyforward`=3 scroll to bottom, `keyhome`=4 focus address bar, `keytab`=5 new tab,
+  `keymenu`=1 reload) and counters.
 - `Data` uses SQLite (`jump.db`) with tables for bookmarks/favorites, history, downloads and
   user scripts.
 - `AdBlock` parses rules into host/pattern matchers and cosmetic selectors, tracks blocked
@@ -268,6 +279,10 @@ expanded search state and suggestion fill-in button.
   checkbox masks and destructive confirmations. Search indexes every settings row and opens
   the matching page. Navigation uses a page stack so back pops one level with slide
   animations.
+- Toolbars settings includes "Long-press actions": five rows (Back, Forward, Home, Tab,
+  Menu buttons) showing the current action label; each opens a scrollable single-choice
+  dialog listing `LongPressActions` labels and persists the chosen id through `Prefs` before
+  rebuilding the page.
 - `CustomizeActivity` shows a live preview of the home page inside a WebView and offers four
   tab groups (Logo, Search bar, Background, Favorites) plus Advanced custom CSS. Changes are
   applied immediately to preferences and the preview.

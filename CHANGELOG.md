@@ -6,6 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.3.0] — 2026-12-21
+
+### Added
+- Configurable long-press actions under Settings → Toolbars settings → Long-press
+  actions for the Back, Forward, Home, Tab and Menu buttons. Each button can be assigned
+  one of the reference actions: None, Focus address bar, Reload, New tab, Close tab,
+  Close all tabs, Previous/Next tab, Go back/forward, Show tabs panel, Duplicate tab,
+  Scroll to top/bottom, Page up/down, Find in page, Translate, Save page, View source,
+  Add bookmark, Open bookmarks, Open history, Open settings, Open downloads, Read aloud,
+  Reader mode or Open AI panel.
+- Focus address bar action (opens the native URL/search overlay with the current URL
+  selected on non-home pages), set as the default long-press Home action like the
+  reference browser.
+
+### Changed
+- Long-press preference values now use the reference action table, with the same
+  defaults: `keyback`=2 (scroll to top), `keyforward`=3 (scroll to bottom),
+  `keyhome`=4 (focus address bar), `keytab`=5 (new tab), `keymenu`=1 (reload).
+- Incognito mode now converts all currently open tabs into incognito tabs instead of
+  hiding them and opening a separate empty space. Exiting incognito asks whether to keep
+  the current tabs (they return to normal mode) or close them (they are destroyed,
+  cookies are cleared and a fresh home tab opens); Cancel stays in incognito.
+- Bottom menu no longer flashes at its final position for a frame when opening: the
+  sheet is translated below the screen before it becomes visible, then animates up, and
+  running show/dismiss animations are cancelled first.
+
+### Docs
+- Updated `AGENTS.md`, `README.md` and `docs/ARCHITECTURE.md` for configurable
+  long-press actions, the incognito tab-conversion/exit prompt and the menu fix.
+
 ## [0.2.0] — 2026-12-21
 
 ### Added
