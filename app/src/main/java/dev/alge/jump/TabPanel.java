@@ -2,12 +2,12 @@ package dev.alge.jump;
 
 import android.app.Activity;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -17,8 +17,10 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * Tab list panel that slides up above the bottom toolbar: rows of 48dp with icon, title, close
- * button, the active tab highlighted in the accent colour and a "+" row at the bottom.
+ * Tab list panel that slides up above the bottom toolbar, matching the reference layout:
+ * flat background (no card, corners or shadow), 48dp rows with globe icon, title, close
+ * button, active tab tinted with the accent colour, and a centred "+" row at the bottom.
+ * Tapping outside (the scrim) or the tab button again dismisses it.
  */
 public final class TabPanel {
     public interface Listener {
@@ -40,9 +42,8 @@ public final class TabPanel {
     private final LinearLayout panel;
     private final ScrollView scroll;
     private final LinearLayout list;
-    private final int bottomOffset;
+    private int bottomOffset;
     private boolean showing;
-    private boolean persistent;
 
     public TabPanel(Activity act, FrameLayout host, int bottomOffsetPx, Listener listener) {
         this.act = act;
@@ -56,20 +57,13 @@ public final class TabPanel {
         dim.setBackgroundColor(Color.BLACK);
         dim.setAlpha(0f);
         root.addView(dim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        dim.setOnClickListener(v -> {
-            if (!persistent) dismiss();
-        });
+        dim.setOnClickListener(v -> dismiss());
 
         panel = new LinearLayout(act);
         panel.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Theme.panel(act));
-        float r = Ui.dp(act, 24);
-        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        panel.setBackground(bg);
-        panel.setElevation(Ui.dp(act, 12));
+        panel.setBackgroundColor(Theme.bg(act));
         panel.setClickable(true);
-        panel.setPadding(0, Ui.dp(act, 6), 0, Ui.dp(act, 4));
+        panel.setPadding(0, 0, 0, Ui.dp(act, 8));
 
         scroll = new ScrollView(act);
         scroll.setVerticalScrollBarEnabled(false);
@@ -80,9 +74,9 @@ public final class TabPanel {
         panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-        lp.bottomMargin = bottomOffset + Ui.dp(act, 8);
-        lp.leftMargin = Ui.dp(act, 0);
-        lp.rightMargin = Ui.dp(act, 0);
+        lp.bottomMargin = bottomOffset;
+        lp.leftMargin = 0;
+        lp.rightMargin = 0;
         root.addView(panel, lp);
         host.addView(root);
     }
@@ -95,12 +89,38 @@ public final class TabPanel {
         return showing;
     }
 
+    /** Keeps the scrim inside the page area so the toolbars stay undimmed and clickable. */
+    public void setDimInsets(int topPx, int bottomPx) {
+        ViewGroup.LayoutParams raw = dim.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+            if (lp.topMargin != topPx || lp.bottomMargin != bottomPx) {
+                lp.topMargin = topPx;
+                lp.bottomMargin = bottomPx;
+                dim.setLayoutParams(lp);
+            }
+        }
+    }
+
+    /** Aligns the panel just above the bottom chrome row(s). */
+    public void setBottomOffset(int px) {
+        bottomOffset = Math.max(0, px);
+        ViewGroup.LayoutParams raw = panel.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+            if (lp.bottomMargin != bottomOffset) {
+                lp.bottomMargin = bottomOffset;
+                panel.setLayoutParams(lp);
+            }
+        }
+    }
+
     public void dismiss() {
-        if (!showing || persistent) return;
+        if (!showing) return;
         showing = false;
         int h = panel.getHeight();
         if (h == 0) h = Ui.dp(act, 160);
-        root.animate().alpha(0f).setDuration(160).start();
+        dim.animate().alpha(0f).setDuration(160).start();
         panel.animate().translationY(h).setDuration(180).setInterpolator(new android.view.animation.AccelerateInterpolator(1.3f))
                 .withEndAction(() -> {
                     if (!showing) root.setVisibility(View.GONE);
@@ -108,38 +128,32 @@ public final class TabPanel {
         listener.onDismiss();
     }
 
-    /** Shows the panel with a dim layer and slide-up animation. */
-    public void show(List<BrowserTab> tabs, int current, boolean persistent) {
-        this.persistent = persistent;
+    /** Shows the panel with a subtle scrim and slide-up animation. */
+    public void show(List<BrowserTab> tabs, int current) {
+        panel.setBackgroundColor(Theme.bg(act));
         build(tabs, current);
         boolean wasShowing = showing;
         showing = true;
-        if (persistent) {
-            root.setVisibility(View.VISIBLE);
-            root.setAlpha(1f);
-            dim.setVisibility(View.GONE);
-            panel.setTranslationY(0);
-            return;
-        }
-        dim.setVisibility(View.VISIBLE);
         root.setVisibility(View.VISIBLE);
-        if (!wasShowing || root.getAlpha() < 0.5f) {
-            root.setAlpha(0f);
+        if (!wasShowing) {
+            dim.setAlpha(0f);
+            dim.animate().alpha(0.12f).setDuration(200).start();
             panel.post(() -> {
                 int h = panel.getHeight();
                 if (h == 0) h = Ui.dp(act, 160);
-                root.animate().alpha(1f).setDuration(200).start();
                 panel.setTranslationY(h);
-                panel.animate().translationY(0f).setDuration(200).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
+                panel.animate().translationY(0f).setDuration(200)
+                        .setInterpolator(new DecelerateInterpolator(1.5f)).start();
             });
         }
     }
 
-    public void hidePersistent() {
-        if (!persistent) return;
-        persistent = false;
+    public void hide() {
+        if (!showing) return;
         showing = false;
         root.setVisibility(View.GONE);
+        panel.setTranslationY(0f);
+        dim.setAlpha(0f);
     }
 
     private void build(List<BrowserTab> tabs, int current) {
@@ -158,10 +172,8 @@ public final class TabPanel {
             iconBox.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
             ImageView icon = new ImageView(act);
             int iconId = t.incognito ? Icons.INCOGNITO : Icons.GLOBE;
-            int tint = active ? Theme.accent(act) : Theme.icon(act);
-            icon.setImageDrawable(Icons.get(act, iconId, tint, 24));
+            icon.setImageDrawable(Icons.get(act, iconId, Theme.icon(act), 24));
             FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24), Gravity.CENTER);
-            // the screenshot shows the icon at the very left: 48dp box with 24dp icon centred inside
             iconBox.addView(icon, ilp);
             row.addView(iconBox);
 
@@ -173,14 +185,15 @@ public final class TabPanel {
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setTextColor(active ? Theme.accent(act) : Theme.text(act));
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            tlp.leftMargin = Ui.dp(act, 6);
+            tlp.leftMargin = 0;
             tlp.rightMargin = Ui.dp(act, 6);
             row.addView(title, tlp);
 
             ImageView close = new ImageView(act);
-            close.setImageDrawable(Icons.get(act, Icons.CLOSE, Theme.icon(act), 20));
+            close.setImageDrawable(Icons.get(act, Icons.CLOSE, Theme.icon(act), 22));
             close.setScaleType(ImageView.ScaleType.CENTER);
             close.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+            close.setContentDescription("Close " + label);
             close.setOnClickListener(v -> listener.onClose(idx));
             row.addView(close, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
 
@@ -199,6 +212,7 @@ public final class TabPanel {
         plusRow.setBackground(Ui.rippleRect(act, Theme.ripple(act)));
         ImageView plus = new ImageView(act);
         plus.setImageDrawable(Icons.get(act, Icons.PLUS, Theme.icon(act), 24));
+        plus.setContentDescription("New tab");
         plusRow.addView(plus, new LinearLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24)));
         plusRow.setOnClickListener(v -> listener.onNewTab());
         list.addView(plusRow);

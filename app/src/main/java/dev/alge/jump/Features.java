@@ -876,7 +876,7 @@ public final class Features {
         if (a.gameMode) {
             a.layoutChrome();
             a.hideSystemBars();
-            if (a.tabPanel != null && !Prefs.get(a).tabBar()) a.tabPanel.dismiss();
+            if (a.tabPanel != null && a.tabPanel.isShowing()) a.tabPanel.dismiss();
             Ui.toast(a, "Game mode is on, press the back key twice to exit game mode");
         } else {
             a.layoutChrome();

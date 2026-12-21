@@ -232,7 +232,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         applyTheme();
         updateChrome();
         if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
-        if (tabPanel != null && Prefs.get(this).tabBar() && !inFullscreen()) refreshPersistentTabBar();
     }
 
     @Override
@@ -268,7 +267,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         ui.postDelayed(() -> {
             applyInsets(getWindow().getDecorView().getRootWindowInsets());
             updateChrome();
-            if (tabPanel != null && Prefs.get(this).tabBar() && !inFullscreen()) refreshPersistentTabBar();
         }, 60);
     }
 
@@ -694,15 +692,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
 
         int ime = Math.max(0, imeInset - (fs ? 0 : 0));
-        // when the persistent tab bar is enabled, keep the page clear of the tab rows
-        int tabBarExtra = 0;
-        if (!fs && Prefs.get(this).tabBar() && !space().isEmpty()) {
-            int rows = Math.min(5, space().size());
-            tabBarExtra = Ui.dp(this, rows * BAR_H + BAR_H + 18);
-        }
         FrameLayout.LayoutParams wlp = (FrameLayout.LayoutParams) webContainer.getLayoutParams();
         wlp.topMargin = topChrome;
-        wlp.bottomMargin = bottomChrome + ime + tabBarExtra;
+        wlp.bottomMargin = bottomChrome + ime;
         webContainer.setLayoutParams(wlp);
 
         FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) progressBar.getLayoutParams();
@@ -716,11 +708,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         flp.bottomMargin = bottomChrome + ime + Ui.dp(this, 0);
         findBar.setLayoutParams(flp);
 
-        // tab panel bottom offset is fixed at BAR_H; when bottom chrome is 2 rows shift it
         if (tabPanel != null) {
-            View pv = tabPanel.view();
-            FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) pv.getLayoutParams();
-            // handled inside TabPanel via bottomOffset; acceptable for the default mode
+            tabPanel.setBottomOffset(bottomChrome);
+            tabPanel.setDimInsets(topChrome, bottomChrome);
         }
     }
 
@@ -788,7 +778,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void selectTab(int index) {
         List<BrowserTab> list = space();
         if (index < 0 || index >= list.size()) return;
-        if (tabPanel != null && tabPanel.isShowing() && !Prefs.get(this).tabBar()) tabPanel.dismiss();
+        if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
         if (findVisible) hideFindBar();
         attachTab(list.get(index), index);
     }
@@ -821,7 +811,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             updateChrome();
         }
         Ui.toast(this, "Closed " + label);
-        if (Prefs.get(this).tabBar() && !inFullscreen()) refreshPersistentTabBar();
     }
 
     public void goBackTab() {
@@ -842,18 +831,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private void toggleTabPanel() {
         if (menuSheet.isShowing()) menuSheet.dismiss();
         if (searchOverlay.isShowing()) searchOverlay.hide();
-        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) {
+        if (tabPanel.isShowing()) {
             tabPanel.dismiss();
-        } else {
-            tabPanel.show(space(), Math.max(0, currentIndex()), false);
-        }
-    }
-
-    public void refreshPersistentTabBar() {
-        if (Prefs.get(this).tabBar() && !inFullscreen() && space().size() > 0) {
-            tabPanel.show(space(), Math.max(0, currentIndex()), true);
-        } else {
-            tabPanel.hidePersistent();
+        } else if (!inFullscreen()) {
+            tabPanel.show(space(), Math.max(0, currentIndex()));
         }
     }
 
@@ -906,7 +887,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         else if (t.title != null && !t.title.isEmpty()) label = t.title;
         else label = Urls.displayUrl(t.currentUrl());
         if (titleView != null) titleView.setText(label);
-        boolean hideTabBarButton = Prefs.get(this).tabBar();
         if (tabCountView != null) tabCountView.setText(String.valueOf(Math.max(1, space().size())));
         if (backBtn != null) backBtn.setAlpha(t.canGoBack() ? 1f : 0.38f);
         if (fwdBtn != null) fwdBtn.setAlpha(t.canGoForward() ? 1f : 0.38f);
@@ -926,10 +906,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             } else {
                 progressBar.setVisibility(View.INVISIBLE);
             }
-        }
-        if (Prefs.get(this).tabBar() && !inFullscreen()) {
-            layoutChrome();
-            if (!space().isEmpty()) tabPanel.show(space(), Math.max(0, currentIndex()), true);
         }
     }
 
@@ -1000,7 +976,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             menuSheet.dismiss();
             return;
         }
-        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) tabPanel.dismiss();
+        if (tabPanel.isShowing()) tabPanel.dismiss();
         if (searchOverlay.isShowing()) searchOverlay.hide();
         menuSheet.show();
     }
@@ -1042,15 +1018,15 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     public void onClose(int index) {
         closeTab(index);
-        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) {
+        if (tabPanel.isShowing()) {
             if (space().isEmpty()) tabPanel.dismiss();
-            else tabPanel.show(space(), Math.max(0, currentIndex()), false);
+            else tabPanel.show(space(), Math.max(0, currentIndex()));
         }
     }
 
     @Override
     public void onNewTab() {
-        if (!Prefs.get(this).tabBar() && tabPanel.isShowing()) tabPanel.dismiss();
+        if (tabPanel.isShowing()) tabPanel.dismiss();
         newTab("about:home", inIncognito, true);
     }
 
@@ -1094,7 +1070,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             } else {
                 newTab(list.get(index).loaded ? list.get(index).currentUrl() : list.get(index).pendingUrl, inIncognito, true);
             }
-            if (tabPanel.isShowing() && !Prefs.get(this).tabBar() && !list.isEmpty()) tabPanel.show(space(), Math.max(0, currentIndex()), false);
+            if (tabPanel.isShowing() && !space().isEmpty()) tabPanel.show(space(), Math.max(0, currentIndex()));
         }).show();
     }
 
@@ -1453,7 +1429,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         layoutChrome();
         if (fullscreen) {
             hideSystemBars();
-            if (tabPanel != null && !Prefs.get(this).tabBar()) tabPanel.dismiss();
+            if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
             Ui.toast(this, "Full-screen");
         } else {
             restoreSystemBars();
@@ -1531,7 +1507,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             menuSheet.dismiss();
             return;
         }
-        if (tabPanel.isShowing() && !Prefs.get(this).tabBar()) {
+        if (tabPanel.isShowing()) {
             tabPanel.dismiss();
             return;
         }
