@@ -896,13 +896,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private int currentTabHolderIndex = 0;
 
     public BrowserTab newTab(String url, boolean incognito, boolean foreground) {
-        BrowserTab t = new BrowserTab(this, incognito);
+        if (incognito && !inIncognito) enterIncognito(false);
+        boolean incog = incognito || inIncognito;
+        BrowserTab t = new BrowserTab(this, incog);
         t.pendingUrl = url == null || url.isEmpty() ? "about:home" : url;
         t.title = "about:home".equals(t.pendingUrl) ? "Homepage" : Urls.displayUrl(t.pendingUrl);
-        List<BrowserTab> list = incognito ? incogTabs : normalTabs;
+        List<BrowserTab> list = incog ? incogTabs : normalTabs;
         list.add(t);
         if (foreground) {
-            if (incognito) inIncognito = true;
             int idx = list.indexOf(t);
             attachTab(t, idx);
         }
@@ -952,7 +953,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         t.destroy();
         if (list.isEmpty()) {
             if (inIncognito) {
-                exitIncognitoNow();
+                exitIncognitoClose();
             } else {
                 newTab("about:home", false, true);
             }
@@ -993,17 +994,55 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     // ---- incognito ----------------------------------------------------------------------
+    /** Convert every open tab to incognito so enabling incognito keeps the current tabs. */
+    private void enterIncognito(boolean ensureTab) {
+        if (inIncognito) {
+            if (ensureTab && incogTabs.isEmpty()) newTab("about:home", true, true);
+            return;
+        }
+        BrowserTab current = currentTabHolder;
+        int oldIndex = currentTabHolderIndex;
+        List<BrowserTab> merged = new ArrayList<>();
+        for (BrowserTab t : normalTabs) {
+            t.setIncognito(true);
+            merged.add(t);
+        }
+        for (BrowserTab t : incogTabs) {
+            t.setIncognito(true);
+            if (!merged.contains(t)) merged.add(t);
+        }
+        normalTabs.clear();
+        incogTabs.clear();
+        incogTabs.addAll(merged);
+        inIncognito = true;
+        if (!incogTabs.isEmpty()) {
+            int idx = current != null ? incogTabs.indexOf(current) : -1;
+            if (idx >= 0) {
+                currentTabHolder = current;
+                currentTabHolderIndex = idx;
+                updateChrome();
+            } else {
+                int target = Math.min(Math.max(0, oldIndex), incogTabs.size() - 1);
+                currentTabHolder = null;
+                attachTab(incogTabs.get(target), target);
+            }
+        } else if (ensureTab) {
+            newTab("about:home", true, true);
+        } else {
+            updateChrome();
+        }
+    }
+
     public void toggleIncognito() {
         if (inIncognito) {
-            Dialogs.build(this).title("Exit incognito").message("Do you want to close all tabs before disabling incognito mode?")
-                    .negative("Stay", null).positive("Exit", this::exitIncognitoNow).show();
+            Dialogs.build(this).title("Exit incognito")
+                    .message("Do you want to keep the current tabs after leaving incognito mode?")
+                    .neutral("Cancel", null)
+                    .negative("Close tabs", this::exitIncognitoClose)
+                    .positive("Keep tabs", this::exitIncognitoKeep)
+                    .show();
         } else {
-            inIncognito = true;
-            if (incogTabs.isEmpty()) newTab("about:home", true, true);
-            else {
-                currentTabHolder = null;
-                attachTab(incogTabs.get(incogTabs.size() - 1), incogTabs.size() - 1);
-            }
+            enterIncognito(true);
             if (!Prefs.get(this).incognitoNoticeShown()) {
                 Ui.toastLong(this, "Tabs will not be restored when you are in \"Incognito mode\". History will not be recorded.");
                 Prefs.get(this).setIncognitoNoticeShown(true);
@@ -1014,19 +1053,47 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
     }
 
-    public void exitIncognitoNow() {
-        for (BrowserTab t : incogTabs) t.destroy();
+    /** Exit incognito and keep the current tabs in normal browsing mode. */
+    public void exitIncognitoKeep() {
+        BrowserTab current = currentTabHolder;
+        int oldIndex = currentTabHolderIndex;
+        List<BrowserTab> moved = new ArrayList<>(incogTabs);
+        incogTabs.clear();
+        for (BrowserTab t : moved) {
+            t.setIncognito(false);
+            normalTabs.add(t);
+        }
+        inIncognito = false;
+        if (!normalTabs.isEmpty()) {
+            int idx = current != null ? normalTabs.indexOf(current) : -1;
+            if (idx >= 0) {
+                currentTabHolder = current;
+                currentTabHolderIndex = idx;
+                updateChrome();
+            } else {
+                int target = Math.min(Math.max(0, oldIndex), normalTabs.size() - 1);
+                currentTabHolder = null;
+                attachTab(normalTabs.get(target), target);
+            }
+        } else {
+            currentTabHolder = null;
+            newTab("about:home", false, true);
+        }
+        Cookies.clearSession();
+        Ui.toast(this, "Incognito is off");
+        updateChrome();
+    }
+
+    /** Exit incognito and close all current tabs, clearing cookies and opening a fresh home. */
+    public void exitIncognitoClose() {
+        for (BrowserTab t : new ArrayList<>(incogTabs)) t.destroy();
         incogTabs.clear();
         inIncognito = false;
         Cookies.clearAll();
         Cookies.clearSession();
         currentTabHolder = null;
-        if (normalTabs.isEmpty()) {
-            newTab("about:home", false, true);
-        } else {
-            int idx = Math.min(Math.max(0, currentTabHolderIndex), normalTabs.size() - 1);
-            attachTab(normalTabs.get(idx), idx);
-        }
+        currentTabHolderIndex = 0;
+        newTab("about:home", false, true);
         Ui.toast(this, "Incognito is off");
         updateChrome();
     }
@@ -1402,10 +1469,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     public void requestNewTab(String url, boolean background, boolean incognito, boolean fromWindow, Message resultMsg) {
         ui.post(() -> {
-            BrowserTab t = new BrowserTab(this, incognito || inIncognito);
+            if (incognito && !inIncognito) enterIncognito(false);
+            boolean incog = incognito || inIncognito;
+            BrowserTab t = new BrowserTab(this, incog);
             t.pendingUrl = url == null ? "about:blank" : url;
             t.title = "about:blank".equals(t.pendingUrl) ? "New tab" : Urls.displayUrl(t.pendingUrl);
-            List<BrowserTab> list = t.incognito ? incogTabs : normalTabs;
+            List<BrowserTab> list = incog ? incogTabs : normalTabs;
             list.add(t);
             if (fromWindow && resultMsg != null) {
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
@@ -1414,9 +1483,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 t.loaded = true;
             }
             if (!background) {
-                if (t.incognito && !inIncognito) {
-                    inIncognito = true;
-                }
                 if (space().contains(t)) {
                     attachTab(t, list.indexOf(t));
                 }

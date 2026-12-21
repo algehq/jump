@@ -82,7 +82,7 @@ public final class BrowserTab {
     }
 
     public WebView web;
-    public final boolean incognito;
+    public boolean incognito;
     public boolean desktop;
     public String url = "about:home";
     public String title = "Homepage";
@@ -112,6 +112,11 @@ public final class BrowserTab {
 
     public Context ctx() {
         return host.context();
+    }
+
+    /** Tabs keep their WebView when entering/leaving incognito; only the privacy flag flips. */
+    public void setIncognito(boolean value) {
+        incognito = value;
     }
 
     @SuppressLint("SetJavaScriptEnabled")
