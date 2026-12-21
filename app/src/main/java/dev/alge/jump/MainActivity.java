@@ -1478,7 +1478,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     /** Reloads the current tab if it is showing the internal page with the given name. */
     public void refreshInternal(String page) {
         BrowserTab t = currentTab();
-        if (t != null && t.url != null && t.url.startsWith(BrowserTab.INTERNAL_BASE + page) && !t.loading) {
+        if (t != null && InternalPages.isPageUrl(t.url, page) && !t.loading) {
             t.web.reload();
         }
     }
@@ -1724,11 +1724,8 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         String json = InternalPages.downloadsJson(this);
         String js = "(function(){if(window.__jumpUpdateDownloads)window.__jumpUpdateDownloads(" + json + ");})()";
         for (BrowserTab t : allTabs()) {
-            if (t == null || t.url == null || !t.url.startsWith(BrowserTab.INTERNAL_BASE)) continue;
-            String path = t.url.substring(BrowserTab.INTERNAL_BASE.length());
-            if ((path.startsWith("downloads") || path.startsWith("downloader")) && t.loaded) {
-                t.evaluate(js, null);
-            }
+            if (t == null || t.url == null || !t.loaded) continue;
+            if (InternalPages.isPageUrl(t.url, "downloads")) t.evaluate(js, null);
         }
     }
 
@@ -1923,7 +1920,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                         }
                     }
                     if (tab.sniffed.isEmpty()) Ui.toast(this, "This site does not support resource sniffing");
-                    else tab.load("jump://res");
+                    else tab.load("jump://resources");
                     break;
                 }
                 case 302:

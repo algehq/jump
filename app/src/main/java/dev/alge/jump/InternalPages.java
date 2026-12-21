@@ -27,35 +27,125 @@ public final class InternalPages {
     }
 
     private static String normalize(String target) {
-        return target.replace("v://", "jump://").replace("via://", "jump://")
+        if (target == null) return "";
+        String t = target.replace("v://", "jump://").replace("via://", "jump://")
                 .replace("about:bookmarks", "jump://bookmarks").replace("about:links", "jump://bookmarks")
-                .replace("about:downloads", "jump://downloader");
+                .replace("about:downloads", "jump://downloads");
+        int q = t.indexOf('?');
+        String base = q >= 0 ? t.substring(0, q) : t;
+        String suffix = q >= 0 ? t.substring(q) : "";
+        if (base.equals("jump://favorites")) base = "jump://bookmarks";
+        else if (base.equals("jump://downloader")) base = "jump://downloads";
+        else if (base.equals("jump://offline")) base = "jump://saved";
+        else if (base.equals("jump://res")) base = "jump://resources";
+        return base + suffix;
+    }
+
+    private static String jumpPath(String target) {
+        if (target == null || !target.startsWith("jump://")) return "";
+        String r = target.substring("jump://".length());
+        int end = r.length();
+        int q = r.indexOf('?');
+        if (q >= 0 && q < end) end = q;
+        int h = r.indexOf('#');
+        if (h >= 0 && h < end) end = h;
+        int sl = r.indexOf('/');
+        if (sl >= 0 && sl < end) end = sl;
+        return r.substring(0, end);
+    }
+
+    public static boolean isInternalUrl(String url) {
+        return url != null && (url.startsWith(BrowserTab.INTERNAL_BASE) || url.equals("https://jump.internal"));
+    }
+
+    public static String normalizeInternalUrl(String url) {
+        if ("https://jump.internal".equals(url)) return BrowserTab.INTERNAL_BASE;
+        return url;
     }
 
     public static boolean handles(String target) {
         if (target == null) return false;
-        String t = normalize(target);
-        return t.startsWith("jump://bookmarks") || t.startsWith("jump://favorites") || t.startsWith("jump://history")
-                || t.startsWith("jump://downloader") || t.startsWith("jump://offline") || t.startsWith("jump://res")
-                || t.startsWith("jump://log") || t.startsWith("jump://source");
+        String p = jumpPath(normalize(target));
+        return p.equals("bookmarks") || p.equals("history") || p.equals("downloads")
+                || p.equals("saved") || p.equals("resources") || p.equals("log") || p.equals("source");
     }
 
     /** Hub pages (bookmarks, history, downloads, saved pages) open in a fresh tab. */
     public static boolean opensInNewTab(String target) {
         if (target == null) return false;
+        String p = jumpPath(normalize(target));
+        return p.equals("bookmarks") || p.equals("history") || p.equals("downloads") || p.equals("saved");
+    }
+
+    /** Public address-bar form: jump:// for internal pages, about:home for the homepage. */
+    public static String toPublicUrl(String target) {
+        if (target == null) return null;
         String t = normalize(target);
-        return t.startsWith("jump://bookmarks") || t.startsWith("jump://favorites")
-                || t.startsWith("jump://history") || t.startsWith("jump://downloader")
-                || t.startsWith("jump://downloads") || t.startsWith("jump://offline")
-                || t.startsWith("jump://saved");
+        if (isInternalUrl(t)) {
+            String rest = t.equals("https://jump.internal") ? "" : t.substring(BrowserTab.INTERNAL_BASE.length());
+            int q = rest.indexOf('?');
+            String query = q >= 0 ? rest.substring(q) : "";
+            String path = q >= 0 ? rest.substring(0, q) : rest;
+            int h = path.indexOf('#');
+            if (h >= 0) path = path.substring(0, h);
+            if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+            switch (path) {
+                case "":
+                case "home":
+                case "index.html":
+                    return "about:home";
+                case "bookmarks":
+                case "favorites":
+                    return "jump://bookmarks" + query;
+                case "history":
+                    return "jump://history" + query;
+                case "downloads":
+                case "downloader":
+                    return "jump://downloads" + query;
+                case "saved":
+                case "offline":
+                    return "jump://saved" + query;
+                case "resources":
+                case "res":
+                    return "jump://resources" + query;
+                case "log":
+                    return "jump://log" + query;
+                case "source":
+                    return "jump://source" + query;
+                case "error":
+                    return "about:blank";
+                default:
+                    return "jump://" + path + query;
+            }
+        }
+        if (t.startsWith("jump://")) return t;
+        if (t.startsWith("about:bookmarks") || t.startsWith("about:links")) return "jump://bookmarks";
+        if (t.startsWith("about:downloads")) return "jump://downloads";
+        return target;
+    }
+
+    /** True when the URL (public jump:// or internal synthetic origin) points at a page. */
+    public static boolean isPageUrl(String url, String page) {
+        if (url == null || page == null) return false;
+        String name = page;
+        if (name.equals("downloader")) name = "downloads";
+        else if (name.equals("offline")) name = "saved";
+        else if (name.equals("favorites")) name = "bookmarks";
+        else if (name.equals("res")) name = "resources";
+        String pub = isInternalUrl(url) ? toPublicUrl(url) : normalize(url);
+        return jumpPath(pub).equals(name);
     }
 
     public static String toInternalUrl(String target) {
-        String rest = normalize(target).substring("jump://".length());
+        String t = normalize(target);
+        if (t.startsWith(BrowserTab.INTERNAL_BASE)) return t;
+        if (isInternalUrl(t)) t = toPublicUrl(t);
+        if (!t.startsWith("jump://")) return BrowserTab.INTERNAL_BASE + t;
+        String rest = t.substring("jump://".length());
         return BrowserTab.INTERNAL_BASE + rest;
     }
 
-    /** Serves a path under https://jump.internal/ ; returns null for unknown paths. */
+    /** Serves a path under https://jump.internal/ (known pages; unknown paths get a 404 page). */
     public static String serve(Context ctx, BrowserTab tab, String pathAndQuery) {
         String path = pathAndQuery;
         String query = "";
@@ -66,6 +156,7 @@ public final class InternalPages {
         }
         String secret = JumpApp.bridgeSecret(ctx);
         switch (path) {
+            case "":
             case "home":
                 return HomePage.build(ctx, secret);
             case "bookmarks":
@@ -79,6 +170,7 @@ public final class InternalPages {
             case "saved":
             case "offline":
                 return savedPage(ctx, secret);
+            case "resources":
             case "res":
                 return resourcesPage(ctx, tab, secret);
             case "log":
@@ -89,14 +181,14 @@ public final class InternalPages {
                 return sourcePage(ctx, src == null ? "Nothing to show." : src, secret);
             }
             default:
-                return null;
+                return errorPage("jump://" + path, 404, "Page not found");
         }
     }
 
     /** Handles non-page internal commands and jump:// links coming from pages, menus or the search page. */
     public static void handleSpecial(MainActivity a, BrowserTab tab, String action) {
         if (action == null) return;
-        String act = action.replace("v://", "jump://").replace("via://", "jump://");
+        String act = normalize(action);
         try {
             if (act.startsWith("jump://open?")) {
                 Uri u = Uri.parse(act);
@@ -115,7 +207,7 @@ public final class InternalPages {
                 if (path != null) Downloader.get(a).openFile(a, path, mime);
                 return;
             }
-            if (act.startsWith("jump://savedfile")) {
+            if (jumpPath(act).equals("savedfile")) {
                 Uri u = Uri.parse(act);
                 String name = u.getQueryParameter("name");
                 if (name != null && name.matches("[A-Za-z0-9._ -]+")) {
@@ -125,7 +217,7 @@ public final class InternalPages {
                 }
                 return;
             }
-            if (act.startsWith("jump://download")) {
+            if (jumpPath(act).equals("download")) {
                 Uri u = Uri.parse(act);
                 String url = u.getQueryParameter("url");
                 if (url != null) Downloader.get(a).start(url, Ua.forTab(a, url, false), null, null, tab == null ? null : tab.currentUrl());
@@ -168,21 +260,22 @@ public final class InternalPages {
                 a.closeTab(a.currentIndex());
                 return;
             }
-            if (act.startsWith("jump://bookmarks") || act.equals("about:bookmarks") || act.equals("about:links")) {
+            String jp = jumpPath(act);
+            if (jp.equals("bookmarks")) {
                 a.newTab("jump://bookmarks", a.inIncognito, true);
-            } else if (act.startsWith("jump://favorites")) {
-                a.newTab("jump://favorites", a.inIncognito, true);
-            } else if (act.startsWith("jump://history")) {
+            } else if (jp.equals("history")) {
                 a.newTab("jump://history", a.inIncognito, true);
-            } else if (act.startsWith("jump://downloader") || act.startsWith("jump://downloads") || act.equals("about:downloads")) {
-                a.newTab("jump://downloader", a.inIncognito, true);
-            } else if (act.startsWith("jump://offline") || act.startsWith("jump://saved")) {
-                a.newTab("jump://offline", a.inIncognito, true);
-            } else if (act.startsWith("jump://log")) {
+            } else if (jp.equals("downloads")) {
+                a.newTab("jump://downloads", a.inIncognito, true);
+            } else if (jp.equals("saved")) {
+                a.newTab("jump://saved", a.inIncognito, true);
+            } else if (jp.equals("log")) {
                 tab.load("jump://log");
-            } else if (act.startsWith("jump://res")) {
-                tab.load("jump://res");
-            } else if (act.equals("about:home") || act.startsWith("jump://home")) {
+            } else if (jp.equals("resources")) {
+                tab.load("jump://resources");
+            } else if (jp.equals("source")) {
+                tab.load(act);
+            } else if (act.equals("about:home") || jp.equals("home")) {
                 tab.load("about:home");
             }
         } catch (Throwable ignored) {

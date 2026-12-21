@@ -201,8 +201,16 @@ run it in `performExit()`, guarded so it fires only once.
 ## Internal pages and bridge
 
 Internal pages are served from the synthetic origin `https://jump.internal/<page>` through
-`shouldInterceptRequest`, so they behave like normal web pages while staying local.
-`jump://` links are translated to that origin and handled by `InternalPages.handleSpecial`.
+`shouldInterceptRequest`, so they behave like normal web pages while staying local. Their
+public, user-facing URLs are clean `jump://` addresses (`jump://bookmarks`,
+`jump://history`, `jump://downloads`, `jump://saved`, `jump://resources`, `jump://log`,
+`jump://source`, plus `about:home` for the homepage). `BrowserTab.load`,
+`InternalPages.toPublicUrl`/`toInternalUrl`, `onPageStarted`/`onPageFinished` and
+`doUpdateVisitedHistory` translate between the public `jump://` form stored in
+`BrowserTab.url` and the synthetic origin loaded by the WebView. `jump://` links are
+handled by `InternalPages.handleSpecial`; legacy `jump://downloader`, `jump://offline`,
+`jump://favorites` and `jump://res` aliases normalise to the canonical names, and
+`https://jump.internal/...` URLs typed directly are accepted as internal aliases.
 The Downloads page is a dynamic generated web page: `InternalPages.downloadsJson()`
 serialises each task (title, category, status, size, percent, path, URL) and
 `window.__jumpUpdateDownloads(...)` re-renders the list in place, preserving search,

@@ -226,7 +226,7 @@ public final class BrowserTab {
         }
         desktop = desk;
         applyPageSettings();
-        if (last == null || last.startsWith("https://jump.internal/")) last = "about:home";
+        if (last == null || InternalPages.isInternalUrl(last) || last.startsWith("jump://")) last = "about:home";
         load(last);
     }
 
@@ -256,12 +256,29 @@ public final class BrowserTab {
             host.onTabState(this);
             return;
         }
-        if (InternalPages.handles(target)) {
+        if (InternalPages.isInternalUrl(target)) {
+            String publicUrl = InternalPages.toPublicUrl(target);
+            if ("about:home".equals(publicUrl)) {
+                load("about:home");
+                return;
+            }
             isInternal = true;
+            url = publicUrl;
             loading = true;
             progress = 0;
             applyPageSettings();
-            web.loadUrl(InternalPages.toInternalUrl(target));
+            web.loadUrl(InternalPages.normalizeInternalUrl(target));
+            host.onTabState(this);
+            return;
+        }
+        if (InternalPages.handles(target)) {
+            isInternal = true;
+            String publicUrl = InternalPages.toPublicUrl(target);
+            url = publicUrl;
+            loading = true;
+            progress = 0;
+            applyPageSettings();
+            web.loadUrl(InternalPages.toInternalUrl(publicUrl));
             host.onTabState(this);
             return;
         }
@@ -286,8 +303,8 @@ public final class BrowserTab {
     }
 
     public void reload() {
-        if (isInternal || url.startsWith("about:") || url.startsWith(INTERNAL_BASE)) {
-            if ("about:home".equals(url)) {
+        if (isInternal || (url != null && (url.startsWith("about:") || url.startsWith("jump://") || InternalPages.isInternalUrl(url)))) {
+            if ("about:home".equals(url) || "jump://home".equals(url)) {
                 load("about:home");
             } else {
                 loading = true;
@@ -336,25 +353,18 @@ public final class BrowserTab {
 
     /** Public-facing URL (internal pages use clean about:/jump:// schemes). */
     public String displayUrl() {
-        if (url != null && url.startsWith(INTERNAL_BASE)) {
-            String p = url.substring(INTERNAL_BASE.length());
-            if (p.startsWith("home")) return "about:home";
-            if (p.startsWith("bookmarks")) return "jump://bookmarks";
-            if (p.startsWith("history")) return "jump://history";
-            if (p.startsWith("downloads") || p.startsWith("downloader")) return "jump://downloader";
-            if (p.startsWith("saved") || p.startsWith("offline")) return "jump://offline";
-            if (p.startsWith("reader")) return "jump://reader";
-            if (p.startsWith("error")) return "about:blank";
-        }
+        if (url == null) return "";
+        if (InternalPages.isInternalUrl(url)) return InternalPages.toPublicUrl(url);
         return url;
     }
 
     public boolean isHome() {
-        return "about:home".equals(url) || (url != null && url.startsWith(INTERNAL_BASE + "home"));
+        return "about:home".equals(url) || "jump://home".equals(url)
+                || (url != null && url.startsWith(INTERNAL_BASE + "home"));
     }
 
     public boolean isBookmarksPage() {
-        return url != null && url.startsWith(INTERNAL_BASE + "bookmarks");
+        return InternalPages.isPageUrl(url, "bookmarks");
     }
 
     /** Re-applies UA, JS, text zoom, image blocking and dark mode for the current page. */
@@ -434,7 +444,7 @@ public final class BrowserTab {
     }
 
     public boolean isHttpPage() {
-        return url != null && (url.startsWith("http://") || url.startsWith("https://")) && !url.startsWith(INTERNAL_BASE);
+        return url != null && (url.startsWith("http://") || url.startsWith("https://")) && !InternalPages.isInternalUrl(url);
     }
 
     private void injectUserScripts() {
@@ -524,17 +534,18 @@ public final class BrowserTab {
             loading = true;
             failed = false;
             if (target != null) {
-                url = target;
-                isInternal = target.startsWith(INTERNAL_BASE);
-            }
-            if (isInternal) {
-                String p = url.substring(INTERNAL_BASE.length());
-                if (p.startsWith("home")) {
-                    title = "Homepage";
-                    url = "about:home";
+                boolean internal = InternalPages.isInternalUrl(target) || target.startsWith("jump://");
+                if (internal) {
+                    isInternal = true;
+                    url = InternalPages.toPublicUrl(target);
+                    if ("about:home".equals(url)) title = "Homepage";
+                } else if (target.startsWith("about:")) {
+                    isInternal = true;
+                    url = target;
+                } else {
+                    isInternal = false;
+                    url = target;
                 }
-            } else if (target != null && target.startsWith("about:")) {
-                isInternal = true;
             }
             host.onTabState(BrowserTab.this);
         }
@@ -543,7 +554,11 @@ public final class BrowserTab {
             if (target == null) return false;
             String cur = url == null ? "" : url;
             if (target.equals(cur)) return true;
-            if (target.startsWith(INTERNAL_BASE + "home") && "about:home".equals(cur)) return true;
+            if (InternalPages.isInternalUrl(target) || target.startsWith("jump://")) {
+                String pub = InternalPages.toPublicUrl(target);
+                if (pub.equals(cur)) return true;
+                if ("about:home".equals(cur) && "about:home".equals(pub)) return true;
+            }
             return cur.startsWith(INTERNAL_BASE) && target.startsWith(INTERNAL_BASE);
         }
 
@@ -555,14 +570,13 @@ public final class BrowserTab {
                 return;
             }
             loading = false;
-            if (isInternal && target != null && target.startsWith(INTERNAL_BASE)) {
-                url = target;
-                if (target.startsWith(INTERNAL_BASE + "home")) {
-                    url = "about:home";
+            if (target != null) {
+                if (InternalPages.isInternalUrl(target) || target.startsWith("jump://")) {
+                    url = InternalPages.toPublicUrl(target);
                     isInternal = true;
+                } else {
+                    url = target;
                 }
-            } else if (target != null) {
-                url = target;
             }
             if (failed) return;
             onPageReady();
@@ -577,10 +591,15 @@ public final class BrowserTab {
 
         @Override
         public void doUpdateVisitedHistory(WebView view, String target, boolean isReload) {
-            if (target != null && !target.startsWith(INTERNAL_BASE)) {
-                if (url == null || !url.equals(target)) {
-                    url = target;
-                    isInternal = target.startsWith("about:");
+            if (target != null) {
+                if (InternalPages.isInternalUrl(target) || target.startsWith("jump://")) {
+                    url = InternalPages.toPublicUrl(target);
+                    isInternal = true;
+                } else if (!target.startsWith(INTERNAL_BASE)) {
+                    if (url == null || !url.equals(target)) {
+                        url = target;
+                        isInternal = target.startsWith("about:");
+                    }
                 }
             }
             host.onTabState(BrowserTab.this);
@@ -696,11 +715,11 @@ public final class BrowserTab {
                 return true;
             }
             if (InternalPages.opensInNewTab(target)) {
-                host.openInternalPage(target);
+                host.openInternalPage(InternalPages.toPublicUrl(target));
                 return true;
             }
             if (InternalPages.handles(target)) {
-                web.loadUrl(InternalPages.toInternalUrl(target));
+                load(InternalPages.toPublicUrl(target));
                 return true;
             }
             host.onInternalAction(this, target, null);

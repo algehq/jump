@@ -12,6 +12,15 @@ versioning).
 - The placeholder **Sync** row and its search entry were removed from Settings while
   Jump has no sync service.
 
+### Changed
+- Internal pages are now addressed publicly with the **`jump://`** scheme
+  (`jump://bookmarks`, `jump://history`, `jump://downloads`, `jump://saved`,
+  `jump://resources`, `jump://log`, `jump://source`) instead of exposing the synthetic
+  `https://jump.internal/...` origin in the address/search overlay, copied links and
+  shared URLs. `https://jump.internal/...` remains accepted as an internal alias, legacy
+  `jump://downloader`, `jump://offline`, `jump://favorites` and `jump://res` aliases
+  normalise to the canonical names, and homepage remains `about:home`.
+
 ### Added
 - Settings → General now includes **Clear data on exit**: choose any of Cache,
   Form data, History, Web storage, Cookies (Login status) and App cache to clear when
