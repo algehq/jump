@@ -86,7 +86,6 @@ public final class Features {
                 if (tab != null) {
                     boolean on = !(tab.desktop || SiteConf.has(a, tab.currentUrl(), SiteConf.DESKTOP));
                     tab.setDesktop(on);
-                    Ui.toast(a, on ? "Desktop site" : "Mobile site");
                 }
                 break;
             case 9:
@@ -117,7 +116,6 @@ public final class Features {
                 if (tab != null) {
                     boolean block = !tab.imagesBlocked();
                     tab.setImagesBlocked(block);
-                    Ui.toast(a, block ? "Block images" : "Show images");
                 }
                 break;
             case 18:
@@ -326,7 +324,6 @@ public final class Features {
     public static void readAloud(MainActivity a, BrowserTab tab) {
         if (speaking) {
             stopSpeaking();
-            Ui.toast(a, "Stop reading aloud");
             return;
         }
         if (tab == null || !tab.isHttpPage()) {
@@ -407,7 +404,6 @@ public final class Features {
                 public void onError(String utteranceId) {
                 }
             });
-            Ui.toast(a, "Start reading aloud: " + (title == null ? "" : title));
         } catch (Throwable t) {
             Ui.toast(a, "TTS engine could not be initialized");
         }
@@ -486,7 +482,6 @@ public final class Features {
                     .setIntent(new Intent(a, MainActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(tab.currentUrl())))
                     .build();
             sm.requestPinShortcut(info, null);
-            Ui.toast(a, "Shortcut for " + title + " created successfully");
         } catch (Throwable t) {
             Ui.toast(a, "Operation failed");
         }
@@ -502,7 +497,6 @@ public final class Features {
         Dialogs.build(a).title("Text size").items(items, checked, idx -> {
             Prefs.get(a).setTextSize(vals[idx]);
             for (BrowserTab t : a.allTabs()) t.setTextZoom();
-            Ui.toast(a, "Text size: " + items[idx]);
         }).show();
     }
 
@@ -530,7 +524,6 @@ public final class Features {
                     t.applyPageSettings();
                     t.reload();
                 }
-                Ui.toast(a, "User-agent: " + Ua.NAMES[idx]);
             }
         }).show();
     }
@@ -630,7 +623,6 @@ public final class Features {
         final String url = tab.currentUrl();
         final String ua = Ua.forTab(a, url, tab.desktop);
         final String cookie = Cookies.cookiesFor(url);
-        Ui.toast(a, "Loading…");
         POOL.execute(() -> {
             String html = null;
             try {
@@ -692,7 +684,6 @@ public final class Features {
                     "window.__jumpTransNodes=nodes;window.__jumpPost({action:701,count:out.length,text:out.join('\\n')});}catch(e){window.__jumpPost({action:350,ok:false,msg:'Translation failed. Please try again later.'});}})();";
 
     public static void translate(MainActivity a, BrowserTab tab, String targetLang) {
-        Ui.toast(a, "Translating current content");
         tab.evaluate(COLLECT_TEXT_JS, null);
     }
 
@@ -732,7 +723,6 @@ public final class Features {
                     return;
                 }
                 tab.evaluate("(function(lines){try{var nodes=window.__jumpTransNodes||[];for(var i=0;i<nodes.length&&i<lines.length;i++){var t=nodes[i].nodeValue||'';var lead=(t.match(/^\\s*/)||[''])[0];var trail=(t.match(/\\s*$/)||[''])[0];nodes[i].nodeValue=lead+lines[i]+trail;}}catch(e){}})(" + jsonStringArray(joined) + ");", null);
-                Ui.toast(a, "Current content translated");
             });
         });
     }
@@ -823,7 +813,6 @@ public final class Features {
         String err = AdBlock.get(a).addRule(rule);
         if (err == null) {
             tab.evaluate("(function(){try{document.querySelectorAll(" + HomePage.jsString(selector) + ").forEach(function(e){e.style.setProperty('display','none','important')});}catch(e){}})();", null);
-            Ui.toast(a, "Marked as ad");
         } else {
             Ui.toast(a, err);
         }
@@ -875,7 +864,6 @@ public final class Features {
                 if ((m & (1 << i)) != 0 && !newDisplayed.contains(all[i])) newDisplayed.add(all[i]);
             }
             Prefs.get(a).setDisplayedMenus(newDisplayed);
-            Ui.toast(a, "Menu customized");
         }).positive("OK", null).negative("Cancel", null).show();
     }
 
@@ -1020,7 +1008,6 @@ public final class Features {
             }
             long id = Data.get(a).addDownload("", saved.getAbsolutePath(), name, mime);
             Data.get(a).updateDownload(id, saved.getAbsolutePath(), name, mime, data.length, data.length, 2);
-            Ui.toast(a, "Download completed");
             a.onDownloadsChanged();
         } catch (Throwable t) {
             Ui.toast(a, "Download failed");
@@ -1055,7 +1042,6 @@ public final class Features {
                     Data.get(a).deleteBookmark(id);
                     if (InternalPages.isPageUrl(tab.url, "bookmarks")) tab.web.reload();
                     if (tab.isHome()) tab.web.reload();
-                    Ui.toast(a, "Deleted");
                     return;
                 }
                 case "delete-history": {
@@ -1067,7 +1053,6 @@ public final class Features {
                     Dialogs.confirm(a, "Clear history", "Are you sure you want to clear browsing history?", "Clear", () -> {
                         Data.get(a).clearHistory();
                         if (InternalPages.isPageUrl(tab.url, "history")) tab.web.reload();
-                        Ui.toast(a, "History cleared");
                     });
                     return;
                 }

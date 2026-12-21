@@ -311,7 +311,6 @@ public class QrScanActivity extends FragmentActivity {
     }
 
     private void onDecoded(String text) {
-        Ui.toast(this, "QR code scan result: " + text);
         try {
             Intent i = new Intent(this, MainActivity.class);
             if (Urls.isAddress(text) || Urls.isHttp(text)) {

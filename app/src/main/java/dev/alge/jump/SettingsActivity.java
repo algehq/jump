@@ -584,7 +584,6 @@ public class SettingsActivity extends FragmentActivity {
             }
             for (int i = 0; i < all.length; i++) if ((m & (1 << i)) != 0 && !nd.contains(all[i])) nd.add(all[i]);
             p.setDisplayedMenus(nd);
-            toast("Menu customized");
         }).positive("OK", null).negative("Cancel", null).show();
     }
 
@@ -598,7 +597,6 @@ public class SettingsActivity extends FragmentActivity {
             List<Integer> nh = new ArrayList<>();
             for (int i = 0; i < ids.length; i++) if ((m & (1 << i)) == 0) nh.add(ids[i]);
             p.setHiddenCtxMenus(nh);
-            toast("Context menu customized");
         }).positive("OK", null).negative("Cancel", null).show();
     }
 
@@ -635,14 +633,8 @@ public class SettingsActivity extends FragmentActivity {
     // ---- privacy ------------------------------------------------------------------------
     private LinearLayout buildPrivacy() {
         LinearLayout c = column();
-        c.addView(toggleRow("Do not track", null, p::dnt, v -> {
-            p.setDnt(v);
-            toast(v ? "Do not track is on" : "Do not track is off");
-        }));
-        c.addView(toggleRow("Disable WebRTC", null, p::disableWebRtc, v -> {
-            p.setDisableWebRtc(v);
-            toast(v ? "WebRTC is off" : "WebRTC is on");
-        }));
+        c.addView(toggleRow("Do not track", null, p::dnt, v -> p.setDnt(v)));
+        c.addView(toggleRow("Disable WebRTC", null, p::disableWebRtc, v -> p.setDisableWebRtc(v)));
         c.addView(toggleRow("Do not sell or share data", "Request the website not to sell or share my data to protect privacy (experimental)", p::doNotSell, v -> {
             p.setDoNotSell(v);
         }));
@@ -691,10 +683,6 @@ public class SettingsActivity extends FragmentActivity {
         add.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
         add.setOnClickListener(v -> editScript(null));
         header.addView(add);
-        TextView upd = Ui.text(this, "UPDATE", 13, Theme.subText(this), true);
-        upd.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-        upd.setOnClickListener(v -> toast("Scripts update completed."));
-        header.addView(upd);
         root.addView(header);
         root.addView(Ui.line(this, Theme.divider(this), 1));
 
@@ -776,7 +764,6 @@ public class SettingsActivity extends FragmentActivity {
             s.version = version.getText().toString();
             s.code = code.getText().toString();
             Data.get(this).saveScript(s);
-            toast("Script saved");
             popPage();
             rebuild();
         });
@@ -785,7 +772,6 @@ public class SettingsActivity extends FragmentActivity {
             TextView del = pillButton("DELETE", Theme.red(), false);
             del.setOnClickListener(v -> {
                 Data.get(this).deleteScript(s.id);
-                toast("Deleted");
                 popPage();
                 rebuild();
             });
@@ -901,14 +887,11 @@ public class SettingsActivity extends FragmentActivity {
     private void addFilterDialog() {
         Dialogs.build(this).title("Add filter").input("Filter (one per line)", "", true, text -> {
             if (text == null) return;
-            int added = 0;
             for (String line : text.split("\n")) {
                 if (line.trim().isEmpty()) continue;
                 String err = AdBlock.get(this).addRule(line.trim());
-                if (err == null) added++;
-                else toast(err);
+                if (err != null) toast(err);
             }
-            if (added > 0) toast("Filter added");
             rebuild();
         }).positive("Add", null).negative("Cancel", null).show();
     }
@@ -917,7 +900,7 @@ public class SettingsActivity extends FragmentActivity {
         Dialogs.build(this).title(title).input("Filter", "", false, text -> {
             if (text == null || text.trim().isEmpty()) return;
             String err = AdBlock.get(this).addRule(text.trim());
-            toast(err == null ? "Filter added" : err);
+            if (err != null) toast(err);
             rebuild();
         }).positive("Add", null).negative("Cancel", null).show();
     }
@@ -953,7 +936,6 @@ public class SettingsActivity extends FragmentActivity {
                 String sub = sb.length() == 0 ? "No changes" : sb.substring(0, sb.length() - 3);
                 c.addView(row(0, s, sub, () -> Dialogs.confirm(this, "Site configuration", "This will reset the site settings for " + s + ".", "Reset", () -> {
                     Data.get(this).setSiteFlags(s, 0);
-                    toast("Site settings reset");
                     rebuild();
                 })));
             }
@@ -1019,7 +1001,6 @@ public class SettingsActivity extends FragmentActivity {
         c.addView(toggleRow("Require confirmation to show reader", "Show reader when clicking on the address bar's reader mode icon", p::readerConfirm, v -> p.setReaderConfirm(v)));
         c.addView(row(0, "Custom reader CSS", null, () -> Dialogs.build(this).title("Custom reader CSS").input("CSS", p.readerCss() == null ? "" : p.readerCss(), true, text -> {
             p.setReaderCss(text);
-            toast("Saved");
         }).positive("Save", null).negative("Cancel", null).show()));
         return scaffold("Reader mode", scroll(c));
     }
@@ -1087,7 +1068,6 @@ public class SettingsActivity extends FragmentActivity {
         c.addView(row(0, "English", "English".equals(cur) ? "Selected" : null, () -> {
             p.setLanguage("English");
             rebuild();
-            toast("Language: English");
         }));
         c.addView(row(0, "Search engine", Engines.name(this, p.searchEngine()), () -> {
             List<Engines.Engine> list = Engines.ordered();

@@ -56,14 +56,12 @@ public final class SiteSheets {
                 tab.desktop = !desktop;
                 tab.applyPageSettings();
                 tab.reload();
-                Ui.toast(a, !desktop ? "Desktop site" : "Mobile site");
                 break;
             }
             case 1: {
                 boolean off = SiteConf.has(a, url, SiteConf.ADBLOCK_OFF);
                 SiteConf.setFlag(a, url, SiteConf.ADBLOCK_OFF, !off);
                 tab.reload();
-                Ui.toast(a, !off ? "Ad blocking disabled for this site" : "Ad blocking enabled for this site");
                 break;
             }
             case 2: {
@@ -126,11 +124,9 @@ public final class SiteSheets {
         if (which == idx++) {
             p.setAdBlock(!p.adBlock());
             if (tab != null) tab.reload();
-            Ui.toast(a, p.adBlock() ? "Ad blocking enabled" : "Ad blocking disabled");
         } else if (!site.isEmpty() && which == idx++) {
             SiteConf.setFlag(a, url, SiteConf.ADBLOCK_OFF, !siteOff);
             if (tab != null) tab.reload();
-            Ui.toast(a, !siteOff ? "Ad blocking disabled for this site" : "Ad blocking enabled for this site");
         } else if (which == idx++) {
             // info row
         } else if (which == idx++) {
@@ -152,10 +148,7 @@ public final class SiteSheets {
                     if (text == null || text.trim().isEmpty()) return;
                     String err = AdBlock.get(a).addRule(text.trim());
                     if (err != null) Ui.toast(a, err);
-                    else {
-                        Ui.toast(a, "Filter added");
-                        if (tab != null && tab.isHttpPage()) tab.reload();
-                    }
+                    else if (tab != null && tab.isHttpPage()) tab.reload();
                 }).positive("Add", null).negative("Cancel", null).show();
     }
 

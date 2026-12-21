@@ -89,7 +89,9 @@ separately because R8 can break reflection/bridge paths.
   and use circular toggle indicators.
 - Toasts use the custom in-app `JumpToast` overlay (dark rounded capsule with icon, bottom
   margin above the chrome/IME, animated in/out, single active toast) rather than the
-  platform `Toast`.
+  platform `Toast`. Toasts are kept for errors/validation, clipboard copies,
+  permissions/restarts, exit confirmation, incognito notice and similar essential
+  feedback; state toggles, progress and obvious success messages do not toast.
 - Site information and Ad blocking sheets update in place when an option is toggled; no
   duplicate sheet stacks behind the new one.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.

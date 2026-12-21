@@ -994,7 +994,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             currentTabHolderIndex = list.indexOf(currentTabHolder);
             updateChrome();
         }
-        Ui.toast(this, "Closed " + label);
     }
 
     public void goBackTab() {
@@ -1096,8 +1095,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             if (!Prefs.get(this).incognitoNoticeShown()) {
                 Ui.toastLong(this, "Tabs will not be restored when you are in \"Incognito mode\". History will not be recorded.");
                 Prefs.get(this).setIncognitoNoticeShown(true);
-            } else {
-                Ui.toast(this, "You've gone incognito");
             }
             updateChrome();
         }
@@ -1130,7 +1127,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             newTab("about:home", false, true);
         }
         Cookies.clearSession();
-        Ui.toast(this, "Incognito is off");
         updateChrome();
     }
 
@@ -1144,7 +1140,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         currentTabHolder = null;
         currentTabHolderIndex = 0;
         newTab("about:home", false, true);
-        Ui.toast(this, "Incognito is off");
         updateChrome();
     }
 
@@ -1552,8 +1547,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 if (space().contains(t)) {
                     attachTab(t, list.indexOf(t));
                 }
-            } else {
-                Ui.toast(this, "New tab opened in the background");
             }
             updateChrome();
         });
@@ -1722,7 +1715,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                     webContainer.removeAllViews();
                     webContainer.addView(tab.web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 }
-                Ui.toast(this, "The page has been reloaded");
             } catch (Throwable ignored) {
             }
         });
@@ -1784,10 +1776,8 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (fullscreen) {
             hideSystemBars();
             if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
-            Ui.toast(this, "Full-screen");
         } else {
             restoreSystemBars();
-            Ui.toast(this, "Exit full-screen");
             Ui.applySystemBarIcons(this);
         }
     }
@@ -1867,7 +1857,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
         if (memoMode) {
             memoMode = false;
-            Ui.toast(this, "Canceled");
             return;
         }
         BrowserTab t = currentTab();
@@ -1940,7 +1929,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                         Ui.toast(this, o.optString("msg", "It cannot work on this site."));
                     } else {
                         tab.readerOn = true;
-                        Ui.toast(this, "Reader is shown");
                     }
                     break;
                 case 501:

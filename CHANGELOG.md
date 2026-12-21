@@ -23,6 +23,13 @@ versioning).
   `jump://reload` reuses the same retry path.
 
 ### Changed
+- Toast usage was pruned to meaningful feedback only: validation/error messages,
+  clipboard confirmations, permission/restart notices, exit confirmation and the
+  incognito notice remain. Noisy state/success/progress toasts were removed (desktop
+  site/images/incognito/fullscreen/reader/menu/scripts/language toggles, tab close or
+  background-tab notices, page reloaded, reload/start/progress/success download events,
+  history cleared, deleted rows, bookmark filter added/reset, text size/user-agent
+  selection, start/stop reading, translation progress/completion, etc.).
 - Native toasts now use Jump's own in-app toast overlay modelled on the reference
   browser instead of the platform `Toast`: a rounded translucent dark pill
   (`#CC1E1E1E`, 30dp radius) with a 22dp icon and 14sp near-white message added to the

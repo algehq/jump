@@ -320,14 +320,10 @@ public final class InternalPages {
                 + ".prog{height:2px;background:var(--border);overflow:hidden;margin-top:6px}"
                 + ".prog i{display:block;height:100%;background:var(--hint)}"
                 + ".pre{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;padding:12px 16px 36px}"
-                + ".toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--field);color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}"
-                + ".toast.show{opacity:1}"
                 + (extraCss == null ? "" : extraCss)
                 + "</style></head><body>" + body
-                + "<div class=\"toast\" id=\"toast\"></div>"
                 + "<script>var __JUMP_SECRET__=" + HomePage.jsString(JumpApp.bridgeSecret(ctx)) + ";"
                 + "function post(o){try{window.jump.postMessage(__JUMP_SECRET__,JSON.stringify(o))}catch(e){}}"
-                + "function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},1600)}"
                 + "function act(kind,id,extra){var o={action:201,kind:kind,id:Number(id)};if(extra)for(var k in extra)o[k]=extra[k];post(o)}"
                 + "function edit(kind,id){post({action:202,kind:kind,id:Number(id)})}"
                 + "function req(kind,id,extra){var o={action:203,kind:kind};if(id!==undefined)o.id=Number(id);if(extra)for(var k in extra)o[k]=extra[k];post(o)}"

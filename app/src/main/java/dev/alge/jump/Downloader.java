@@ -160,7 +160,6 @@ public final class Downloader {
             long rowId = Data.get(ctx).addDownload(url, path, name, mime);
             Data.get(ctx).updateDownload(rowId, path, name, mime, 0, 0, 1);
             Data.get(ctx).setDownloadDmid(rowId, dmid);
-            Ui.toast(ctx, "Starting download…");
             notifyChanged();
             startPolling();
             return rowId;
@@ -190,10 +189,8 @@ public final class Downloader {
                     String path = filePath != null ? filePath : item.path;
                     Data.get(ctx).updateDownload(item.id, path, null, null, total, status == DownloadManager.STATUS_SUCCESSFUL ? Math.max(total, done) : done, dbStatus);
                     if (status == DownloadManager.STATUS_SUCCESSFUL && item.status != 2) {
-                        if (announce) Ui.toast(ctx, "Download completed");
                         notifyChanged();
                     } else if (status == DownloadManager.STATUS_FAILED && item.status != 3) {
-                        if (announce) Ui.toast(ctx, "Download failed");
                         notifyChanged();
                     } else if (announce) {
                         notifyChanged();
