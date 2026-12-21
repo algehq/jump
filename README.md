@@ -97,6 +97,8 @@ lightweight local HTML.
   buttons use rounded-rectangle ripples.
 - Flat modal tab panel and bottom sheets, circular toggle indicators, scrollable dialogs
   capped to a safe height.
+- In-app toast pills (rounded translucent dark capsule with an icon and message, animated
+  in/out above the bottom chrome) instead of the system toast.
 - Live customization screen for logo style/text, search bar, background, favorites grid and
   custom CSS.
 

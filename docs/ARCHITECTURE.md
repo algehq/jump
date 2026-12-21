@@ -45,7 +45,8 @@ All code lives in `dev.alge.jump`.
 | `Downloader` | DownloadManager wrapper, polling, filename resolution, notifications and open-file intents |
 | `Engines` / `Urls` / `Ua` | Search engine templates/suggestions, URL normalization/display, user-agent presets |
 | `Theme` | Palette tokens for day/night, accent colours, derived colours |
-| `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples |
+| `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples; `Ui.toast`/`toastLong` delegate to `JumpToast` |
+| `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
 | `Icons` | Maps semantic icon ids to the bundled vector drawables and applies tint |
 | `SwitchView` | Custom animated switch used in settings/sheets |
 

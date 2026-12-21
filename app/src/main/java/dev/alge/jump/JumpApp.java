@@ -1,8 +1,10 @@
 package dev.alge.jump;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Bundle;
 import android.webkit.WebView;
 
 import java.io.File;
@@ -40,5 +42,36 @@ public class JumpApp extends Application {
         WebView.setWebContentsDebuggingEnabled(Prefs.get(this).webDebug());
         // start the filter list a little before the first request needs it
         AdBlock.get(this);
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityResumed(Activity a) {
+                JumpToast.resumed(a);
+            }
+
+            @Override
+            public void onActivityPaused(Activity a) {
+                JumpToast.paused(a);
+            }
+
+            @Override
+            public void onActivityCreated(Activity a, Bundle b) {
+            }
+
+            @Override
+            public void onActivityStarted(Activity a) {
+            }
+
+            @Override
+            public void onActivityStopped(Activity a) {
+            }
+
+            @Override
+            public void onActivitySaveInstanceState(Activity a, Bundle b) {
+            }
+
+            @Override
+            public void onActivityDestroyed(Activity a) {
+            }
+        });
     }
 }

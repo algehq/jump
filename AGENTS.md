@@ -87,6 +87,9 @@ separately because R8 can break reflection/bridge paths.
   fresh home tab; Cancel stays in incognito.
 - Dialogs have clean rounded corners (no grey halo), are capped in height, scroll when long,
   and use circular toggle indicators.
+- Toasts use the custom in-app `JumpToast` overlay (dark rounded capsule with icon, bottom
+  margin above the chrome/IME, animated in/out, single active toast) rather than the
+  platform `Toast`.
 - Site information and Ad blocking sheets update in place when an option is toggled; no
   duplicate sheet stacks behind the new one.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.

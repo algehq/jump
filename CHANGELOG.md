@@ -23,6 +23,13 @@ versioning).
   `jump://reload` reuses the same retry path.
 
 ### Changed
+- Native toasts now use Jump's own in-app toast overlay modelled on the reference
+  browser instead of the platform `Toast`: a rounded translucent dark pill
+  (`#CC1E1E1E`, 30dp radius) with a 22dp icon and 14sp near-white message added to the
+  activity content root 120dp above the bottom edge (32dp above the IME when open),
+  fading/rising 20px in 180ms, staying 1600ms (3500ms for long notices) and fading out
+  in 180ms. A new toast replaces the previous one cleanly, and they work from activities
+  and from app-context calls while an activity is resumed.
 - Internal pages (bookmarks, favorites, history, downloads, saved pages, resources,
   network log and view source) now follow one opening rule: when the current tab is just
   the homepage they load in that same tab, while from any loaded website or another

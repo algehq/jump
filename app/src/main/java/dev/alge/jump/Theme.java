@@ -93,6 +93,15 @@ public final class Theme {
         return isNight(c) ? 0xFF2D2D2D : 0xFFEFEFEF;
     }
 
+    /** Reference in-app toast pill: translucent dark surface with near-white content in both themes. */
+    public static int toastBg() {
+        return 0xCC1E1E1E;
+    }
+
+    public static int toastText() {
+        return 0xFFFFFFFF;
+    }
+
     public static int red() {
         return 0xFFCC0000;
     }

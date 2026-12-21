@@ -21,7 +21,6 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 /** Small view/drawing helpers shared by every screen. */
 public final class Ui {
@@ -159,11 +158,11 @@ public final class Ui {
     }
 
     public static void toast(Context c, String s) {
-        Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_SHORT).show();
+        JumpToast.show(c, s, 1600L);
     }
 
     public static void toastLong(Context c, String s) {
-        Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_LONG).show();
+        JumpToast.show(c, s, 3500L);
     }
 
     /** Draws edge-to-edge and keeps system bars transparent with icon contrast following the palette. */
