@@ -61,6 +61,7 @@ public final class InternalPages {
             case "downloader":
                 return downloadsPage(ctx, secret);
             case "saved":
+            case "offline":
                 return savedPage(ctx, secret);
             case "res":
                 return resourcesPage(ctx, tab, secret);

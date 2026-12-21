@@ -309,7 +309,7 @@ public final class BrowserTab {
             if (p.startsWith("bookmarks")) return "jump://bookmarks";
             if (p.startsWith("history")) return "jump://history";
             if (p.startsWith("downloads") || p.startsWith("downloader")) return "jump://downloader";
-            if (p.startsWith("saved")) return "jump://offline";
+            if (p.startsWith("saved") || p.startsWith("offline")) return "jump://offline";
             if (p.startsWith("reader")) return "jump://reader";
             if (p.startsWith("error")) return "about:blank";
         }

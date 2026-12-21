@@ -669,9 +669,15 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
 
         int ime = Math.max(0, imeInset - (fs ? 0 : 0));
+        // when the persistent tab bar is enabled, keep the page clear of the tab rows
+        int tabBarExtra = 0;
+        if (!fs && Prefs.get(this).tabBar() && !space().isEmpty()) {
+            int rows = Math.min(5, space().size());
+            tabBarExtra = Ui.dp(this, rows * BAR_H + BAR_H + 18);
+        }
         FrameLayout.LayoutParams wlp = (FrameLayout.LayoutParams) webContainer.getLayoutParams();
         wlp.topMargin = topChrome;
-        wlp.bottomMargin = bottomChrome + ime;
+        wlp.bottomMargin = bottomChrome + ime + tabBarExtra;
         webContainer.setLayoutParams(wlp);
 
         FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) progressBar.getLayoutParams();
@@ -895,6 +901,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             } else {
                 progressBar.setVisibility(View.INVISIBLE);
             }
+        }
+        if (Prefs.get(this).tabBar() && !inFullscreen()) {
+            layoutChrome();
+            if (!space().isEmpty()) tabPanel.show(space(), Math.max(0, currentIndex()), true);
         }
     }
 
