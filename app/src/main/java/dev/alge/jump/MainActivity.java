@@ -577,8 +577,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
-        box.setBackground(Ui.roundStroke(Theme.panel(this), Theme.border(this), Ui.dp(this, 1), Ui.dp(this, 24)));
+        box.setPadding(0, 0, 0, 0);
+        float radius = Ui.dp(this, 24);
+        box.setBackground(Ui.round(Theme.panel(this), radius));
+        box.setForeground(Ui.roundStroke(Color.TRANSPARENT, Theme.border(this), Ui.dp(this, 1), radius));
 
         if (!url.isEmpty()) {
             addPopupItem(box, "Copy", v -> {
@@ -598,6 +600,17 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             if (titlePopup != null) titlePopup.dismiss();
             pasteAndGo();
         });
+
+        int count = box.getChildCount();
+        for (int i = 0; i < count; i++) {
+            boolean first = i == 0;
+            boolean last = i == count - 1;
+            float rl = first ? radius : 0f;
+            float rr = last ? radius : 0f;
+            float[] radii = new float[]{rl, rl, rr, rr, rr, rr, rl, rl};
+            box.getChildAt(i).setBackground(Ui.rippleSegmentStates(this, radii,
+                    Theme.pressed(this), Theme.hover(this), Theme.ripple(this)));
+        }
 
         PopupWindow pw = new PopupWindow(box, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -624,7 +637,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         tv.setSingleLine(true);
         tv.setClickable(true);
         tv.setFocusable(true);
-        tv.setBackground(Ui.rippleRoundStates(this, Ui.dp(this, 24), Theme.pressed(this), Theme.hover(this), Theme.ripple(this)));
         tv.setOnHoverListener((v, event) -> {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_HOVER_ENTER) v.setHovered(true);

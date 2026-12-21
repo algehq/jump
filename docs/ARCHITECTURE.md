@@ -65,9 +65,11 @@ theme. `CustomizeActivity` applies the same activity theme for its preview WebVi
   title (long-press opens the Copy / Paste / Paste & Go capsule popup), right action button
   (scan QR on homepage, reload on other pages, stop while loading; 48dp touch target with
   13dp padding / 22dp glyph). The popup uses a 24dp-radius `Theme.panel` capsule with a
-  1dp `Theme.border` gray outline (no elevation shadow) and each 48dp text button has a
-  rounded ripple plus pressed, hover (`state_hovered`) and focus highlight states in both
-  themes; a hover listener keeps the hovered state in sync for pointer input.
+  1dp `Theme.border` gray foreground outline (no elevation shadow, no outer padding) and
+  each 48dp text button has pressed, hover (`state_hovered`) and focus highlight states
+  in both themes. Only the outer capsule edges are rounded (first/last button via
+  per-corner `Ui.rippleSegmentStates` radii); interior button boundaries stay square. A
+  hover listener keeps the hovered state in sync for pointer input.
 - `navBar` (navigation row): back, forward, home, tab count button, menu; each has a
   24dp-radius rounded-rectangle ripple and a configurable long-press action. `Prefs` stores
   the reference action ids (`keyback`=2, `keyforward`=3, `keyhome`=4, `keytab`=5,

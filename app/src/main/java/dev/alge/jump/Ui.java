@@ -48,6 +48,14 @@ public final class Ui {
         return g;
     }
 
+    public static GradientDrawable roundRadii(int color, float[] radii) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setColor(color);
+        g.setCornerRadii(radii);
+        return g;
+    }
+
     public static GradientDrawable roundStroke(int fill, int strokeColor, float strokePx, float radiusPx) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
@@ -92,12 +100,18 @@ public final class Ui {
      * Hover and focus use [hoverColor], press uses [pressedColor].
      */
     public static Drawable rippleRoundStates(Context c, float radiusPx, int pressedColor, int hoverColor, int rippleColor) {
+        float[] radii = new float[]{radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx, radiusPx};
+        return rippleSegmentStates(c, radii, pressedColor, hoverColor, rippleColor);
+    }
+
+    /** Ripple and highlight states clipped to per-corner radii (segmented controls). */
+    public static Drawable rippleSegmentStates(Context c, float[] radii, int pressedColor, int hoverColor, int rippleColor) {
         StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled}, round(pressedColor, radiusPx));
-        states.addState(new int[]{android.R.attr.state_hovered, android.R.attr.state_enabled}, round(hoverColor, radiusPx));
-        states.addState(new int[]{android.R.attr.state_focused, android.R.attr.state_enabled}, round(hoverColor, radiusPx));
-        states.addState(new int[]{}, round(Color.TRANSPARENT, radiusPx));
-        GradientDrawable mask = round(Color.BLACK, radiusPx);
+        states.addState(new int[]{android.R.attr.state_pressed, android.R.attr.state_enabled}, roundRadii(pressedColor, radii));
+        states.addState(new int[]{android.R.attr.state_hovered, android.R.attr.state_enabled}, roundRadii(hoverColor, radii));
+        states.addState(new int[]{android.R.attr.state_focused, android.R.attr.state_enabled}, roundRadii(hoverColor, radii));
+        states.addState(new int[]{}, roundRadii(Color.TRANSPARENT, radii));
+        GradientDrawable mask = roundRadii(Color.BLACK, radii);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), states, mask);
     }
 

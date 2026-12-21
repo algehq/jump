@@ -71,7 +71,8 @@ separately because R8 can break reflection/bridge paths.
   editor (220ms expand / 180ms collapse) with collapse icon and multi-line text.
 - Long-press shortcuts include the reference title-bar Copy / Paste / Paste & Go popup
   (rounded capsule below the bar, 220/180ms dialog animation, 1dp gray border instead of a
-  shadow in both day/night themes, pressed/hover/focus states with rounded ripple per
+  shadow in both day/night themes, no outer capsule padding, outer-only corner rounding so
+  inner button edges stay square, pressed/hover/focus states with segment ripple per
   button) and site-icon engine picker;
   the bottom toolbar long-press actions are configurable in Settings → Toolbars settings →
   Long-press actions with the reference defaults (back=scroll to top, forward=scroll to

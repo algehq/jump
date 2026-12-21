@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.3.1] — 2026-12-21
+
+### Fixed
+- Title-bar Copy / Paste / Paste & Go capsule now removes the blank padding before and
+  after the button group, and buttons are rounded only at the capsule's outer edges
+  while interior button boundaries stay square. The 1dp gray border is drawn as a
+  foreground outline so it remains crisp above pressed/hover highlights.
+
 ## [0.3.0] — 2026-12-21
 
 ### Added
