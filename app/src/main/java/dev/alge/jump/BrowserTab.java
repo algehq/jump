@@ -105,6 +105,8 @@ public final class BrowserTab {
     private final Host host;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean failed;
+    private boolean errorPage;
+    private String failedUrl;
 
     public BrowserTab(Host host, boolean incognito) {
         this.host = host;
@@ -243,6 +245,8 @@ public final class BrowserTab {
         if (target == null || target.isEmpty()) target = "about:home";
         loaded = true;
         failed = false;
+        errorPage = false;
+        failedUrl = null;
         readerOn = false;
         if (target.equals("about:home") || target.equals("jump://home") || target.equals("v://home")) {
             isInternal = true;
@@ -303,6 +307,11 @@ public final class BrowserTab {
     }
 
     public void reload() {
+        if (errorPage) {
+            String retry = failedUrl != null && !failedUrl.isEmpty() ? failedUrl : url;
+            if (retry != null && !retry.isEmpty()) load(retry);
+            return;
+        }
         if (isInternal || (url != null && (url.startsWith("about:") || url.startsWith("jump://") || InternalPages.isInternalUrl(url)))) {
             if ("about:home".equals(url) || "jump://home".equals(url)) {
                 load("about:home");
@@ -531,6 +540,12 @@ public final class BrowserTab {
         @Override
         public void onPageStarted(WebView view, String target, Bitmap favicon) {
             super.onPageStarted(view, target, favicon);
+            if (errorPage) {
+                isInternal = true;
+                loading = false;
+                host.onTabState(BrowserTab.this);
+                return;
+            }
             loading = true;
             failed = false;
             if (target != null) {
@@ -565,6 +580,11 @@ public final class BrowserTab {
         @Override
         public void onPageFinished(WebView view, String target) {
             super.onPageFinished(view, target);
+            if (errorPage) {
+                loading = false;
+                host.onTabState(BrowserTab.this);
+                return;
+            }
             // Ignore late onPageFinished events from a navigation we already replaced.
             if (loading && !failed && target != null && !matchesCurrent(target)) {
                 return;
@@ -591,6 +611,7 @@ public final class BrowserTab {
 
         @Override
         public void doUpdateVisitedHistory(WebView view, String target, boolean isReload) {
+            if (errorPage) return;
             if (target != null) {
                 if (InternalPages.isInternalUrl(target) || target.startsWith("jump://")) {
                     url = InternalPages.toPublicUrl(target);
@@ -608,15 +629,20 @@ public final class BrowserTab {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request != null && request.isForMainFrame()) {
+                String failedTarget = targetOf(request);
+                if (failedTarget.isEmpty()) failedTarget = url == null ? "" : url;
                 failed = true;
+                errorPage = true;
+                failedUrl = failedTarget;
                 loading = false;
                 int code = error != null ? error.getErrorCode() : 0;
                 String desc = error != null && error.getDescription() != null ? error.getDescription().toString() : "Connection error";
-                String html = InternalPages.errorPage(url, code, desc);
+                String shown = InternalPages.isInternalUrl(failedTarget) ? InternalPages.toPublicUrl(failedTarget) : failedTarget;
+                String html = InternalPages.errorPage(shown, code, desc);
                 isInternal = true;
-                url = INTERNAL_BASE + "error?url=" + Uri.encode(BrowserTab.this.url == null ? "" : targetOf(request));
+                url = failedTarget;
                 title = "Oops";
-                web.loadDataWithBaseURL(INTERNAL_BASE, html, "text/html", "utf-8", null);
+                web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
                 host.onTabState(BrowserTab.this);
             }
         }

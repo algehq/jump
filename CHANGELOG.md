@@ -13,6 +13,15 @@ versioning).
   Jump has no sync service.
 - The **Open in incognito** row was removed from the link long-press context menu.
 
+### Fixed
+- Browsing to `https://jump.internal/` (with or without a trailing slash) now opens the
+  homepage instead of failing with a network error; unknown internal paths serve a
+  local 404 page rather than hitting the network.
+- Error-page **Reload** now retries the original failed URL instead of reloading the
+  inline error page/base origin and navigating to an unexpected URL. The tab keeps the
+  failed URL while the error page is displayed, and `failedUrl` is tracked until a retry.
+  `jump://reload` reuses the same retry path.
+
 ### Changed
 - Internal pages are now addressed publicly with the **`jump://`** scheme
   (`jump://bookmarks`, `jump://history`, `jump://downloads`, `jump://saved`,

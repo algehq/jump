@@ -210,7 +210,12 @@ public, user-facing URLs are clean `jump://` addresses (`jump://bookmarks`,
 `BrowserTab.url` and the synthetic origin loaded by the WebView. `jump://` links are
 handled by `InternalPages.handleSpecial`; legacy `jump://downloader`, `jump://offline`,
 `jump://favorites` and `jump://res` aliases normalise to the canonical names, and
-`https://jump.internal/...` URLs typed directly are accepted as internal aliases.
+`https://jump.internal/...` URLs typed directly are accepted as internal aliases; the
+bare origin maps to `about:home` and unknown internal paths serve a local 404 page.
+`shouldInterceptRequest` never returns null for an internal URL. If a real network load
+fails, `BrowserTab.onReceivedError` sets `errorPage`/`failedUrl`, keeps the original URL
+in `BrowserTab.url` and loads the inline error page with a null base; `reload()` and the
+error page's `jump://reload` link both call `load(failedUrl)` to retry the original URL.
 The Downloads page is a dynamic generated web page: `InternalPages.downloadsJson()`
 serialises each task (title, category, status, size, percent, path, URL) and
 `window.__jumpUpdateDownloads(...)` re-renders the list in place, preserving search,
