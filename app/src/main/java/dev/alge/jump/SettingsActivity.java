@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /** Settings: category home with search + all sub pages with slide transitions. */
 public class SettingsActivity extends FragmentActivity {
@@ -65,7 +66,10 @@ public class SettingsActivity extends FragmentActivity {
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
             {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"}, {"Scripts", "scripts", "Scripts"},
             {"Toolbar UI mode", "toolbars", "General"}, {"Text size", "reader", "General"},
-            {"Search engine", "language", "General"}
+            {"Search engine", "language", "General"}, {"Long-press actions", "longpress", "General"},
+            {"Long-press back", "longpress", "General"}, {"Long-press forward", "longpress", "General"},
+            {"Long-press home", "longpress", "General"}, {"Long-press tab", "longpress", "General"},
+            {"Long-press menu", "longpress", "General"}, {"Focus address bar", "longpress", "General"}
     };
 
     @Override
@@ -335,6 +339,8 @@ public class SettingsActivity extends FragmentActivity {
                 return buildReader();
             case "toolbars":
                 return buildToolbars();
+            case "longpress":
+                return buildLongPress();
             case "language":
                 return buildLanguage();
             default:
@@ -1016,8 +1022,33 @@ public class SettingsActivity extends FragmentActivity {
             p.setOrientation(idx);
             rebuild();
         }).show()));
+        c.addView(row(0, "Long-press actions", "Configure Back, Forward, Home, Tab and Menu button shortcuts", () -> openPage("longpress", null, true)));
         c.addView(toggleRow("Enable search toolbar", "Show search engine shortcuts under the search field", () -> p.getBool("search_toolbar", true), v -> p.putBool("search_toolbar", v)));
         return scaffold("Toolbars settings", scroll(c));
+    }
+
+    // ---- long-press actions -------------------------------------------------------------
+    private LinearLayout buildLongPress() {
+        LinearLayout c = column();
+        c.addView(row(Icons.BACK, "Back button", "Long-press: " + LongPressActions.labelFor(p.keyBack()),
+                () -> pickLongPress("Back button", p.keyBack(), p::setKeyBack)));
+        c.addView(row(Icons.FORWARD, "Forward button", "Long-press: " + LongPressActions.labelFor(p.keyForward()),
+                () -> pickLongPress("Forward button", p.keyForward(), p::setKeyForward)));
+        c.addView(row(Icons.HOME, "Home button", "Long-press: " + LongPressActions.labelFor(p.keyHome()),
+                () -> pickLongPress("Home button", p.keyHome(), p::setKeyHome)));
+        c.addView(row(Icons.TAB, "Tab button", "Long-press: " + LongPressActions.labelFor(p.keyTab()),
+                () -> pickLongPress("Tab button", p.keyTab(), p::setKeyTab)));
+        c.addView(row(Icons.MENU, "Menu button", "Long-press: " + LongPressActions.labelFor(p.keyMenu()),
+                () -> pickLongPress("Menu button", p.keyMenu(), p::setKeyMenu)));
+        return scaffold("Long-press actions", scroll(c));
+    }
+
+    private void pickLongPress(String title, int current, IntConsumer setter) {
+        Dialogs.build(this).title(title + " long-press")
+                .items(LongPressActions.labels(), LongPressActions.indexOf(current), idx -> {
+                    setter.accept(LongPressActions.idAt(idx));
+                    rebuild();
+                }).show();
     }
 
     // ---- language -----------------------------------------------------------------------

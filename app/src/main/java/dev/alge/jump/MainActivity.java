@@ -521,11 +521,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     private boolean runLongPressKey(int actionId) {
-        if (actionId > 0) {
-            if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
-            if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
-            Features.run(this, actionId);
-        }
+        if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
+        if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
+        LongPressActions.run(this, actionId);
         return true;
     }
 
@@ -983,6 +981,27 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (t != null) t.load("about:home");
     }
 
+    public void showTabPanel() {
+        if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
+        if (searchOverlay != null && searchOverlay.isShowing()) searchOverlay.hide();
+        if (tabPanel != null && !tabPanel.isShowing() && !inFullscreen()) {
+            tabPanel.show(space(), Math.max(0, currentIndex()));
+        }
+    }
+
+    public void closeAllTabs() {
+        List<BrowserTab> active = space();
+        for (BrowserTab t : new ArrayList<>(active)) t.destroy();
+        active.clear();
+        currentTabHolder = null;
+        currentTabHolderIndex = 0;
+        if (inIncognito) {
+            exitIncognitoClose();
+        } else {
+            newTab("about:home", false, true);
+        }
+    }
+
     private void toggleTabPanel() {
         if (menuSheet.isShowing()) menuSheet.dismiss();
         if (searchOverlay.isShowing()) searchOverlay.hide();
@@ -1167,7 +1186,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
     }
 
-    private void openSearchFromChrome() {
+    public void openSearchFromChrome() {
         BrowserTab t = currentTab();
         if (t == null) return;
         if (tabPanel.isShowing()) tabPanel.dismiss();
