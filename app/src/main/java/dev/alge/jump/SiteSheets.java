@@ -24,60 +24,88 @@ public final class SiteSheets {
             Dialogs.alert(a, "Page info", url);
             return;
         }
-        final boolean desktop = tab.desktop || SiteConf.has(a, url, SiteConf.DESKTOP);
-        final boolean adblockOn = !SiteConf.has(a, url, SiteConf.ADBLOCK_OFF) && Prefs.get(a).adBlock();
-        final boolean jsOn = !SiteConf.has(a, url, SiteConf.JS_OFF);
-        final boolean imagesBlocked = tab.imagesBlocked();
-        final boolean cookiesOff = SiteConf.has(a, url, SiteConf.COOKIES_BLOCK);
+        final Dialogs.D[] dRef = new Dialogs.D[1];
+        dRef[0] = Dialogs.build(a).title(site).header(url, url.startsWith("https://") ? Icons.LOCK : Icons.GLOBE)
+                .sheet().rows(siteInfoRows(a, tab), which -> onSiteInfoRow(dRef[0], a, tab, which))
+                .autoDismiss(false).show();
+    }
+
+    private static List<Dialogs.Row> siteInfoRows(MainActivity a, BrowserTab tab) {
+        String url = tab == null ? "" : tab.currentUrl();
+        boolean desktop = tab != null && (tab.desktop || SiteConf.has(a, url, SiteConf.DESKTOP));
+        boolean jsOn = !SiteConf.has(a, url, SiteConf.JS_OFF);
+        boolean imagesBlocked = tab != null && tab.imagesBlocked();
+        boolean cookiesOff = SiteConf.has(a, url, SiteConf.COOKIES_BLOCK);
         List<Dialogs.Row> rows = new ArrayList<>();
         rows.add(new Dialogs.Row(Icons.DESKTOP, "Desktop site", desktop ? "On" : "Off", 0, desktop));
-        rows.add(new Dialogs.Row(Icons.SHIELD, "Ad blocking", (SiteConf.has(a, url, SiteConf.ADBLOCK_OFF) ? "Off for this site" : "On for this site") + " • " + tab.blockedCount + " blocked", 0, !SiteConf.has(a, url, SiteConf.ADBLOCK_OFF)));
+        rows.add(new Dialogs.Row(Icons.SHIELD, "Ad blocking", (SiteConf.has(a, url, SiteConf.ADBLOCK_OFF) ? "Off for this site" : "On for this site") + " • " + (tab == null ? 0 : tab.blockedCount) + " blocked", 0, !SiteConf.has(a, url, SiteConf.ADBLOCK_OFF)));
         rows.add(new Dialogs.Row(Icons.SCRIPTS, "JavaScript", jsOn ? "On" : "Off", 0, jsOn));
         rows.add(new Dialogs.Row(Icons.IMAGE, "Block images", imagesBlocked ? "On" : "Off", 0, imagesBlocked));
         rows.add(new Dialogs.Row(Icons.LOCK, "Block cookies", cookiesOff ? "On" : "Off", 0, cookiesOff));
         rows.add(new Dialogs.Row(Icons.INFO, "Page info", url));
-        Dialogs.D d = Dialogs.build(a).title(site).header(url, url.startsWith("https://") ? Icons.LOCK : Icons.GLOBE).sheet().rows(rows, which -> {
-            switch (which) {
-                case 0:
-                    SiteConf.setFlag(a, url, SiteConf.DESKTOP, !desktop);
-                    tab.desktop = !desktop;
-                    tab.applyPageSettings();
-                    tab.reload();
-                    Ui.toast(a, !desktop ? "Desktop site" : "Mobile site");
-                    break;
-                case 1:
-                    SiteConf.setFlag(a, url, SiteConf.ADBLOCK_OFF, !SiteConf.has(a, url, SiteConf.ADBLOCK_OFF));
-                    tab.reload();
-                    Ui.toast(a, SiteConf.has(a, url, SiteConf.ADBLOCK_OFF) ? "Ad blocking disabled for this site" : "Ad blocking enabled for this site");
-                    break;
-                case 2:
-                    SiteConf.setFlag(a, url, SiteConf.JS_OFF, jsOn);
-                    tab.applyPageSettings();
-                    tab.reload();
-                    break;
-                case 3:
-                    SiteConf.setFlag(a, url, SiteConf.IMAGES_BLOCK, !imagesBlocked);
-                    tab.applyPageSettings();
-                    tab.reload();
-                    break;
-                case 4:
-                    SiteConf.setFlag(a, url, SiteConf.COOKIES_BLOCK, !cookiesOff);
-                    break;
-                case 5:
-                    Dialogs.alert(a, "Page info", "URL: " + url + "\nTitle: " + (tab.title == null ? "" : tab.title));
-                    break;
-                default:
-                    break;
+        return rows;
+    }
+
+    private static void onSiteInfoRow(Dialogs.D d, MainActivity a, BrowserTab tab, int which) {
+        if (tab == null) return;
+        String url = tab.currentUrl();
+        switch (which) {
+            case 0: {
+                boolean desktop = tab.desktop || SiteConf.has(a, url, SiteConf.DESKTOP);
+                SiteConf.setFlag(a, url, SiteConf.DESKTOP, !desktop);
+                tab.desktop = !desktop;
+                tab.applyPageSettings();
+                tab.reload();
+                Ui.toast(a, !desktop ? "Desktop site" : "Mobile site");
+                break;
             }
-            a.ui.postDelayed(() -> showSiteInfo(a, tab), 180);
-        }).autoDismiss(false);
-        d.show();
+            case 1: {
+                boolean off = SiteConf.has(a, url, SiteConf.ADBLOCK_OFF);
+                SiteConf.setFlag(a, url, SiteConf.ADBLOCK_OFF, !off);
+                tab.reload();
+                Ui.toast(a, !off ? "Ad blocking disabled for this site" : "Ad blocking enabled for this site");
+                break;
+            }
+            case 2: {
+                boolean jsOn = !SiteConf.has(a, url, SiteConf.JS_OFF);
+                SiteConf.setFlag(a, url, SiteConf.JS_OFF, jsOn);
+                tab.applyPageSettings();
+                tab.reload();
+                break;
+            }
+            case 3: {
+                boolean blocked = tab.imagesBlocked();
+                SiteConf.setFlag(a, url, SiteConf.IMAGES_BLOCK, !blocked);
+                tab.applyPageSettings();
+                tab.reload();
+                break;
+            }
+            case 4: {
+                boolean off = SiteConf.has(a, url, SiteConf.COOKIES_BLOCK);
+                SiteConf.setFlag(a, url, SiteConf.COOKIES_BLOCK, !off);
+                break;
+            }
+            case 5:
+                Dialogs.alert(a, "Page info", "URL: " + url + "\nTitle: " + (tab.title == null ? "" : tab.title));
+                return;
+            default:
+                return;
+        }
+        d.updateRows(siteInfoRows(a, tab), next -> onSiteInfoRow(d, a, tab, next));
     }
 
     public static void showAdBlock(MainActivity a, BrowserTab tab) {
-        final Prefs p = Prefs.get(a);
         final String url = tab == null ? "" : tab.currentUrl();
         final String site = Urls.siteKey(url);
+        final Dialogs.D[] dRef = new Dialogs.D[1];
+        dRef[0] = Dialogs.build(a).title("Ad blocking").header(site.isEmpty() ? "All sites" : site, Icons.SHIELD)
+                .sheet().rows(adBlockRows(a, tab, site), which -> onAdBlockRow(dRef[0], a, tab, site, which))
+                .autoDismiss(false).show();
+    }
+
+    private static List<Dialogs.Row> adBlockRows(MainActivity a, BrowserTab tab, String site) {
+        final Prefs p = Prefs.get(a);
+        final String url = tab == null ? "" : tab.currentUrl();
         final boolean siteOff = tab != null && SiteConf.has(a, url, SiteConf.ADBLOCK_OFF);
         final int blocked = tab == null ? 0 : tab.blockedCount;
         List<Dialogs.Row> rows = new ArrayList<>();
@@ -87,29 +115,35 @@ public final class SiteSheets {
         rows.add(new Dialogs.Row(Icons.SHIELD_CHECK, "Built-in filters only block common ads", p.builtinFilters() ? "On" : "Off", 0, p.builtinFilters()));
         rows.add(new Dialogs.Row(Icons.LIST, "Blocked list"));
         rows.add(new Dialogs.Row(Icons.PLUS, "Add filter"));
-        Dialogs.D d = Dialogs.build(a).title("Ad blocking").header(site.isEmpty() ? "All sites" : site, Icons.SHIELD).sheet().rows(rows, which -> {
-            int idx = 0;
-            if (which == idx++) {
-                p.setAdBlock(!p.adBlock());
-                if (tab != null) tab.reload();
-                Ui.toast(a, p.adBlock() ? "Ad blocking enabled" : "Ad blocking disabled");
-            } else if (!site.isEmpty() && which == idx++) {
-                SiteConf.setFlag(a, url, SiteConf.ADBLOCK_OFF, !siteOff);
-                if (tab != null) tab.reload();
-                Ui.toast(a, !siteOff ? "Ad blocking disabled for this site" : "Ad blocking enabled for this site");
-            } else if (which == idx++) {
-                // info row
-            } else if (which == idx++) {
-                p.setBuiltinFilters(!p.builtinFilters());
-                if (tab != null) tab.reload();
-            } else if (which == idx++) {
-                showBlockedList(a, tab);
-            } else {
-                addFilterDialog(a, tab, site);
-            }
-            a.ui.postDelayed(() -> showAdBlock(a, tab), 180);
-        }).autoDismiss(false);
-        d.show();
+        return rows;
+    }
+
+    private static void onAdBlockRow(Dialogs.D d, MainActivity a, BrowserTab tab, String site, int which) {
+        final Prefs p = Prefs.get(a);
+        final String url = tab == null ? "" : tab.currentUrl();
+        final boolean siteOff = SiteConf.has(a, url, SiteConf.ADBLOCK_OFF);
+        int idx = 0;
+        if (which == idx++) {
+            p.setAdBlock(!p.adBlock());
+            if (tab != null) tab.reload();
+            Ui.toast(a, p.adBlock() ? "Ad blocking enabled" : "Ad blocking disabled");
+        } else if (!site.isEmpty() && which == idx++) {
+            SiteConf.setFlag(a, url, SiteConf.ADBLOCK_OFF, !siteOff);
+            if (tab != null) tab.reload();
+            Ui.toast(a, !siteOff ? "Ad blocking disabled for this site" : "Ad blocking enabled for this site");
+        } else if (which == idx++) {
+            // info row
+        } else if (which == idx++) {
+            p.setBuiltinFilters(!p.builtinFilters());
+            if (tab != null) tab.reload();
+        } else if (which == idx++) {
+            showBlockedList(a, tab);
+            return;
+        } else {
+            addFilterDialog(a, tab, site);
+            return;
+        }
+        d.updateRows(adBlockRows(a, tab, site), next -> onAdBlockRow(d, a, tab, site, next));
     }
 
     private static void addFilterDialog(MainActivity a, BrowserTab tab, String site) {

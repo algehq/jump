@@ -87,6 +87,8 @@ separately because R8 can break reflection/bridge paths.
   fresh home tab; Cancel stays in incognito.
 - Dialogs have clean rounded corners (no grey halo), are capped in height, scroll when long,
   and use circular toggle indicators.
+- Site information and Ad blocking sheets update in place when an option is toggled; no
+  duplicate sheet stacks behind the new one.
 - Menu, settings, toolbar, tab panel and context sheets use the bundled vector icons.
 - Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
   contrast and accent colour.

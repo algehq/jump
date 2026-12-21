@@ -97,7 +97,9 @@ and all native views pick up the new palette cleanly.
 - Settings pages push/pop with 220 ms full-width horizontal slides (`slide_in_right`,
   `slide_out_left`, etc.).
 - Dialogs and the title-bar capsule popup open with 220 ms fade + 10% rise + 0.9 scale from
-  the bottom pivot; close in 180 ms.
+  the bottom pivot; close in 180 ms. `Dialogs.D.updateRows()` replaces the row list inside
+  an existing dialog, used by the Site information and Ad blocking sheets so toggling an
+  option refreshes that same sheet rather than stacking another one.
 - Bottom sheets slide up 220 ms and down 180 ms.
 - The paged menu sheet slides up over a full-screen 20% black dim; tabs/indicator dots stay
   in sync with `ViewPager2`. Before `root` becomes `VISIBLE`, `show()` cancels running

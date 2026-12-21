@@ -83,6 +83,7 @@ public final class Dialogs {
         private int headerIcon;
         private boolean autoDismiss = true;
         private Dialog dialog;
+        private LinearLayout rowsView;
 
         private D(Activity a) {
             this.act = a;
@@ -267,48 +268,10 @@ public final class Dialogs {
 
             // plain rows (sheets / lists)
             if (rows != null) {
-                LinearLayout list = new LinearLayout(act);
-                list.setOrientation(LinearLayout.VERTICAL);
-                for (int i = 0; i < rows.size(); i++) {
-                    Row r = rows.get(i);
-                    final int idx = i;
-                    LinearLayout row = new LinearLayout(act);
-                    row.setOrientation(LinearLayout.HORIZONTAL);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setMinimumHeight(Ui.dp(act, 48));
-                    int padH = sheet ? 20 : 16;
-                    row.setPadding(Ui.dp(act, padH), Ui.dp(act, 12), Ui.dp(act, padH), Ui.dp(act, 12));
-                    row.setBackground(Ui.rippleRect(act, Theme.ripple(act)));
-                    if (r.icon != 0) {
-                        ImageView iv = new ImageView(act);
-                        iv.setImageDrawable(Icons.get(act, r.icon, r.color != 0 ? r.color : Theme.icon(act)));
-                        row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24)));
-                        row.addView(spaceH(act, 16));
-                    }
-                    LinearLayout tx = new LinearLayout(act);
-                    tx.setOrientation(LinearLayout.VERTICAL);
-                    TextView tv = Ui.text(act, r.label, 15, r.color != 0 ? r.color : Theme.text(act));
-                    tx.addView(tv);
-                    if (r.sub != null && !r.sub.isEmpty()) {
-                        TextView sv = Ui.text(act, r.sub, 12, Theme.subText(act));
-                        sv.setPadding(0, Ui.dp(act, 2), 0, 0);
-                        sv.setSingleLine(true);
-                        sv.setEllipsize(TextUtils.TruncateAt.END);
-                        tx.addView(sv);
-                    }
-                    row.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                    if (r.checked) {
-                        ImageView ck = new ImageView(act);
-                        ck.setImageDrawable(new CircleCheck(Theme.accent(act), true));
-                        row.addView(ck, new LinearLayout.LayoutParams(Ui.dp(act, 16), Ui.dp(act, 16)));
-                    }
-                    row.setOnClickListener(v -> {
-                        if (onRow != null) onRow.accept(idx);
-                        if (autoDismiss) dismiss();
-                    });
-                    list.addView(row);
-                }
-                mid.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                rowsView = new LinearLayout(act);
+                rowsView.setOrientation(LinearLayout.VERTICAL);
+                populateRows();
+                mid.addView(rowsView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
 
             // single-choice items: 16dp circular indicator on the left, accent disc when selected
@@ -487,6 +450,58 @@ public final class Dialogs {
                 if (w != null) w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
             }
             return this;
+        }
+
+        /** Replaces the sheet's row list in place, keeping the same dialog open. */
+        public D updateRows(List<Row> newRows, Consumer<Integer> cb) {
+            rows = newRows;
+            onRow = cb;
+            if (rowsView != null && dialog != null && dialog.isShowing()) populateRows();
+            return this;
+        }
+
+        private void populateRows() {
+            if (rowsView == null || rows == null) return;
+            rowsView.removeAllViews();
+            for (int i = 0; i < rows.size(); i++) {
+                Row r = rows.get(i);
+                final int idx = i;
+                LinearLayout row = new LinearLayout(act);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight(Ui.dp(act, 48));
+                int padH = sheet ? 20 : 16;
+                row.setPadding(Ui.dp(act, padH), Ui.dp(act, 12), Ui.dp(act, padH), Ui.dp(act, 12));
+                row.setBackground(Ui.rippleRect(act, Theme.ripple(act)));
+                if (r.icon != 0) {
+                    ImageView iv = new ImageView(act);
+                    iv.setImageDrawable(Icons.get(act, r.icon, r.color != 0 ? r.color : Theme.icon(act)));
+                    row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(act, 24), Ui.dp(act, 24)));
+                    row.addView(spaceH(act, 16));
+                }
+                LinearLayout tx = new LinearLayout(act);
+                tx.setOrientation(LinearLayout.VERTICAL);
+                TextView tv = Ui.text(act, r.label, 15, r.color != 0 ? r.color : Theme.text(act));
+                tx.addView(tv);
+                if (r.sub != null && !r.sub.isEmpty()) {
+                    TextView sv = Ui.text(act, r.sub, 12, Theme.subText(act));
+                    sv.setPadding(0, Ui.dp(act, 2), 0, 0);
+                    sv.setSingleLine(true);
+                    sv.setEllipsize(TextUtils.TruncateAt.END);
+                    tx.addView(sv);
+                }
+                row.addView(tx, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                if (r.checked) {
+                    ImageView ck = new ImageView(act);
+                    ck.setImageDrawable(new CircleCheck(Theme.accent(act), true));
+                    row.addView(ck, new LinearLayout.LayoutParams(Ui.dp(act, 16), Ui.dp(act, 16)));
+                }
+                row.setOnClickListener(v -> {
+                    if (onRow != null) onRow.accept(idx);
+                    if (autoDismiss) dismiss();
+                });
+                rowsView.addView(row);
+            }
         }
 
         private void paintCircle(ImageView iv, boolean on) {

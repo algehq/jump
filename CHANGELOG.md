@@ -13,6 +13,9 @@ versioning).
   after the button group, and buttons are rounded only at the capsule's outer edges
   while interior button boundaries stay square. The 1dp gray border is drawn as a
   foreground outline so it remains crisp above pressed/hover highlights.
+- Site information and Ad blocking bottom sheets now update their rows in place when
+  an option is toggled instead of reopening a second sheet on top of the previous one.
+  `Dialogs.D.updateRows(...)` replaces the row list inside the existing dialog.
 
 ### Changed
 - Opening Bookmarks, History, Downloads or Saved pages now opens the internal page in
