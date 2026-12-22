@@ -63,6 +63,7 @@ public class SettingsActivity extends FragmentActivity {
             {"Favorites", "customization", "Customization"}, {"Do not track", "privacy", "Privacy"}, {"Disable WebRTC", "privacy", "Privacy"},
             {"Do not sell or share data", "privacy", "Privacy"},
             {"Enable force zoom", "advanced", "Advanced"},
+            {"Show sniffer button automatically", "advanced", "Advanced"},
             {"Enable search toolbar", "toolbars", "Toolbars settings"},
             {"Enable webpage debugging", "advanced", "Advanced"},
             {"Ignore SSL certificate warnings", "advanced", "Advanced"},
@@ -692,6 +693,7 @@ public class SettingsActivity extends FragmentActivity {
     private LinearLayout buildAdvanced() {
         LinearLayout c = column();
         c.addView(toggleRow("Enable force zoom", null, p::forceZoom, v -> p.setForceZoom(v)));
+        c.addView(toggleRow("Show sniffer button automatically", null, p::autoSniffer, v -> p.setAutoSniffer(v)));
         c.addView(toggleRow("Enable webpage debugging", null, p::webDebug, v -> {
             p.setWebDebug(v);
             WebView.setWebContentsDebuggingEnabled(v);

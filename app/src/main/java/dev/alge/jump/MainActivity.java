@@ -91,7 +91,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     FrameLayout fullscreenContainer;
     LinearLayout topBar, navBar, findBar;
     ProgressBar progressBar;
-    ImageView siteIcon, scanIcon, backBtn, fwdBtn, homeBtn, menuBtn, tabIcon;
+    ImageView siteIcon, scanIcon, backBtn, fwdBtn, homeBtn, menuBtn, tabIcon, sniffButton;
     TextView titleView, tabCountView, findCount;
     FrameLayout tabBtn;
     EditText findInput;
@@ -289,7 +289,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         applyTheme();
         updateChrome();
         BrowserTab activeTab = currentTab();
-        if (activeTab != null) activeTab.applyForceZoom();
+        if (activeTab != null) {
+            activeTab.applyForceZoom();
+            activeTab.applyAutoSniff();
+        }
         if (Prefs.get(this).getBool("home_dirty", false)) {
             Prefs.get(this).putBool("home_dirty", false);
             BrowserTab t = currentTab();
@@ -569,6 +572,20 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         menuBtn.setOnLongClickListener(v -> runLongPressKey(Prefs.get(this).keyMenu()));
         root.addView(navBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        sniffButton = new ImageView(this);
+        sniffButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        sniffButton.setPadding(Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13));
+        sniffButton.setImageDrawable(Icons.get(this, Icons.RESOURCE, Theme.icon(this), 22));
+        sniffButton.setBackground(Ui.rippleWithContent(Ui.oval(Theme.chrome(this)), Theme.ripple(this), Ui.dp(this, 24)));
+        sniffButton.setElevation(Ui.dp(this, 3));
+        sniffButton.setContentDescription("Resources");
+        sniffButton.setVisibility(View.GONE);
+        sniffButton.setOnClickListener(v -> {
+            BrowserTab t = currentTab();
+            if (t != null) openInternalFrom(t, "jump://resources");
+        });
+        root.addView(sniffButton, new FrameLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+
         // fullscreen video container
         fullscreenContainer = new FrameLayout(this);
         fullscreenContainer.setBackgroundColor(Color.BLACK);
@@ -824,6 +841,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         Ui.applySystemBarIcons(this);
         topBar.setBackgroundColor(isChromeAtTop() ? Theme.bg(this) : Theme.bg(this));
         navBar.setBackgroundColor(Theme.bg(this));
+        if (sniffButton != null) {
+            sniffButton.setImageDrawable(Icons.get(this, Icons.RESOURCE, Theme.icon(this), 22));
+            sniffButton.setBackground(Ui.rippleWithContent(Ui.oval(Theme.chrome(this)), Theme.ripple(this), Ui.dp(this, 24)));
+        }
         titleView.setTextColor(Theme.text(this));
         tabCountView.setTextColor(Theme.icon(this));
         for (int i = 0; i < navBar.getChildCount(); i++) {
@@ -996,6 +1017,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         flp.bottomMargin = bottomChrome + ime + Ui.dp(this, 0);
         findBar.setLayoutParams(flp);
 
+        if (sniffButton != null) {
+            FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) sniffButton.getLayoutParams();
+            slp.gravity = Gravity.BOTTOM | Gravity.END;
+            slp.rightMargin = Ui.dp(this, 16);
+            slp.bottomMargin = bottomChrome + ime + Ui.dp(this, 16);
+            sniffButton.setLayoutParams(slp);
+        }
+
         if (tabPanel != null) {
             tabPanel.setInsets(topChrome, bottomChrome);
         }
@@ -1032,11 +1061,20 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private int currentTabHolderIndex = 0;
 
     public BrowserTab newTab(String url, boolean incognito, boolean foreground) {
+        return newTab(url, incognito, foreground, null);
+    }
+
+    private BrowserTab newTab(String url, boolean incognito, boolean foreground, BrowserTab sniffSource) {
         if (incognito && !inIncognito) enterIncognito(false);
         boolean incog = incognito || inIncognito;
         BrowserTab t = new BrowserTab(this, incog);
         t.pendingUrl = url == null || url.isEmpty() ? "about:home" : url;
         t.title = "about:home".equals(t.pendingUrl) ? "Homepage" : Urls.displayUrl(t.pendingUrl);
+        if (sniffSource != null && t.pendingUrl.startsWith("jump://resources")) {
+            synchronized (sniffSource.sniffed) {
+                t.sniffed.addAll(sniffSource.sniffed);
+            }
+        }
         List<BrowserTab> list = incog ? incogTabs : normalTabs;
         list.add(t);
         if (foreground) {
@@ -1287,6 +1325,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             siteIcon.setImageDrawable(Icons.get(this, ic, Theme.icon(this), 22));
         }
         updateActionIcon(t);
+        updateSniffButton(t);
         if (progressBar != null) {
             if (t.loading) {
                 progressBar.setVisibility(View.VISIBLE);
@@ -1295,6 +1334,13 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 progressBar.setVisibility(View.INVISIBLE);
             }
         }
+    }
+
+    private void updateSniffButton(BrowserTab t) {
+        if (sniffButton == null) return;
+        boolean show = t != null && Prefs.get(this).autoSniffer() && !inFullscreen()
+                && t.isHttpPage() && !t.sniffed.isEmpty();
+        sniffButton.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     private void onSiteIconTap() {
@@ -1657,7 +1703,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void openInternalFrom(BrowserTab tab, String url) {
         if (tab == null) tab = currentTab();
         if (tab != null && tab.isHome()) tab.load(url);
-        else newTab(url, inIncognito, true);
+        else newTab(url, inIncognito, true, url != null && url.startsWith("jump://resources") ? tab : null);
     }
 
     @Override
@@ -2082,6 +2128,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         });
     }
 
+    @Override
+    public void onSniffed(BrowserTab tab) {
+        ui.post(() -> {
+            if (destroyed || tab != currentTab()) return;
+            updateSniffButton(tab);
+        });
+    }
+
     private void setToolbarsHidden(boolean hidden) {
         if (toolbarsHidden == hidden && toolbarAnimator == null
                 && Math.abs(toolbarHideFraction - (hidden ? 1f : 0f)) < 0.001f) return;
@@ -2165,6 +2219,29 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 case 302:
                     Features.onMarkAdResult(this, tab, o);
                     break;
+                case 303: {
+                    JSONArray arr = o.optJSONArray("items");
+                    if (arr != null) {
+                        synchronized (tab.sniffed) {
+                            for (int i = 0; i < arr.length() && tab.sniffed.size() < 200; i++) {
+                                JSONObject it = arr.optJSONObject(i);
+                                if (it == null) continue;
+                                String u = it.optString("u", "");
+                                if (u.isEmpty()) continue;
+                                boolean exists = false;
+                                for (String[] r : tab.sniffed) {
+                                    if (u.equals(r[0])) {
+                                        exists = true;
+                                        break;
+                                    }
+                                }
+                                if (!exists) tab.sniffed.add(new String[]{u, it.optString("t", "")});
+                            }
+                        }
+                    }
+                    if (tab == currentTab()) updateSniffButton(tab);
+                    break;
+                }
                 case 350:
                     if (!o.optBoolean("ok", true)) {
                         Ui.toast(this, o.optString("msg", "It cannot work on this site."));

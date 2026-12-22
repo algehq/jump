@@ -94,7 +94,9 @@ separately because R8 can break reflection/bridge paths.
 - Toolbars settings → Auto-hide toolbars: Always show; Scroll to hide/show hides both bars
   while scrolling down and restores them on scroll up; Press to hide/show toggles them on
   tapping non-interactive page content. Bars return on tab switch, new page, menu, search
-  or tab panel.
+  or tab panel; hiding/showing animates both bars and content margins over 180ms.
+- Advanced → Show sniffer button automatically scans DOM media and media network requests
+  and shows a floating Resources button over the page; tapping it opens `jump://resources`.
 - Tabs create their WebView only on first selection and pause background tabs; restored
   tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
   per-site image and cookie blocking are enforced.

@@ -61,6 +61,9 @@ public final class Js {
                     "var as=document.querySelectorAll('a[href]');for(var a=0;a<as.length;a++){var h=as[a].href;if(/\\.(mp4|m3u8|mp3|webm|mkv|flv|m4a|ogg|wav|pdf|zip|apk)(\\?|$)/i.test(h))add(h,'link');}" +
                     "window.__jumpPost({action:301, items:out});}catch(e){}})();";
 
+    /** Auto-sniffer variant that merges resources without opening the resources page. */
+    public static final String AUTO_SNIFF = SNIFF.replace("action:301", "action:303");
+
     public static final String EXTRACT_TEXT =
             "(function(){try{var t=document.body?document.body.innerText:'';return t.replace(/\\s+/g,' ').trim();}catch(e){return '';}})();";
 

@@ -69,6 +69,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Do Not Track / Global Privacy Control signals, WebRTC disable option, third-party cookie
   policy, and HTTPS certificate warnings.
 - User scripts with URL match patterns.
+- Optional automatic resource sniffer with a floating Resources button when page or network
+  media is detected.
 - QR scanner built on Camera2 and ZXing, with torch control.
 - Clear-data dialog and a clear-data-on-exit checklist: Cache, Form data, History, Web
   storage, Cookies, App cache, and Tabs.

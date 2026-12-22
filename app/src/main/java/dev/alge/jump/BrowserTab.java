@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 /** One browser tab: a WebView plus its clients, state and page-level injections. */
 public final class BrowserTab {
@@ -86,6 +87,8 @@ public final class BrowserTab {
         void onPageScrolled(BrowserTab tab, int scrollY, int deltaY);
 
         void onPageTapped(BrowserTab tab);
+
+        void onSniffed(BrowserTab tab);
     }
 
     public WebView web;
@@ -111,6 +114,7 @@ public final class BrowserTab {
     private String failedUrl;
     private int cachedSiteFlags = 0;
     private String settingsSite = "";
+    private static final Pattern MEDIA_URL = Pattern.compile("(?i)\\.(mp4|m4v|webm|mkv|mov|avi|flv|m3u8|mp3|m4a|aac|ogg|oga|wav|flac)(?:[?#]|$)");
 
     public BrowserTab(Host host, boolean incognito) {
         this.host = host;
@@ -502,6 +506,12 @@ public final class BrowserTab {
         }
     }
 
+    /** Runs the automatic media scan when the auto-sniffer setting is enabled. */
+    public void applyAutoSniff() {
+        if (web == null || !isHttpPage()) return;
+        if (Prefs.get(ctx()).autoSniffer()) evaluate(Js.AUTO_SNIFF, null);
+    }
+
     /** Applies or restores viewport zoom restrictions for the force-zoom setting. */
     public void applyForceZoom() {
         if (web == null || !isHttpPage()) return;
@@ -563,6 +573,7 @@ public final class BrowserTab {
             if (Prefs.get(c).scriptsEnabled()) injectUserScripts();
             Inject.applyNightAndMedia(this);
             applyForceZoom();
+            applyAutoSniff();
         }
         evaluate("window.__jumpApply && window.__jumpApply();", null);
     }
@@ -666,6 +677,12 @@ public final class BrowserTab {
             }
             loading = true;
             failed = false;
+            boolean internalTarget = target != null && (InternalPages.isInternalUrl(target) || target.startsWith("jump://"));
+            if (!internalTarget) {
+                synchronized (sniffed) {
+                    sniffed.clear();
+                }
+            }
             if (target != null) {
                 boolean internal = InternalPages.isInternalUrl(target) || target.startsWith("jump://");
                 if (internal) {
@@ -801,6 +818,10 @@ public final class BrowserTab {
                     return r;
                 }
             }
+            if (isHttpPage() && Prefs.get(ctx()).autoSniffer() && "GET".equalsIgnoreCase(request.getMethod())
+                    && MEDIA_URL.matcher(u).find()) {
+                if (recordSniffed(u, "media")) host.onSniffed(BrowserTab.this);
+            }
             if (isHttpPage() && Prefs.get(ctx()).adBlock()) {
                 if (AdBlock.get(ctx()).shouldBlock(u, url, siteAdBlockOff())) {
                     if (!request.isForMainFrame()) {
@@ -819,6 +840,18 @@ public final class BrowserTab {
         @Override
         public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
             host.onRenderGone(BrowserTab.this);
+            return true;
+        }
+    }
+
+    private boolean recordSniffed(String url, String type) {
+        if (url == null || url.isEmpty()) return false;
+        synchronized (sniffed) {
+            for (String[] r : sniffed) {
+                if (url.equals(r[0])) return false;
+            }
+            if (sniffed.size() >= 200) return false;
+            sniffed.add(new String[]{url, type == null ? "" : type});
             return true;
         }
     }
