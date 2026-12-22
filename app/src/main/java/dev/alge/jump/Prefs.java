@@ -352,7 +352,7 @@ public final class Prefs {
     }
 
     public void addBlocked(int n) {
-        putInt("adblockedtimes", blockedTotal() + n);
+        addBlocked(n, 0);
     }
 
     public long blockedBytesSaved() {
@@ -360,7 +360,15 @@ public final class Prefs {
     }
 
     public void addBlockedBytes(long n) {
-        putLong("adblockedbytes", blockedBytesSaved() + n);
+        addBlocked(0, n);
+    }
+
+    /** Batches blocked-request counters into one preference write. */
+    public void addBlocked(int count, long bytes) {
+        if (count <= 0 && bytes <= 0) return;
+        int total = blockedTotal() + Math.max(0, count);
+        long saved = blockedBytesSaved() + Math.max(0, bytes);
+        sp.edit().putInt("adblockedtimes", total).putLong("adblockedbytes", saved).apply();
     }
 
     // ---- Scripts ------------------------------------------------------------------------

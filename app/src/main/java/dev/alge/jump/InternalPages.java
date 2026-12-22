@@ -724,10 +724,12 @@ public final class InternalPages {
     private static String resourcesPage(Context ctx, BrowserTab tab, String secret) {
         StringBuilder body = new StringBuilder();
         body.append("<div class=\"top\"><h1>Resources</h1></div><div class=\"list\">");
-        if (tab == null || tab.sniffed.isEmpty()) {
+        List<String[]> sniffed = new ArrayList<>();
+        if (tab != null) synchronized (tab.sniffed) { sniffed.addAll(tab.sniffed); }
+        if (sniffed.isEmpty()) {
             body.append("<div class=\"empty\">This site does not support resource sniffing</div>");
         } else {
-            for (String[] r : tab.sniffed) {
+            for (String[] r : sniffed) {
                 String u = r[0];
                 String t = r.length > 1 ? r[1] : "";
                 body.append("<div class=\"item\"><a class=\"row\" href=\"").append(esc("jump://open?url=" + Uri.encode(u))).append("\">")
@@ -747,7 +749,9 @@ public final class InternalPages {
             body.append("<div class=\"empty\">The page has no network log.</div>");
         } else {
             body.append("<div class=\"pre\">");
-            for (String l : tab.networkLog) body.append(esc(l)).append('\n');
+            synchronized (tab.networkLog) {
+                for (String l : tab.networkLog) body.append(esc(l)).append('\n');
+            }
             body.append("</div>");
         }
         return page(ctx, "Network log", body.toString(), "");

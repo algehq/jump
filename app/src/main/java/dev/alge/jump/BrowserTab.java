@@ -6,8 +6,6 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.Message;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,10 +32,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** One browser tab: a WebView plus its clients, state and page-level injections. */
 public final class BrowserTab {
@@ -89,7 +89,7 @@ public final class BrowserTab {
     public String url = "about:home";
     public String title = "Homepage";
     public int progress;
-    public int blockedCount;
+    public final AtomicInteger blockedCount = new AtomicInteger();
     public boolean imagesBlocked;
     public boolean isInternal;
     public boolean loading;
@@ -98,11 +98,9 @@ public final class BrowserTab {
     public boolean readerOn;
     public long createdAt = System.currentTimeMillis();
     public boolean isForeground;
-    public final List<String> blockedUrls = new ArrayList<>();
-    public final List<String> networkLog = new ArrayList<>();
-    public final List<String[]> sniffed = new ArrayList<>();
+    public final List<String> networkLog = Collections.synchronizedList(new ArrayList<>());
+    public final List<String[]> sniffed = Collections.synchronizedList(new ArrayList<>());
     private final Host host;
-    private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean failed;
     private boolean errorPage;
     private String failedUrl;
@@ -261,7 +259,6 @@ public final class BrowserTab {
         } catch (Throwable ignored) {
         }
         web = null;
-        ui.removeCallbacksAndMessages(null);
     }
 
     public void pause() {
@@ -656,9 +653,6 @@ public final class BrowserTab {
             }
             if (failed) return;
             onPageReady();
-            if (Prefs.get(ctx()).adBlock() && !AdBlock.siteDisabled(ctx(), url) && blockedCount > 0) {
-                // refresh the counter shown in the menu on next open
-            }
             if (!incognito && !isInternal && Urls.isHttp(url)) {
                 Data.get(ctx()).recordHistory(title, url);
             }
@@ -738,14 +732,13 @@ public final class BrowserTab {
             if (isHttpPage() && Prefs.get(ctx()).adBlock()) {
                 if (AdBlock.get(ctx()).shouldBlock(u, url)) {
                     if (!request.isForMainFrame()) {
-                        blockedCount++;
+                        blockedCount.incrementAndGet();
                         host.onBlocked(BrowserTab.this, u);
-                        networkLog.add("BLOCK " + u);
+                        addNetworkLog("BLOCK " + u);
                         return new WebResourceResponse("text/plain", "utf-8", 200, "OK", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
                     }
                 } else if (request.isForMainFrame() || "GET".equalsIgnoreCase(request.getMethod())) {
-                    networkLog.add((request.isForMainFrame() ? "DOC " : "REQ ") + request.getMethod() + " " + u);
-                    if (networkLog.size() > 200) networkLog.remove(0);
+                    addNetworkLog((request.isForMainFrame() ? "DOC " : "REQ ") + request.getMethod() + " " + u);
                 }
             }
             return null;
@@ -755,6 +748,13 @@ public final class BrowserTab {
         public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
             host.onRenderGone(BrowserTab.this);
             return true;
+        }
+    }
+
+    private void addNetworkLog(String line) {
+        synchronized (networkLog) {
+            networkLog.add(line);
+            while (networkLog.size() > 200) networkLog.remove(0);
         }
     }
 

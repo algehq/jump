@@ -119,9 +119,27 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private int lastBackPress = 0;
     private boolean destroyed = false;
     private boolean clearedOnExit = false;
+    private final Object blockedLock = new Object();
+    private int pendingBlocked = 0;
+    private boolean blockedFlushScheduled = false;
 
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
+
+    private final Runnable flushBlockedRunnable = () -> {
+        int n;
+        synchronized (blockedLock) {
+            n = pendingBlocked;
+            pendingBlocked = 0;
+            blockedFlushScheduled = false;
+        }
+        if (n > 0) Prefs.get(this).addBlocked(n, n * 50L * 1024L);
+    };
+
+    private void flushBlockedNow() {
+        ui.removeCallbacks(flushBlockedRunnable);
+        flushBlockedRunnable.run();
+    }
 
     private final OnBackPressedCallback backCallback = new OnBackPressedCallback(true) {
         @Override
@@ -243,12 +261,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     protected void onPause() {
         super.onPause();
+        flushBlockedNow();
         saveSession();
     }
 
     @Override
     protected void onDestroy() {
         if (!isChangingConfigurations()) runClearOnExit();
+        flushBlockedNow();
         destroyed = true;
         saveSession();
         for (BrowserTab t : normalTabs) t.destroy();
@@ -1273,7 +1293,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             @Override
             public int blockedCount() {
                 BrowserTab t = currentTab();
-                return t == null ? 0 : t.blockedCount;
+                return t == null ? 0 : t.blockedCount.get();
             }
         };
     }
@@ -1509,9 +1529,15 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     public void onBlocked(BrowserTab tab, String url) {
-        Prefs.get(this).addBlocked(1);
-        Prefs.get(this).addBlockedBytes(50 * 1024);
-        if (tab == currentTab()) ui.post(this::updateChrome);
+        boolean schedule = false;
+        synchronized (blockedLock) {
+            pendingBlocked++;
+            if (!blockedFlushScheduled) {
+                blockedFlushScheduled = true;
+                schedule = true;
+            }
+        }
+        if (schedule) ui.postDelayed(flushBlockedRunnable, 400);
     }
 
     @Override
@@ -1925,12 +1951,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                     Features.onInternalAction(this, tab, action, o);
                     break;
                 case 301: {
-                    tab.sniffed.clear();
-                    JSONArray arr = o.optJSONArray("items");
-                    if (arr != null) {
-                        for (int i = 0; i < arr.length(); i++) {
-                            JSONObject it = arr.optJSONObject(i);
-                            if (it != null) tab.sniffed.add(new String[]{it.optString("u"), it.optString("t")});
+                    synchronized (tab.sniffed) {
+                        tab.sniffed.clear();
+                        JSONArray arr = o.optJSONArray("items");
+                        if (arr != null) {
+                            for (int i = 0; i < arr.length() && tab.sniffed.size() < 200; i++) {
+                                JSONObject it = arr.optJSONObject(i);
+                                if (it != null) tab.sniffed.add(new String[]{it.optString("u"), it.optString("t")});
+                            }
                         }
                     }
                     if (tab.sniffed.isEmpty()) Ui.toast(this, "This site does not support resource sniffing");

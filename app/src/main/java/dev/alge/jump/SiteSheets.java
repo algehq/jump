@@ -38,7 +38,7 @@ public final class SiteSheets {
         boolean cookiesOff = SiteConf.has(a, url, SiteConf.COOKIES_BLOCK);
         List<Dialogs.Row> rows = new ArrayList<>();
         rows.add(new Dialogs.Row(Icons.DESKTOP, "Desktop site", desktop ? "On" : "Off", 0, desktop));
-        rows.add(new Dialogs.Row(Icons.SHIELD, "Ad blocking", (SiteConf.has(a, url, SiteConf.ADBLOCK_OFF) ? "Off for this site" : "On for this site") + " • " + (tab == null ? 0 : tab.blockedCount) + " blocked", 0, !SiteConf.has(a, url, SiteConf.ADBLOCK_OFF)));
+        rows.add(new Dialogs.Row(Icons.SHIELD, "Ad blocking", (SiteConf.has(a, url, SiteConf.ADBLOCK_OFF) ? "Off for this site" : "On for this site") + " • " + (tab == null ? 0 : tab.blockedCount.get()) + " blocked", 0, !SiteConf.has(a, url, SiteConf.ADBLOCK_OFF)));
         rows.add(new Dialogs.Row(Icons.SCRIPTS, "JavaScript", jsOn ? "On" : "Off", 0, jsOn));
         rows.add(new Dialogs.Row(Icons.IMAGE, "Block images", imagesBlocked ? "On" : "Off", 0, imagesBlocked));
         rows.add(new Dialogs.Row(Icons.LOCK, "Block cookies", cookiesOff ? "On" : "Off", 0, cookiesOff));
@@ -105,7 +105,7 @@ public final class SiteSheets {
         final Prefs p = Prefs.get(a);
         final String url = tab == null ? "" : tab.currentUrl();
         final boolean siteOff = tab != null && SiteConf.has(a, url, SiteConf.ADBLOCK_OFF);
-        final int blocked = tab == null ? 0 : tab.blockedCount;
+        final int blocked = tab == null ? 0 : tab.blockedCount.get();
         List<Dialogs.Row> rows = new ArrayList<>();
         rows.add(new Dialogs.Row(Icons.SHIELD, "Ad blocking", p.adBlock() ? "Enabled" : "Disabled", 0, p.adBlock()));
         if (!site.isEmpty()) rows.add(new Dialogs.Row(Icons.GLOBE, site, siteOff ? "Disabled for this site" : "Enabled for this site", 0, !siteOff));
