@@ -117,6 +117,14 @@ public final class Prefs {
         return getString("searchtoolbardisabled", smallScreen() ? "-1,-10" : null);
     }
 
+    public boolean searchToolbar() {
+        return getBool("search_toolbar", true);
+    }
+
+    public void setSearchToolbar(boolean v) {
+        putBool("search_toolbar", v);
+    }
+
     // ---- Home / appearance --------------------------------------------------------------
     public String home() {
         return getString("home", "about:home");

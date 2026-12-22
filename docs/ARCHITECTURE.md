@@ -30,7 +30,7 @@ All code lives in `dev.alge.jump`.
 | `Inject` / `Js` | Script injection helpers and page-side JS snippets (bridge secret, helpers, reader extraction, etc.) |
 | `MenuSheet` | Bottom action sheet: paged 5×2 grid, page dots, exit/collapse row, state-aware labels |
 | `TabPanel` | Modal tab list confined to the page area above the bottom chrome: 24dp top corners, 12% scrim, 60dp fade/rise animation, "+" row |
-| `SearchOverlay` | Native search/URL overlay: full-width 16dp-rounded panel at the status bar, 48dp row, engine picker, clear/expand/go buttons, live suggestions inside the panel, full-height animated editor |
+| `SearchOverlay` | Native search/URL overlay: full-width 16dp-rounded panel at the status bar, 48dp row, engine picker, optional engine shortcut row, clear/expand/go buttons, live suggestions inside the panel, full-height animated editor |
 | `Dialogs` | Dialog and bottom-sheet builder: rounded panel, scrollable capped body, circular toggle indicators, text buttons |
 | `SiteSheets` | Bottom sheets for site configuration, ad blocking and link/image context actions |
 | `MenuActions` | Action metadata: ids, labels, icons, checked states for menu and context actions |

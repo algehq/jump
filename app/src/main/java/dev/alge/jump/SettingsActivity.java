@@ -63,6 +63,7 @@ public class SettingsActivity extends FragmentActivity {
             {"Favorites", "customization", "Customization"}, {"Do not track", "privacy", "Privacy"}, {"Disable WebRTC", "privacy", "Privacy"},
             {"Do not sell or share data", "privacy", "Privacy"},
             {"Enable force zoom", "advanced", "Advanced"},
+            {"Enable search toolbar", "toolbars", "Toolbars settings"},
             {"Enable webpage debugging", "advanced", "Advanced"},
             {"Ignore SSL certificate warnings", "advanced", "Advanced"},
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
@@ -1059,6 +1060,7 @@ public class SettingsActivity extends FragmentActivity {
             rebuild();
         }).show()));
         c.addView(row(0, "Long-press actions", "Configure Back, Forward, Home, Tab and Menu button shortcuts", () -> openPage("longpress", null, true)));
+        c.addView(toggleRow("Enable search toolbar", "Show search engine shortcuts under the search field", p::searchToolbar, v -> p.setSearchToolbar(v)));
         return scaffold("Toolbars settings", scroll(c));
     }
 

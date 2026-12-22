@@ -44,8 +44,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Four toolbar layouts: sandwich, toolbar on top, toolbar on bottom, and two-row toolbar.
 - Context-aware address bar action: QR scan on the homepage, reload on pages, stop while
   loading.
-- Native search and URL overlay with search engine picker, live suggestions, fill-in, and
-  an expandable multi-line editor.
+- Native search and URL overlay with search engine picker, optional engine shortcut row,
+  live suggestions, fill-in, and an expandable multi-line editor.
 - Configurable long-press actions for Back, Forward, Home, Tab, and Menu buttons.
 - Customizable homepage with logo style, logo text, search bar, background, favorites grid,
   and custom CSS.

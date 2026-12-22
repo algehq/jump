@@ -63,6 +63,8 @@ public final class SearchOverlay {
     private final ImageView clearBtn;
     private final ImageView expandBtn;
     private final ImageView actionBtn;
+    private final HorizontalScrollView engineScroll;
+    private final LinearLayout engineRow;
     private final MaxScroll scroll;
     private final LinearLayout suggestions;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -138,6 +140,18 @@ public final class SearchOverlay {
         actionBtn = iconButton(Icons.FORWARD, "Search");
         actionBtn.setOnClickListener(v -> submit());
         row.addView(actionBtn, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));
+
+        engineScroll = new HorizontalScrollView(act);
+        engineScroll.setHorizontalScrollBarEnabled(false);
+        engineScroll.setFillViewport(false);
+        engineScroll.setHorizontalFadingEdgeEnabled(true);
+        engineScroll.setFadingEdgeLength(Ui.dp(act, 12));
+        engineRow = new LinearLayout(act);
+        engineRow.setOrientation(LinearLayout.HORIZONTAL);
+        engineRow.setGravity(Gravity.CENTER_VERTICAL);
+        engineRow.setPadding(Ui.dp(act, 8), 0, Ui.dp(act, 8), 0);
+        engineScroll.addView(engineRow, new HorizontalScrollView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(act, 40)));
+        panel.addView(engineScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(act, 40)));
 
         scroll = new MaxScroll(act);
         scroll.setVerticalScrollBarEnabled(false);
@@ -248,8 +262,9 @@ public final class SearchOverlay {
         if (h <= 0) h = Ui.screenHeight(act);
         int avail = Math.max(0, h - statusInset - bottomInset);
         int rowH = Ui.dp(act, 48);
+        int engineH = engineScroll != null && engineScroll.getVisibility() == View.VISIBLE ? Ui.dp(act, 40) : 0;
         int panelMax = Math.min(avail, Math.max(rowH, avail - Ui.dp(act, 72)));
-        scroll.maxHeight = Math.max(0, panelMax - rowH);
+        scroll.maxHeight = Math.max(0, panelMax - rowH - engineH);
     }
 
     public void show(String initial, boolean selectAll) {
@@ -257,6 +272,7 @@ public final class SearchOverlay {
         top = Prefs.get(act).toolbarMode() != 2;
         ensureTheme();
         resetCollapsed();
+        renderEngineBar();
         showing = true;
         root.setVisibility(View.VISIBLE);
         root.animate().cancel();
@@ -296,6 +312,40 @@ public final class SearchOverlay {
         clearBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
         expandBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
         actionBtn.setBackground(Ui.rippleCircle(act, Theme.ripple(act)));
+        renderEngineBar();
+    }
+
+    /** Builds the optional search-engine shortcut row under the search field. */
+    private void renderEngineBar() {
+        if (engineRow == null || engineScroll == null) return;
+        boolean show = Prefs.get(act).searchToolbar() && !expanded;
+        engineScroll.setVisibility(show ? View.VISIBLE : View.GONE);
+        engineRow.removeAllViews();
+        if (!show) {
+            updateScrollLimit();
+            return;
+        }
+        for (Engines.Engine e : Engines.ordered()) {
+            boolean selected = e.id == engineId;
+            TextView chip = new TextView(act);
+            chip.setText(e.name);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            chip.setTextColor(selected ? 0xFFFFFFFF : Theme.text(act));
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setPadding(Ui.dp(act, 12), 0, Ui.dp(act, 12), 0);
+            if (selected) {
+                chip.setBackground(Ui.rippleWithContent(Ui.round(Theme.accent(act), Ui.dp(act, 16)), Theme.ripple(act), Ui.dp(act, 16)));
+            } else {
+                chip.setBackground(Ui.rippleRound(act, Theme.ripple(act), Ui.dp(act, 16)));
+            }
+            chip.setContentDescription(e.name + " search");
+            chip.setOnClickListener(v -> setEngine(e.id));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(act, 32));
+            lp.rightMargin = Ui.dp(act, 4);
+            engineRow.addView(chip, lp);
+        }
+        updateScrollLimit();
     }
 
     private void resetCollapsed() {
@@ -312,6 +362,7 @@ public final class SearchOverlay {
         panel.setLayoutParams(lp);
         panel.setTranslationY(0);
         panel.setAlpha(1f);
+        renderEngineBar();
     }
 
     private void cancel() {
@@ -456,6 +507,8 @@ public final class SearchOverlay {
             }, 50);
         }
         updateClear();
+        renderEngineBar();
+        updateScrollLimit();
     }
 
     private void showKeyboard(View v) {
@@ -510,6 +563,7 @@ public final class SearchOverlay {
     private void setEngine(int id) {
         engineId = id;
         Prefs.get(act).setSearchEngine(id);
+        renderEngineBar();
         scheduleSuggestions(expanded ? multiInput.getText().toString() : input.getText().toString());
     }
 

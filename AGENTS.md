@@ -89,6 +89,8 @@ separately because R8 can break reflection/bridge paths.
   custom CSS; enabling "Require confirmation to show reader" asks before replacing a page.
 - Advanced → Enable force zoom lets pages with `user-scalable=no` / `maximum-scale=1`
   be pinch-zoomed; turning it off restores the original viewport meta.
+- Toolbars settings → Enable search toolbar shows engine shortcut chips under the search
+  field; selecting one switches the search engine and refreshes suggestions.
 - Tabs create their WebView only on first selection and pause background tabs; restored
   tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
   per-site image and cookie blocking are enforced.

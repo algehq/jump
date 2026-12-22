@@ -12,6 +12,9 @@ versioning).
 - Advanced → Enable force zoom overrides viewport `user-scalable=no` / maximum-scale
   restrictions so pages can be pinch-zoomed; the original viewport is restored when the
   option is turned off.
+- Toolbars settings → Enable search toolbar shows a scrollable row of search-engine
+  shortcuts under the search field; tapping a shortcut switches the engine and refreshes
+  suggestions.
 
 ## [0.8.1] — 2026-12-22
 
