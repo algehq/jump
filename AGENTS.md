@@ -78,7 +78,8 @@ separately because R8 can break reflection/bridge paths.
   Long-press actions with the reference defaults (back=scroll to top, forward=scroll to
   bottom, home=focus address bar, tab=new tab, menu=reload; keys `keyback`/`keyforward`/
   `keyhome`/`keytab`/`keymenu`). Focus address bar opens the native URL/search overlay with
-  the current URL selected on non-home pages.
+  the current URL selected on non-home pages; on search engine results pages (including
+  image and other verticals) it shows only the searched text instead.
 - Day mode renders sites (including Google) light and night mode dark; WebView colour scheme
   follows the app theme rather than the system theme. Night mode does not inject forced
   `color-scheme` CSS; light-only pages are algorithmically darkened only when Settings →

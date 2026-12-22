@@ -1472,7 +1472,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
         if (tabPanel.isShowing()) tabPanel.dismiss();
         if (menuSheet.isShowing()) menuSheet.dismiss();
-        String initial = t.isHome() ? "" : t.currentUrl();
+        String initial = "";
+        if (!t.isHome()) {
+            String query = Engines.searchQuery(this, t.currentUrl());
+            initial = query != null ? query : t.currentUrl();
+        }
         searchOverlay.show(initial, true);
     }
 

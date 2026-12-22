@@ -46,7 +46,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Context-aware address bar action: QR scan on the homepage, reload on pages, stop while
   loading.
 - Native search and URL overlay with search engine picker, optional engine shortcut row,
-  live suggestions, fill-in, and an expandable multi-line editor.
+  live suggestions, fill-in, and an expandable multi-line editor. Focusing the address bar
+  on a search engine results page shows the searched text for quick editing.
 - Configurable long-press actions for Back, Forward, Home, Tab, and Menu buttons.
 - Customizable homepage with logo style, logo text, search bar, background, favorites grid,
   and custom CSS.

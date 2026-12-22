@@ -11,6 +11,9 @@ versioning).
 ### Fixed
 - Going back now restores the previous page from WebView's back-forward cache
   without reloading it when the system WebView supports it.
+- Focusing the address bar on a search engine results page (including image, video,
+  news and other search verticals, and custom engines) shows only the searched text
+  instead of the full results URL.
 
 ## [0.9.0] — 2026-12-22
 
