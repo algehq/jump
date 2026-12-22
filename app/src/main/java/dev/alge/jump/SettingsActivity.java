@@ -482,15 +482,29 @@ public class SettingsActivity extends FragmentActivity {
 
     private void searchEngineDialog() {
         List<Engines.Engine> list = Engines.ordered();
-        String[] names = new String[list.size()];
+        String[] names = new String[list.size() + 1];
         int checked = -1;
         for (int i = 0; i < list.size(); i++) {
             names[i] = list.get(i).name;
             if (list.get(i).id == p.searchEngine()) checked = i;
         }
+        names[list.size()] = "Custom search URL…";
+        if (p.searchEngine() == Engines.CUSTOM_ID) checked = list.size();
         Dialogs.build(this).title("Search engine").items(names, checked, idx -> {
-            p.setSearchEngine(list.get(idx).id);
-            rebuild();
+            if (idx < list.size()) {
+                p.setSearchEngine(list.get(idx).id);
+                rebuild();
+            } else {
+                Dialogs.build(this).title("Custom search URL")
+                        .message("Enter the search URL. Use %s where the query goes, or it is appended at the end.")
+                        .input("https://example.com/search?q=", p.searchUrl(), false, text -> {
+                            if (text != null && !text.trim().isEmpty()) {
+                                p.setSearchUrl(text.trim());
+                                p.setSearchEngine(Engines.CUSTOM_ID);
+                                rebuild();
+                            }
+                        }).positive("Save", null).negative("Cancel", null).show();
+            }
         }).show();
     }
 
