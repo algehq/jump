@@ -823,10 +823,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 if (t.web == null) continue;
                 t.web.setBackgroundColor(Theme.bg(this));
                 t.applyPageSettings();
-                t.applyNightFilter();
             } catch (Throwable ignored) {
             }
         }
+        BrowserTab active = currentTab();
+        if (active != null) active.applyNightFilter();
         layoutChrome();
     }
 
@@ -1020,6 +1021,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         webContainer.removeAllViews();
         webContainer.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         t.resume();
+        if (t.loaded) t.applyNightFilter();
         t.ensureLoaded();
         updateChrome();
     }

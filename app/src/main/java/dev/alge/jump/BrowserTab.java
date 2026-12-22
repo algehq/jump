@@ -642,6 +642,7 @@ public final class BrowserTab {
                     isInternal = false;
                     url = target;
                 }
+                if (isHttpPage() && !Urls.siteKey(url).equals(settingsSite)) applyPageSettings(url);
             }
             host.onTabState(BrowserTab.this);
         }
