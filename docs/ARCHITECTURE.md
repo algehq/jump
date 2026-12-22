@@ -34,7 +34,7 @@ All code lives in `dev.alge.jump`.
 | `Dialogs` | Dialog and bottom-sheet builder: rounded panel, scrollable capped body, circular toggle indicators, text buttons |
 | `SiteSheets` | Bottom sheets for site configuration, ad blocking and link/image context actions |
 | `MenuActions` | Action metadata: ids, labels, icons, checked states for menu and context actions |
-| `SettingsActivity` | Settings home with search plus sub-pages (General, Privacy, Advanced, Scripts, About, Ad blocking, Sites, Passwords, Night mode, Reader, Toolbars, Language) with slide transitions |
+| `SettingsActivity` | Settings home with search plus sub-pages (General, Privacy, Advanced, Scripts, About, Ad blocking, Sites, Night mode, Reader, Toolbars, Long-press actions) with slide transitions |
 | `CustomizeActivity` | Live home-page customization preview and editors |
 | `QrScanActivity` | Camera2 + ZXing QR scanner with torch and permission handling |
 | `Prefs` | Typed preference wrapper over `jump_prefs` |
@@ -192,8 +192,12 @@ bottom toolbar):
 - Long-press context handling for links and images (open in new/background/incognito tab,
   copy, share, download, save image, copy image via canvas, search by image, mark as ad).
 
-Tabs are lazy: a tab starts with a pending URL and creates/loads its WebView on first
-selection. Normal and incognito tab lists exist separately, but enabling incognito converts
+Tabs are lazy: a tab starts with a pending URL and creates its WebView only on first
+selection (`BrowserTab.ensureWeb()`); restored tabs remain WebView-free until shown.
+Hidden tabs are paused (`WebView.onPause()`) and resumed when selected so background tabs
+do not keep timers/renderers busy. Per-tab network logs and sniffed resources are bounded
+to 200 entries and thread-safe; blocked-request counts are batched into one preference
+write every 400 ms. Normal and incognito tab lists exist separately, but enabling incognito converts
 all open tabs into incognito (`BrowserTab.incognito` is mutable and retagged), so the same
 tabs stay open with ghost icons and history recording off. Exiting incognito asks Keep tabs
 (moves them back to normal mode) or Close tabs (destroys them, clears cookies and opens a
@@ -315,18 +319,27 @@ expanded search state and suggestion fill-in button.
   privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 scroll to
   top, `keyforward`=3 scroll to bottom, `keyhome`=4 focus address bar, `keytab`=5 new tab,
   `keymenu`=1 reload) and counters.
-- `Data` uses SQLite (`jump.db`) with tables for bookmarks/favorites, history, downloads and
-  user scripts.
-- `AdBlock` parses rules into host/pattern matchers and cosmetic selectors, tracks blocked
-  count and saved bytes, and persists user filters.
+- `Data` uses SQLite (`jump.db`, schema version 2) with tables for bookmarks/favorites,
+  history, downloads, user scripts and per-site rules; URL/time indexes accelerate history
+  lookups, history is pruned to the latest 5000 entries, and site flags/site UA/scripts are
+  cached in memory and invalidated on writes.
+- `AdBlock` parses rules into host/pattern matchers and cosmetic selectors (including
+  built-in cosmetic selectors when built-in filters are on), tracks blocked count and saved
+  bytes, and persists user filters. Per-request matching uses in-memory snapshots and a
+  tab-cached per-site flag instead of touching SQLite or the filesystem.
 - `SiteConf` stores per-site overrides keyed by host (desktop, JavaScript, ad blocking,
-  images, cookies) and supports resetting rules.
+  images, cookies) and supports resetting rules; per-site cookie blocking clears cookies for
+  the site and disables `document.cookie`.
 - `Cookies` applies third-party cookie policy, Do Not Track / Global Privacy Control request
-  headers and shims, and clears data by mask (cache, form data, history, web storage,
-  cookies, app cache).
-- `Downloader` starts downloads via `DownloadManager`, polls progress into `Data`, resolves
-  filenames/MIME types, handles blob/data URLs, and opens files through a FileProvider-safe
-  intent.
+  headers and shims, per-site cookie clearing, and clears data by mask (cache, form data,
+  history, web storage, cookies, app cache).
+- `Downloader` starts downloads via `DownloadManager`, polls progress into `Data` (only
+  notifying the UI when progress/status changes), resolves filenames/MIME types, handles
+  blob/data URLs, and opens files through a FileProvider-safe intent.
+- `SearchOverlay` cancels stale suggestion connections when the query changes or the panel
+  closes and releases its executor with the activity.
+- `QrScanActivity` reuses a single ZXing reader/hints/byte buffer and releases the camera
+  on pause.
 - `Engines` lists built-in search engines (ordered by locale), query templates, suggestion
   URLs and response parsers; custom search URL overrides the template.
 - `Ua` maps user-agent presets (Android phone/tablet, custom, iPad, iPhone, macOS, Symbian,
@@ -338,14 +351,19 @@ expanded search state and suggestion fill-in button.
   six categories; sub-pages support text rows, toggles, choice dialogs, input dialogs,
   checkbox masks and destructive confirmations. Search indexes every settings row and opens
   the matching page. Navigation uses a page stack so back pops one level with slide
-  animations.
+  animations. Placeholder pages/rows (Password manager, Language, subscriptions, Report
+  abuse, Custom Tabs, auto-hide/search toolbar, force zoom, auto sniffer) are not shown;
+  Night filter, reader theme/confirmation, full-screen, orientation, custom context menus
+  and the custom search URL are wired to real behaviour, and double-back exits after the
+  second press.
 - Toolbars settings includes "Long-press actions": five rows (Back, Forward, Home, Tab,
   Menu buttons) showing the current action label; each opens a scrollable single-choice
   dialog listing `LongPressActions` labels and persists the chosen id through `Prefs` before
   rebuilding the page.
 - `CustomizeActivity` shows a live preview of the home page inside a WebView and offers four
   tab groups (Logo, Search bar, Background, Favorites) plus Advanced custom CSS. Changes are
-  applied immediately to preferences and the preview.
+  applied immediately to preferences and the preview, and the preview WebView is paused /
+  destroyed with the activity.
 - `QrScanActivity` handles camera permission, opens Camera2, decodes QR frames with ZXing
   and supports torch toggling on the active capture session. Results are opened in the
   browser or shown/copied if text.

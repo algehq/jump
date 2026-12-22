@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-%3C%201%20MB-E63B12?style=flat-square">
-    <img alt="Version 0.7.0" src="https://img.shields.io/badge/version-0.7.0-111214?style=flat-square">
+    <img alt="Version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -36,8 +36,9 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 
 ### Browsing
 
-- Multi-tab WebView browser with lazy tabs, session restore for normal and `jump://`
-  internal tabs, and an exit cleanup option for tabs.
+- Multi-tab WebView browser with genuinely lazy tabs (WebViews are created on first
+  selection and hidden tabs are paused), session restore for normal and `jump://` internal
+  tabs, and an exit cleanup option for tabs.
 - Incognito mode converts open tabs to incognito, skips history recording, and prompts to
   keep or close tabs when leaving incognito.
 - Four toolbar layouts: sandwich, toolbar on top, toolbar on bottom, and two-row toolbar.
@@ -48,8 +49,9 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Configurable long-press actions for Back, Forward, Home, Tab, and Menu buttons.
 - Customizable homepage with logo style, logo text, search bar, background, favorites grid,
   and custom CSS.
-- Reader mode, find in page, view source, save page, print/PDF, translate, read aloud,
-  full screen, orientation lock, text size, and game mode.
+- Reader mode (theme and confirmation options), find in page, view source, save page,
+  print/PDF, translate, read aloud, full screen, orientation lock, text size, night
+  filter, and game mode.
 - Downloads manager with live in-place progress updates, search, category filters (All,
   Documents, Archives, APK, Images, Video, Audio, Others), date groups, per-item actions,
   and multi-select edit/delete.
@@ -86,7 +88,7 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.7.0` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.8.0` — see [CHANGELOG.md](CHANGELOG.md) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
 | Runtime | System WebView |

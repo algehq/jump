@@ -11,12 +11,34 @@ versioning).
 ### Changed
 - Lazy tabs now really defer WebView creation until they are first shown, and hidden tabs
   are paused while another tab is foreground so many open tabs no longer keep renderer
-  processes and timers busy.
-- Removed per-tab favicon bitmap retention and unused blocked-URL lists to keep memory flat
-  as tabs and pages accumulate.
+  processes and timers busy. Removed per-tab favicon bitmap retention and unused
+  blocked-URL lists to keep memory flat as tabs and pages accumulate.
+- Removed placeholder and non-functional settings: Password manager, Language, filter
+  subscriptions, Report abuse, Enable force zoom, automatic sniffer button, Custom Tabs
+  toggles, auto-hide toolbars, search toolbar, Help us translate, and the static
+  follow-system row. Search engine now lives directly in Settings → General.
+- Remaining settings now take effect: Night filter dims pages in night mode, Reader mode
+  honours its theme color and confirmation option, Full-screen and Orientation apply on
+  startup/return from Settings, Customize context menu filters the link/image sheets, and
+  the custom search URL is its own search-engine choice.
+- Home customization fixes: removed the unsupported Picture logo style, search-bar corner
+  radius no longer rewrites custom CSS, favorites icon size updates both width and height,
+  background URLs are validated/escaped, the preview WebView is released on exit, and the
+  home tab refreshes after customization changes.
 
 ### Fixed
-- Pending performance and settings stability fixes (in progress).
+- Long-running tabs stay responsive: per-tab network logs are bounded and thread-safe,
+  blocked-request counters are batched into one preference write, per-site rules and user
+  scripts are cached, history is indexed/pruned, built-in cosmetic ad filters are applied,
+  stale suggestion requests are cancelled, source pages are capped in an LRU cache, and
+  download polling only pushes UI updates when progress actually changes.
+- Per-site settings (desktop, JavaScript, images, ad blocking, cookies) are refreshed when
+  navigating between sites, including redirects; per-site image blocking and cookie
+  blocking now apply.
+- QR scanner reuses its ZXing reader and releases the camera when paused.
+- Read-aloud clears its speaking state when playback finishes.
+- Double-back now exits reliably instead of repeating the "Press one more time to exit"
+  toast (the timestamp was truncated to an int); About links to the Jump repository.
 
 ## [0.7.0] — 2026-12-21
 

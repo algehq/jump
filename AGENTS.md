@@ -83,7 +83,15 @@ separately because R8 can break reflection/bridge paths.
   follows the app theme rather than the system theme. Night mode does not inject forced
   `color-scheme` CSS; light-only pages are algorithmically darkened only when Settings →
   Night mode → Force dark operation for web contents is enabled (`nightcss`), and pages keep
-  readable contrast like the reference (testfile.org).
+  readable contrast like the reference (testfile.org). The Night filter setting dims pages
+  in night mode (default 77) and is removed in day mode.
+- Reader mode applies the selected theme color (Default/Light/Sepia/Dark), text size, and
+  custom CSS; enabling "Require confirmation to show reader" asks before replacing a page.
+- Tabs create their WebView only on first selection and pause background tabs; restored
+  tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
+  per-site image and cookie blocking are enforced.
+- Double-back exits after the second press (or opens the exit confirmation when enabled);
+  About links to `https://github.com/mhs003/jump`.
 - Incognito mode converts every open tab to incognito when enabled (tabs stay open with
   ghost icons and no history recording); exiting prompts Keep tabs / Close tabs / Cancel.
   Keep returns the same tabs to normal mode; Close destroys them, clears cookies and opens a
@@ -120,10 +128,13 @@ separately because R8 can break reflection/bridge paths.
   Copy link, Share and Delete/Cancel; Edit enters multi-select with Select all, Delete
   (count), Done and an explicit native confirmation that downloaded files are deleted;
   there is no ambiguous top-level Clear button.
-- Settings → General has no Sync row or search entry; its local-only features stay
-  usable without accounts or cloud services. The link long-press context menu has no
-  "Open in incognito" row (Open in new tab, Open in background, Copy link, Share link,
-  Download link, Add to homepage, Open with).
+- Settings → General has no Sync, Password manager, or Language rows/entries; its
+  local-only features stay usable without accounts or cloud services. The link long-press
+  context menu has no "Open in incognito" row (Open in new tab, Open in background, Copy
+  link, Share link, Download link, Add to homepage, Open with); Settings → General →
+  Customize context menu hides/shows those link/image rows. Settings → Advanced only has
+  webpage debugging and SSL warnings; Toolbars settings has no auto-hide or search-toolbar
+  placeholders. About's GitHub row opens `https://github.com/mhs003/jump`.
 
 - Settings → General → Clear data on exit opens the seven-item checklist (Cache,
   Form data, History, Web storage, Cookies, App cache, Tabs) and applies the selected mask
