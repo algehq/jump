@@ -106,6 +106,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public final List<BrowserTab> incogTabs = new ArrayList<>();
     public boolean inIncognito = false;
     public boolean fullscreen = false;
+    private boolean fullscreenFromSetting = false;
     public boolean gameMode = false;
     public boolean findVisible = false;
     public boolean memoMode = false; // "Mark as ad" pick mode
@@ -190,7 +191,13 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 }
             }
         }
+        Features.applyOrientation(this, Prefs.get(this).orientation());
+        if (Prefs.get(this).fullscreenMode() == 1) {
+            fullscreen = true;
+            fullscreenFromSetting = true;
+        }
         applyTheme();
+        if (fullscreen) hideSystemBars();
         lastAppliedNight = Theme.isNight(this) ? 1 : 0;
         Downloader.get(this).resumePolling();
         getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
@@ -246,6 +253,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     protected void onResume() {
         super.onResume();
+        Features.applyOrientation(this, Prefs.get(this).orientation());
         boolean nowNight = Theme.isNight(this);
         if (lastAppliedNight != -1 && lastAppliedNight != (nowNight ? 1 : 0)) {
             // theme changed while away (e.g. Night mode in Settings or system dark mode toggled)
@@ -253,6 +261,16 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             return;
         }
         lastAppliedNight = nowNight ? 1 : 0;
+        boolean wantFullscreen = Prefs.get(this).fullscreenMode() == 1;
+        if (wantFullscreen && !fullscreen) {
+            fullscreen = true;
+            fullscreenFromSetting = true;
+            hideSystemBars();
+        } else if (!wantFullscreen && fullscreenFromSetting) {
+            fullscreen = false;
+            fullscreenFromSetting = false;
+            restoreSystemBars();
+        }
         applyTheme();
         updateChrome();
         if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
@@ -800,6 +818,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 if (t.web == null) continue;
                 t.web.setBackgroundColor(Theme.bg(this));
                 t.applyPageSettings();
+                t.applyNightFilter();
             } catch (Throwable ignored) {
             }
         }
@@ -1828,6 +1847,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     // ---- fullscreen / system bars -------------------------------------------------------
     public void toggleFullscreen() {
         fullscreen = !fullscreen;
+        fullscreenFromSetting = false;
         layoutChrome();
         if (fullscreen) {
             hideSystemBars();
@@ -1921,7 +1941,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
         long now = System.currentTimeMillis();
         if (now - lastBackPress < 2200) {
-            performExit();
+            onExit();
         } else {
             lastBackPress = (int) now;
             Ui.toast(this, "Press one more time to exit");

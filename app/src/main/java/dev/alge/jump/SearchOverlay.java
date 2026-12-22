@@ -484,6 +484,7 @@ public final class SearchOverlay {
             names[i] = list.get(i).name;
             if (list.get(i).id == engineId) checked = i;
         }
+        if (engineId == Engines.CUSTOM_ID) checked = list.size();
         names[list.size()] = "Custom search URL…";
         final int[] choice = {-1};
         Dialogs.D d = Dialogs.build(act).title("Search engine").items(names, checked, idx -> {
@@ -499,7 +500,7 @@ public final class SearchOverlay {
                         .input("https://example.com/search?q=", Prefs.get(act).searchUrl(), false, text -> {
                             if (text != null && !text.trim().isEmpty()) {
                                 Prefs.get(act).setSearchUrl(text.trim());
-                                scheduleSuggestions(input.getText().toString());
+                                setEngine(Engines.CUSTOM_ID);
                             }
                         }).positive("Save", null).negative("Cancel", null).show();
             }

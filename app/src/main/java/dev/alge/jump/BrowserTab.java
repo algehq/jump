@@ -443,6 +443,9 @@ public final class BrowserTab {
         boolean noImages = (imagesBlocked || (cachedSiteFlags & SiteConf.IMAGES_BLOCK) != 0) && Urls.isHttp(target);
         s.setLoadsImagesAutomatically(!noImages);
         s.setBlockNetworkImage(noImages);
+        if ((cachedSiteFlags & SiteConf.COOKIES_BLOCK) != 0 && Urls.isHttp(target)) {
+            Cookies.clearForUrl(target);
+        }
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c) && Prefs.get(c).forceDark());
@@ -453,6 +456,20 @@ public final class BrowserTab {
 
     private boolean siteAdBlockOff() {
         return (cachedSiteFlags & SiteConf.ADBLOCK_OFF) != 0;
+    }
+
+    /** Applies the optional night brightness filter to the current page and removes it in day mode. */
+    public void applyNightFilter() {
+        if (web == null || !isHttpPage()) return;
+        Context c = ctx();
+        boolean night = Theme.isNight(c);
+        int filter = Prefs.get(c).getInt("nightfilter", night ? 77 : 0);
+        if (night && filter > 0 && filter < 255) {
+            String js = "(function(){try{var e=document.getElementById('__jump_night_filter');if(!e){e=document.createElement('style');e.id='__jump_night_filter';(document.head||document.documentElement).appendChild(e);}e.textContent='html{filter:brightness(" + (1.0f - filter / 255f) + ");}';}catch(e){}})();";
+            evaluate(js, null);
+        } else {
+            evaluate("(function(){var e=document.getElementById('__jump_night_filter');if(e)e.remove();})();", null);
+        }
     }
 
     public void setDesktop(boolean on) {
@@ -665,6 +682,9 @@ public final class BrowserTab {
             }
             if (failed) return;
             onPageReady();
+            if ((cachedSiteFlags & SiteConf.COOKIES_BLOCK) != 0 && Urls.isHttp(url)) {
+                Cookies.clearForUrl(url);
+            }
             if (!incognito && !isInternal && Urls.isHttp(url)) {
                 Data.get(ctx()).recordHistory(title, url);
             }

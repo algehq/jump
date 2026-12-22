@@ -11,7 +11,18 @@ public final class Js {
                     "document.addEventListener('contextmenu',function(e){e.preventDefault();},false);" +
                     "})();";
 
-    public static String reader(int textSize, String customCss) {
+    public static String reader(int textSize, int theme, String customCss) {
+        String palette;
+        if (theme == 1) {
+            palette = "var dark=false,bg='#ffffff',fg='#1b1b1b',hint='#666666',accent='#c43e18',code='rgba(0,0,0,.06)';";
+        } else if (theme == 2) {
+            palette = "var dark=false,bg='#f4ecd8',fg='#3b2f2f',hint='#7a6a5a',accent='#8a4b2a',code='rgba(90,60,30,.10)';";
+        } else if (theme == 3) {
+            palette = "var dark=true,bg='#121212',fg='#dedede',hint='#9e9e9e',accent='#e06b47',code='rgba(255,255,255,.08)';";
+        } else {
+            palette = "var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;"
+                    + "var bg=dark?'#121212':'#ffffff',fg=dark?'#dedede':'#1b1b1b',hint=dark?'#9e9e9e':'#666666',accent=dark?'#e06b47':'#c43e18',code=dark?'rgba(255,255,255,.08)':'rgba(0,0,0,.06)';";
+        }
         String js = "(function(){try{"
                 + "var els=document.querySelectorAll('article, main, [role=main], .post-content, .article-content, .entry-content, #content, .content');"
                 + "var best=null, bestScore=0; var cand=els.length?els:[document.body];"
@@ -23,8 +34,8 @@ public final class Js {
                 + "for(var j=0;j<junk.length;j++)junk[j].remove();"
                 + "var html=clone.innerHTML; var text=(clone.innerText||'').replace(/\\s+/g,' ');"
                 + "if(text.length<120){window.__jumpPost({action:350, ok:false, msg:'It cannot work on this site.'});return;}"
-                + "var dark=window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;"
-                + "var accent=dark?'#e06b47':'#c43e18'; var css=':root{color-scheme:'+(dark?'dark':'light')+'} body{margin:0;background:'+(dark?'#121212':'#ffffff')+';color:'+(dark?'#dedede':'#1b1b1b')+';font-family:Georgia,serif;line-height:1.75;} article{max-width:680px;margin:0 auto;padding:26px 20px 90px;} h1{font-size:26px;line-height:1.3;margin:0 0 14px;font-family:system-ui,sans-serif;} .meta{color:#9e9e9e;font-size:13px;margin-bottom:22px;font-family:system-ui,sans-serif;} img,video{max-width:100%;height:auto;border-radius:8px;display:block;margin:16px auto;} p{margin:0 0 1.1em;font-size:__JUMP_SIZE__px;} h2,h3{font-family:system-ui,sans-serif;line-height:1.35;} a{color:'+accent+';} blockquote{border-left:3px solid '+accent+';margin:1em 0;padding:0 1em;color:#9e9e9e;} pre{overflow:auto;background:rgba(128,128,128,.12);padding:12px;border-radius:8px;} figcaption{font-size:12px;color:#9e9e9e;text-align:center;font-family:system-ui,sans-serif} '+__JUMP_CUSTOM__;"
+                + palette
+                + "var css=':root{color-scheme:'+(dark?'dark':'light')+'} body{margin:0;background:'+bg+';color:'+fg+';font-family:Georgia,serif;line-height:1.75;} article{max-width:680px;margin:0 auto;padding:26px 20px 90px;} h1{font-size:26px;line-height:1.3;margin:0 0 14px;font-family:system-ui,sans-serif;} .meta{color:'+hint+';font-size:13px;margin-bottom:22px;font-family:system-ui,sans-serif;} img,video{max-width:100%;height:auto;border-radius:8px;display:block;margin:16px auto;} p{margin:0 0 1.1em;font-size:__JUMP_SIZE__px;} h2,h3{font-family:system-ui,sans-serif;line-height:1.35;} a{color:'+accent+';} blockquote{border-left:3px solid '+accent+';margin:1em 0;padding:0 1em;color:'+hint+';} pre{overflow:auto;background:'+code+';padding:12px;border-radius:8px;} figcaption{font-size:12px;color:'+hint+';text-align:center;font-family:system-ui,sans-serif} '+__JUMP_CUSTOM__;"
                 + "var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};"
                 + "document.open(); document.write('<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>'+esc(title)+'</title><style>'+css+'</style></head><body><article><h1>'+esc(title)+'</h1><div class=\"meta\">'+esc(location.host)+' &middot; Reader mode</div>'+html+'</article></body></html>'); document.close();"
                 + "}catch(e){window.__jumpPost({action:350, ok:false, msg:'It cannot work on this site.'});}})();";

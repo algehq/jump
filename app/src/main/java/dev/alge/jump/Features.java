@@ -314,7 +314,13 @@ public final class Features {
             tab.readerOn = false;
             return;
         }
-        tab.evaluate(Js.reader(Prefs.get(a).readerTextSize(), Prefs.get(a).readerCss()), null);
+        Runnable apply = () -> tab.evaluate(Js.reader(Prefs.get(a).readerTextSize(), Prefs.get(a).readerTheme(), Prefs.get(a).readerCss()), null);
+        if (Prefs.get(a).readerConfirm()) {
+            Dialogs.build(a).title("Reader mode").message("Show reader mode for this page?")
+                    .negative("Cancel", null).positive("Show", apply).show();
+        } else {
+            apply.run();
+        }
     }
 
     // ---- read aloud (TTS) ---------------------------------------------------------------
@@ -336,6 +342,8 @@ public final class Features {
             speak(a, text, tab.title);
         });
     }
+
+    private static volatile String lastUtteranceId;
 
     private static void ensureTts(MainActivity a) {
         if (tts != null) return;
@@ -372,6 +380,7 @@ public final class Features {
             int max = 3200;
             int start = 0;
             boolean first = true;
+            String lastId = null;
             while (start < clean.length()) {
                 int end = Math.min(clean.length(), start + max);
                 if (end < clean.length()) {
@@ -380,10 +389,13 @@ public final class Features {
                     if (cut > start) end = cut + 1;
                 }
                 String chunk = clean.substring(start, end);
-                tts.speak(chunk, first ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, "jump" + start);
+                String utteranceId = "jump" + start;
+                tts.speak(chunk, first ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, utteranceId);
+                lastId = utteranceId;
                 first = false;
                 start = end;
             }
+            lastUtteranceId = lastId;
             speaking = true;
             tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                 @Override
@@ -392,16 +404,16 @@ public final class Features {
 
                 @Override
                 public void onDone(String utteranceId) {
-                    if (utteranceId != null && utteranceId.startsWith("jump")) {
-                        // the last chunk ends the session; keep flag until stop is pressed or stream ends
-                    }
+                    if (utteranceId != null && utteranceId.equals(lastUtteranceId)) speaking = false;
                 }
 
                 @Override
                 public void onError(String utteranceId) {
+                    if (utteranceId != null && utteranceId.equals(lastUtteranceId)) speaking = false;
                 }
             });
         } catch (Throwable t) {
+            speaking = false;
             Ui.toast(a, "TTS engine could not be initialized");
         }
     }
@@ -553,8 +565,8 @@ public final class Features {
     public static void clearDataDialog(MainActivity a) {
         String[] items = {"Cache", "Form data", "History", "Web storage", "Cookies (Login status)", "App cache"};
         Dialogs.build(a).title("Clear data").checks(items, Prefs.get(a).clearDataMask(), mask -> {
-            Prefs.get(a).setClearDataMask(mask);
-            applyClearData(a, mask);
+            Prefs.get(a).setClearDataMask((int) mask);
+            applyClearData(a, (int) mask);
         }).positive("Clear", null).negative("Cancel", null).show();
     }
 
@@ -836,23 +848,24 @@ public final class Features {
         final List<Integer> displayed = Prefs.get(a).displayedMenus();
         final int[] all = MenuActions.ALL_IDS;
         String[] names = new String[all.length];
-        int mask = 0;
+        long mask = 0;
+        List<Integer> hidden = Prefs.get(a).hiddenMenus();
         for (int i = 0; i < all.length; i++) {
             MenuActions.Item it = MenuActions.item(a, all[i], a.menuState());
             names[i] = it.label;
-            boolean visible = displayed.contains(all[i]) && !Prefs.get(a).hiddenMenus().contains(all[i]);
-            if (visible) mask |= (1 << i);
+            boolean visible = displayed.contains(all[i]) && !hidden.contains(all[i]);
+            if (visible) mask |= (1L << i);
         }
-        final int finalMask = mask;
+        final long finalMask = mask;
         Dialogs.build(a).title("Customize menu").message("Select the actions shown in the main menu.").checks(names, finalMask, m -> {
             List<Integer> newDisplayed = new ArrayList<>();
             for (int id : displayed) {
                 int idx = -1;
                 for (int i = 0; i < all.length; i++) if (all[i] == id) idx = i;
-                if (idx >= 0 && (m & (1 << idx)) != 0 && !newDisplayed.contains(id)) newDisplayed.add(id);
+                if (idx >= 0 && (m & (1L << idx)) != 0 && !newDisplayed.contains(id)) newDisplayed.add(id);
             }
             for (int i = 0; i < all.length; i++) {
-                if ((m & (1 << i)) != 0 && !newDisplayed.contains(all[i])) newDisplayed.add(all[i]);
+                if ((m & (1L << i)) != 0 && !newDisplayed.contains(all[i])) newDisplayed.add(all[i]);
             }
             Prefs.get(a).setDisplayedMenus(newDisplayed);
         }).positive("OK", null).negative("Cancel", null).show();

@@ -483,7 +483,7 @@ public class SettingsActivity extends FragmentActivity {
     private void searchEngineDialog() {
         List<Engines.Engine> list = Engines.ordered();
         String[] names = new String[list.size()];
-        int checked = 0;
+        int checked = -1;
         for (int i = 0; i < list.size(); i++) {
             names[i] = list.get(i).name;
             if (list.get(i).id == p.searchEngine()) checked = i;
@@ -516,8 +516,8 @@ public class SettingsActivity extends FragmentActivity {
     private void clearDataDialog() {
         String[] items = {"Cache", "Form data", "History", "Web storage", "Cookies (Login status)", "App cache"};
         Dialogs.build(this).title("Clear data").checks(items, p.clearDataMask(), mask -> {
-            p.setClearDataMask(mask);
-            applyClearData(mask);
+            p.setClearDataMask((int) mask);
+            applyClearData((int) mask);
         }).positive("Clear", null).negative("Cancel", null).show();
     }
 
@@ -538,8 +538,9 @@ public class SettingsActivity extends FragmentActivity {
     private void clearOnExitDialog() {
         String[] items = {"Cache", "Form data", "History", "Web storage", "Cookies (Login status)", "App cache", "Tabs"};
         Dialogs.build(this).title("Clear data on exit").checks(items, p.clearOnExit(), mask -> {
-            p.setClearOnExit(mask);
-            if ((mask & Prefs.CLEAR_ON_EXIT_TABS) != 0) {
+            int m = (int) mask;
+            p.setClearOnExit(m);
+            if ((m & Prefs.CLEAR_ON_EXIT_TABS) != 0) {
                 p.putString("last_session", "");
                 p.putInt("last_incognito", 0);
             }
@@ -549,7 +550,15 @@ public class SettingsActivity extends FragmentActivity {
 
     private void applyClearData(int mask) {
         try {
-            if ((mask & 1) != 0) new WebView(this).clearCache(true);
+            if ((mask & 1) != 0) {
+                WebView w = null;
+                try {
+                    w = new WebView(this);
+                    w.clearCache(true);
+                } finally {
+                    if (w != null) w.destroy();
+                }
+            }
             if ((mask & 2) != 0) android.webkit.WebViewDatabase.getInstance(this).clearFormData();
             if ((mask & 8) != 0) WebStorage.getInstance().deleteAllData();
             if ((mask & 16) != 0) {
@@ -579,32 +588,45 @@ public class SettingsActivity extends FragmentActivity {
         final List<Integer> displayed = p.displayedMenus();
         final int[] all = MenuActions.ALL_IDS;
         String[] names = new String[all.length];
-        int mask = 0;
+        long mask = 0;
+        List<Integer> hidden = p.hiddenMenus();
         for (int i = 0; i < all.length; i++) {
             names[i] = MenuActions.item(this, all[i], new SimpleState()).label;
-            if (displayed.contains(all[i]) && !p.hiddenMenus().contains(all[i])) mask |= (1 << i);
+            if (displayed.contains(all[i]) && !hidden.contains(all[i])) mask |= (1L << i);
         }
         Dialogs.build(this).title("Customize menu").message("Select the actions shown in the main menu.").checks(names, mask, m -> {
             List<Integer> nd = new ArrayList<>();
             for (int id : displayed) {
                 int idx = -1;
                 for (int i = 0; i < all.length; i++) if (all[i] == id) idx = i;
-                if (idx >= 0 && (m & (1 << idx)) != 0 && !nd.contains(id)) nd.add(id);
+                if (idx >= 0 && (m & (1L << idx)) != 0 && !nd.contains(id)) nd.add(id);
             }
-            for (int i = 0; i < all.length; i++) if ((m & (1 << i)) != 0 && !nd.contains(all[i])) nd.add(all[i]);
+            for (int i = 0; i < all.length; i++) if ((m & (1L << i)) != 0 && !nd.contains(all[i])) nd.add(all[i]);
             p.setDisplayedMenus(nd);
         }).positive("OK", null).negative("Cancel", null).show();
     }
 
     private void customizeCtxDialog() {
-        String[] names = {"Open in new tab", "Open in background", "Copy link", "Download link", "Share link", "Save image", "Copy image", "Copy text", "Select all", "Add to homepage", "Mark as ad"};
-        int[] ids = {1, 2, 4, 7, 6, 9, 10, 5, 15, 14, 19};
+        String[] names = {
+                "Open in new tab", "Open in background", "Copy link", "Share link", "Download link",
+                "Add to homepage", "Open with",
+                "Open image in new tab", "Open image in background", "Save image", "Copy image",
+                "Copy image link", "Share image link", "Search by image", "Mark as ad"
+        };
+        int[] ids = {
+                MenuActions.CTX_NEW_TAB, MenuActions.CTX_OPEN_BG, MenuActions.CTX_COPY_LINK,
+                MenuActions.CTX_SHARE_LINK, MenuActions.CTX_DOWNLOAD_LINK, MenuActions.CTX_ADD_TO_HOMEPAGE,
+                MenuActions.CTX_OPEN_APP,
+                MenuActions.CTX_OPEN_IMAGE_TAB, MenuActions.CTX_OPEN_IMAGE_BG, MenuActions.CTX_SAVE_IMAGE,
+                MenuActions.CTX_COPY_IMAGE, MenuActions.CTX_COPY_IMAGE_URL, MenuActions.CTX_SHARE_IMAGE_URL,
+                MenuActions.CTX_SEARCH_IMAGE, MenuActions.CTX_BLOCK_AD
+        };
         List<Integer> hidden = p.hiddenCtxMenus();
-        int mask = 0;
-        for (int i = 0; i < ids.length; i++) if (!hidden.contains(ids[i])) mask |= (1 << i);
+        long mask = 0;
+        for (int i = 0; i < ids.length; i++) if (!hidden.contains(ids[i])) mask |= (1L << i);
         Dialogs.build(this).title("Customize context menu").checks(names, mask, m -> {
             List<Integer> nh = new ArrayList<>();
-            for (int i = 0; i < ids.length; i++) if ((m & (1 << i)) == 0) nh.add(ids[i]);
+            for (int i = 0; i < ids.length; i++) if ((m & (1L << i)) == 0) nh.add(ids[i]);
             p.setHiddenCtxMenus(nh);
         }).positive("OK", null).negative("Cancel", null).show();
     }
@@ -955,8 +977,10 @@ public class SettingsActivity extends FragmentActivity {
             final int idx = i;
             c.addView(row(0, opts[i], cur == i ? "Selected" : null, () -> {
                 p.setNightMode(idx == 0 ? 0 : (idx == 1 ? 2 : 1));
-                rebuild();
-                toast("This will take effect the next time you open the app. Restart to apply immediately.");
+                Intent intent = getIntent();
+                if (!"home".equals(currentId)) intent.putExtra("page", currentId);
+                else intent.removeExtra("page");
+                recreate();
             }));
         }
         c.addView(section("Web content"));

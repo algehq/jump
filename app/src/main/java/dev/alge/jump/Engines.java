@@ -16,6 +16,8 @@ public final class Engines {
     private Engines() {
     }
 
+    public static final int CUSTOM_ID = 0;
+
     public static final class Engine {
         public final int id;
         public final String key, name, searchUrl, suggestUrl;
@@ -98,21 +100,26 @@ public final class Engines {
     }
 
     public static String name(Context c, int id) {
+        if (id == CUSTOM_ID) return "Custom";
         Engine e = byId(id);
         if (e != null) return e.name;
         if (id > 0) return Prefs.get(c).getString("custom_engine_name_" + id, "Custom");
         return "Google";
     }
 
-    /** Template used to search; honours the user's custom search URL. */
+    /** Template used to search; honours the user's custom search URL when the custom engine is chosen. */
     public static String template(Context c, int id) {
         Prefs p = Prefs.get(c);
-        String custom = p.searchUrl();
-        if (custom != null && !custom.trim().isEmpty() && !custom.equals("https://www.google.com/search?q=")) {
-            if (custom.contains("%s") || custom.contains("%@")) return custom;
-            if (custom.startsWith("http://") || custom.startsWith("https://")) {
-                return custom + (custom.endsWith("=") || custom.endsWith("?") ? "" : (custom.contains("?") ? "&q=" : "?q="));
+        if (id == CUSTOM_ID) {
+            String custom = p.searchUrl();
+            if (custom != null && !custom.trim().isEmpty()) {
+                custom = custom.trim();
+                if (custom.contains("%s") || custom.contains("%@")) return custom;
+                if (custom.startsWith("http://") || custom.startsWith("https://")) {
+                    return custom + (custom.endsWith("=") || custom.endsWith("?") ? "" : (custom.contains("?") ? "&q=" : "?q="));
+                }
             }
+            return "https://www.google.com/search?q=";
         }
         Engine e = byId(id);
         if (e != null) return e.searchUrl;
@@ -142,6 +149,7 @@ public final class Engines {
 
     public static String suggestUrl(Context c, int id, String query) {
         Prefs p = Prefs.get(c);
+        if (id == CUSTOM_ID) return null;
         if (id <= 0) {
             Engine e = byId(id);
             if (e != null && e.suggestUrl != null) {

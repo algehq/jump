@@ -28,6 +28,7 @@ import android.widget.TextView;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.LongConsumer;
 
 /**
  * Dialogs and bottom sheets. Styling follows the reference dialog library: 24dp rounded
@@ -70,7 +71,7 @@ public final class Dialogs {
         private int checked = -1;
         private IntConsumer onItem;
         private boolean[] checks;
-        private IntConsumer onChecks;
+        private LongConsumer onChecks;
         private String inputHint, inputInitial;
         private boolean multiline, numeric, password;
         private Consumer<String> onInput;
@@ -106,10 +107,10 @@ public final class Dialogs {
             return this;
         }
 
-        public D checks(String[] it, int mask, IntConsumer cb) {
+        public D checks(String[] it, long mask, LongConsumer cb) {
             items = it;
             checks = new boolean[it.length];
-            for (int i = 0; i < it.length; i++) checks[i] = (mask & (1 << i)) != 0;
+            for (int i = 0; i < it.length; i++) checks[i] = (mask & (1L << i)) != 0;
             onChecks = cb;
             return this;
         }
@@ -402,8 +403,8 @@ public final class Dialogs {
                         dismiss();
                         if (onInput != null) onInput.accept(text);
                         else if (onChecks != null) {
-                            int mask = 0;
-                            for (int i = 0; i < checks.length; i++) if (checks[i]) mask |= (1 << i);
+                            long mask = 0;
+                            for (int i = 0; i < checks.length; i++) if (checks[i]) mask |= (1L << i);
                             onChecks.accept(mask);
                         } else if (onPositive != null) onPositive.run();
                     }));
