@@ -91,7 +91,10 @@ separately because R8 can break reflection/bridge paths.
 - Advanced → Enable force zoom lets pages with `user-scalable=no` / `maximum-scale=1`
   be pinch-zoomed; turning it off restores the original viewport meta.
 - Toolbars settings → Enable search toolbar shows engine shortcut chips under the search
-  field; selecting one switches the search engine and refreshes suggestions.
+  field; selecting one switches the search engine and refreshes suggestions. The chips
+  are only shown on the homepage, on search engine results pages (including image and
+  other verticals), or when the address field is empty / contains a non-URL query or a
+  search-engine URL; they stay hidden while editing an ordinary website URL.
 - Toolbars settings → Auto-hide toolbars: Always show; Scroll to hide/show hides both bars
   while scrolling down and restores them on scroll up; Press to hide/show toggles them on
   tapping non-interactive page content. Bars return on tab switch, new page, menu, search

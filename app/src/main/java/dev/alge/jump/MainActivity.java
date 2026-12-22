@@ -1691,6 +1691,18 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
     }
 
+    @Override
+    public boolean shouldShowEngineBar(String text) {
+        if (!Prefs.get(this).searchToolbar()) return false;
+        BrowserTab t = currentTab();
+        if (t == null || t.isHome()) return true;
+        if (!t.isInternal && Engines.searchQuery(this, t.currentUrl()) != null) return true;
+        String s = text == null ? "" : text.trim();
+        if (s.isEmpty()) return true;
+        if (Urls.isAddress(s)) return Engines.isSearchEngineUrl(this, s);
+        return true;
+    }
+
     public void loadOrSearch(String text, boolean fresh) {
         String q = text.trim();
         if (q.isEmpty()) return;

@@ -49,6 +49,9 @@ public final class SearchOverlay {
         void onSearch(String text);
 
         void onDismiss();
+
+        /** Whether the optional engine shortcut row should be visible for the current page/text. */
+        boolean shouldShowEngineBar(String text);
     }
 
     private final Activity act;
@@ -80,6 +83,7 @@ public final class SearchOverlay {
     private boolean programmatic;
     private boolean expanded;
     private boolean top;
+    private int engineBarEngineId = Integer.MIN_VALUE;
 
     public SearchOverlay(Activity act, FrameLayout host, Listener listener) {
         this.act = act;
@@ -189,6 +193,7 @@ public final class SearchOverlay {
             public void afterTextChanged(Editable s) {
                 updateClear();
                 if (programmatic) return;
+                renderEngineBar();
                 if (!expanded) scheduleSuggestions(s.toString());
             }
         };
@@ -283,6 +288,7 @@ public final class SearchOverlay {
         multiInput.setText("");
         programmatic = false;
         updateClear();
+        renderEngineBar();
         input.requestFocus();
         int len = input.getText().length();
         if (selectAll && len > 0) input.setSelection(0, len);
@@ -315,16 +321,31 @@ public final class SearchOverlay {
         renderEngineBar();
     }
 
+    private String currentInputText() {
+        EditText cur = expanded ? multiInput : input;
+        return cur.getText() == null ? "" : cur.getText().toString();
+    }
+
     /** Builds the optional search-engine shortcut row under the search field. */
     private void renderEngineBar() {
         if (engineRow == null || engineScroll == null) return;
-        boolean show = Prefs.get(act).searchToolbar() && !expanded;
-        engineScroll.setVisibility(show ? View.VISIBLE : View.GONE);
-        engineRow.removeAllViews();
+        boolean show = !expanded && listener.shouldShowEngineBar(currentInputText());
         if (!show) {
-            updateScrollLimit();
+            if (engineScroll.getVisibility() != View.GONE) {
+                engineScroll.setVisibility(View.GONE);
+                engineRow.removeAllViews();
+                engineBarEngineId = Integer.MIN_VALUE;
+                updateScrollLimit();
+            }
             return;
         }
+        if (engineScroll.getVisibility() == View.VISIBLE
+                && engineBarEngineId == engineId && engineRow.getChildCount() > 0) {
+            return;
+        }
+        engineScroll.setVisibility(View.VISIBLE);
+        engineRow.removeAllViews();
+        engineBarEngineId = engineId;
         for (Engines.Engine e : Engines.ordered()) {
             boolean selected = e.id == engineId;
             TextView chip = new TextView(act);
@@ -423,6 +444,7 @@ public final class SearchOverlay {
         multiInput.setText("");
         programmatic = false;
         updateClear();
+        renderEngineBar();
         renderSuggestions(new ArrayList<>());
         if (!expanded) scheduleSuggestions("");
         cur.requestFocus();
@@ -664,6 +686,7 @@ public final class SearchOverlay {
                 input.setSelection(s.length());
                 programmatic = false;
                 updateClear();
+                renderEngineBar();
                 scheduleSuggestions(s);
             });
             r.addView(fill, new LinearLayout.LayoutParams(Ui.dp(act, 48), Ui.dp(act, 48)));

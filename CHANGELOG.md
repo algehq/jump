@@ -14,6 +14,10 @@ versioning).
 - Focusing the address bar on a search engine results page (including image, video,
   news and other search verticals, and custom engines) shows only the searched text
   instead of the full results URL.
+- The search-engine shortcut pills under the search field are only shown on the homepage,
+  on search engine results pages, or while the address bar is empty or contains a
+  non-URL search query (known search-engine URL formats are allowed); they stay hidden
+  while editing an ordinary website URL.
 
 ## [0.9.0] — 2026-12-22
 

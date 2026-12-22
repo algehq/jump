@@ -136,6 +136,9 @@ bottom toolbar):
 - Left: magnifier button opens the search engine chooser. Center: horizontal single-line
   `EditText` ("Search"), `InputType.TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS`,
   `IME_ACTION_SEARCH | FLAG_NO_EXTRACT_UI`; clear button appears only while text is non-empty.
+  The optional engine shortcut row is rebuilt on text changes and only shown when
+  `MainActivity.shouldShowEngineBar()` allows it (home, search results pages, or non-URL
+  input).
 - Suggestions (up to 10) render inside the growing panel as 56dp rows (4dp vertical padding,
   48dp 22dp-glyph icon boxes): left magnifier, 14sp text, right fill-URL arrow that fills the
   field, row tap submits. The suggestion scroll height is capped at
