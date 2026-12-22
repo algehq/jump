@@ -175,9 +175,9 @@ bottom toolbar):
 ## WebView tabs
 
 `BrowserTab` records the tab that opened it (`opener`) for manual new tabs, WebView
-`target=_blank`/`window.open` tabs and internal-page tabs. `MainActivity.onBack()` falls
-back to selecting the opener tab when the current tab has no page history and the opener
-still exists, before the double-back exit handler.
+`target=_blank`/`window.open` tabs and internal-page tabs. `MainActivity.onBack()` closes
+the current tab and selects the opener tab when the current tab has no page history and
+the opener still exists, before the double-back exit handler.
 
 `BrowserTab` wraps a `WebView` with:
 

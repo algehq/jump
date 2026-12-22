@@ -2196,7 +2196,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (t != null && t.opener != null && t.opener != t && space().contains(t.opener)) {
             BrowserTab opener = t.opener;
             lastBackPress = 0;
-            selectTab(opener);
+            int idx = currentIndex();
+            if (idx >= 0) closeTab(idx);
+            if (space().contains(opener)) selectTab(opener);
             return;
         }
         long now = System.currentTimeMillis();

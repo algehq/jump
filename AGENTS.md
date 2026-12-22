@@ -177,7 +177,8 @@ separately because R8 can break reflection/bridge paths.
   shows the error page, and Reload retries the original URL (no unexpected URL opens).
 - Back stack: overlays dismiss before page back; if a tab was opened from another tab
   (manual new tab, target=_blank/window.open, internal pages), back from the new tab with
-  no page history returns to the originating tab; otherwise double-back exits.
+  no page history closes the new tab and returns to the originating tab; otherwise
+  double-back exits.
 - Release APK installs, launches and bridge actions still work.
 
 ## Engineering constraints
