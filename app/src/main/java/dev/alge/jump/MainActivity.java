@@ -273,6 +273,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
         applyTheme();
         updateChrome();
+        if (Prefs.get(this).getBool("home_dirty", false)) {
+            Prefs.get(this).putBool("home_dirty", false);
+            BrowserTab t = currentTab();
+            if (t != null && t.isHome()) t.reload();
+        }
         if (menuSheet != null && menuSheet.isShowing()) menuSheet.dismiss();
     }
 

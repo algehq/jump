@@ -159,6 +159,7 @@ public class CustomizeActivity extends FragmentActivity {
 
     private void reloadPreview() {
         if (preview == null) return;
+        p.putBool("home_dirty", true);
         preview.loadDataWithBaseURL("https://jump.internal/", HomePage.build(this, JumpApp.bridgeSecret(this)), "text/html", "utf-8", null);
     }
 
@@ -169,7 +170,7 @@ public class CustomizeActivity extends FragmentActivity {
         int n = 0;
         switch (tab) {
             case 0: { // Logo
-                rows.add(new Dialogs.Row(Icons.IMAGE, "Logo style", new String[]{"Default logo", "Picture", "Text", "HTML code", "None"}[Math.min(4, p.homeLogoChoice())]));
+                rows.add(new Dialogs.Row(Icons.IMAGE, "Logo style", logoStyleLabel()));
                 actions[n++] = () -> {
                     Dialogs.build(this).title("Logo").items(new String[]{"Default logo", "Text", "HTML code", "None"}, -1, idx -> {
                         p.setHomeLogoChoice(idx == 0 ? 0 : idx + 1);
@@ -212,6 +213,7 @@ public class CustomizeActivity extends FragmentActivity {
                         si |= (1 << 24);
                     } else {
                         si &= ~(1 << 24);
+                        p.remove("searchradius");
                     }
                     if (idx == 0) {
                         si = (si & ~127) | 100;
@@ -221,19 +223,17 @@ public class CustomizeActivity extends FragmentActivity {
                     p.setSearchInfo(si);
                     reloadPreview();
                 }).show();
-                rows.add(new Dialogs.Row(Icons.CUSTOMIZE, "Corner radius", null));
+                rows.add(new Dialogs.Row(Icons.CUSTOMIZE, "Corner radius", searchRadiusLabel()));
                 actions[n++] = () -> Dialogs.build(this).title("Corner radius").items(new String[]{"0 px", "12 px", "24 px", "32 px"}, -1, idx -> {
                     int[] vals = {0, 12, 24, 32};
-                    p.putInt("search_radius", vals[idx]);
-                    String css = p.getString("home_css", "");
-                    css = css.replaceAll("\\.search_bar\\{[^}]*border-radius:[^;]*;", "");
-                    p.putString("home_css", css + "\n.search_bar{border-radius:" + vals[idx] + "px !important;}");
+                    p.putInt("searchradius", vals[idx]);
                     reloadPreview();
                 }).show();
                 rows.add(new Dialogs.Row(Icons.COLOR_PLACEHOLDER, "Reset search bar", null));
                 actions[n++] = () -> {
                     p.setShowSearchBar(true);
                     p.setSearchInfo(2490468);
+                    p.remove("searchradius");
                     reloadPreview();
                 };
                 break;
@@ -268,7 +268,7 @@ public class CustomizeActivity extends FragmentActivity {
                 actions[n++] = () -> Dialogs.build(this).title("Icon size").items(new String[]{"40 px", "48 px", "56 px", "64 px"}, -1, idx -> {
                     int[] vals = {40, 48, 56, 64};
                     int fi = p.favInfo();
-                    fi = (fi & ~127) | (vals[idx] & 127);
+                    fi = (fi & ~(127 | (127 << 7))) | (vals[idx] & 127) | ((vals[idx] & 127) << 7);
                     p.setFavInfo(fi);
                     reloadPreview();
                 }).show();
@@ -310,6 +310,8 @@ public class CustomizeActivity extends FragmentActivity {
                     p.setShowFavorites(true);
                     p.setFavInfo(1638448);
                     p.setSearchInfo(2490468);
+                    p.remove("searchradius");
+                    p.remove("logohtml");
                     p.putString("home_css", "");
                     reloadPreview();
                 };
@@ -327,12 +329,51 @@ public class CustomizeActivity extends FragmentActivity {
     private String searchStyleLabel() {
         int si = p.searchInfo();
         if (((si >> 24) & 1) == 1) return "Underline";
-        int r = si & 127;
-        return r >= 90 ? "Rounded pill" : "Rounded rectangle";
+        return effectiveSearchRadius() >= 20 ? "Rounded pill" : "Rounded rectangle";
+    }
+
+    private int effectiveSearchRadius() {
+        int direct = p.getInt("searchradius", -1);
+        if (direct >= 0) return direct;
+        int si = p.searchInfo();
+        return Math.round(48 * (si & 127) / 200f);
+    }
+
+    private String searchRadiusLabel() {
+        return effectiveSearchRadius() + " px";
+    }
+
+    private String logoStyleLabel() {
+        int c = p.homeLogoChoice();
+        if (c == 2) return "Text";
+        if (c == 3) return "HTML code";
+        if (c == 4) return "None";
+        return "Default logo";
     }
 
     private int favWidth() {
         int w = p.favInfo() & 127;
         return w == 0 ? 48 : w;
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (preview != null) preview.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (preview != null) preview.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (preview != null) {
+            preview.destroy();
+            preview = null;
+        }
+        super.onDestroy();
     }
 }

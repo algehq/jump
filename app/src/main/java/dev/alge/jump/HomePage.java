@@ -53,7 +53,8 @@ public final class HomePage {
         int si = p.searchInfo();
         int barRadiusRaw = si & 127;
         if (barRadiusRaw == 0) barRadiusRaw = 100;
-        int barRadius = Math.round(Math.min(iconW, iconH) * barRadiusRaw / 200f);
+        int directRadius = p.getInt("searchradius", -1);
+        int barRadius = directRadius >= 0 ? directRadius : Math.round(Math.min(iconW, iconH) * barRadiusRaw / 200f);
         int barStrokeW = (si >> 21) & 7;
         if (barStrokeW == 0) barStrokeW = 1;
         boolean underline = ((si >> 24) & 1) == 1;
@@ -80,7 +81,11 @@ public final class HomePage {
             sb.append("html { background:").append(String.format("#%06x", bgColor & 0xFFFFFF)).append("; }");
         }
         if (bgUrl != null && !bgUrl.isEmpty()) {
-            sb.append("html { background:url('").append(bgUrl).append("') center/cover no-repeat fixed; }");
+            String u = bgUrl.trim();
+            if (u.startsWith("http://") || u.startsWith("https://") || u.startsWith("data:image/")) {
+                String safe = u.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "").replace("\r", "");
+                sb.append("html { background:url('").append(safe).append("') center/cover no-repeat fixed; }");
+            }
         }
         sb.append("body { min-height:100%; max-width:100%; width:600px; margin:auto; text-align:center; }");
         sb.append("#content { position:absolute; max-width:600px; width:100%; }");
