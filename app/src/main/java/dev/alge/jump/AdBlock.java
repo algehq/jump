@@ -9,10 +9,9 @@ import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -65,20 +64,24 @@ public final class AdBlock {
     private static AdBlock sInstance;
     private final Context ctx;
     private final List<Rule> builtin = new ArrayList<>();
-    private final List<Rule> custom = new ArrayList<>();
-    private final List<String> cosmetic = new ArrayList<>();
-    private final List<String> cosmeticExcept = new ArrayList<>();
-    private long listStamp = -1;
+    private final List<String> builtinCosmetic = new ArrayList<>();
+    private volatile List<Rule> custom = Collections.emptyList();
+    private volatile List<String> customCosmetic = Collections.emptyList();
+    private volatile List<String> cosmeticExcept = Collections.emptyList();
 
     private static final class Rule {
         boolean exception;
         boolean domainAnchor;
         boolean pathOnly;
         String host;
+        String literal;
         Pattern regex;
 
         boolean matches(String url, String host, String pageHost) {
-            if (pathOnly) return regex.matcher(url).find();
+            if (pathOnly) {
+                if (literal != null) return url.contains(literal);
+                return regex != null && regex.matcher(url).find();
+            }
             if (host != null) {
                 return host.equals(this.host) || host.endsWith("." + this.host);
             }
@@ -88,7 +91,8 @@ public final class AdBlock {
 
     private AdBlock(Context c) {
         ctx = c.getApplicationContext();
-        parseInto(BUILTIN, builtin, null, null);
+        parseInto(BUILTIN, builtin, builtinCosmetic);
+        rebuildCustom();
     }
 
     public static synchronized AdBlock get(Context c) {
@@ -160,55 +164,44 @@ public final class AdBlock {
         try {
             StringBuilder sb = new StringBuilder();
             for (String l : lines) sb.append(l).append('\n');
-            java.io.FileOutputStream fo = new java.io.FileOutputStream(customFile());
-            fo.write(sb.toString().getBytes(StandardCharsets.UTF_8));
-            fo.close();
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(customFile())) {
+                fo.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            }
         } catch (Exception ignored) {
         }
     }
 
-    private synchronized void ensureCustom() {
-        File f = customFile();
-        long stamp = f.exists() ? f.lastModified() : 0;
-        if (stamp != listStamp) {
-            listStamp = stamp;
-            rebuildCustom();
-        }
-    }
-
     private void rebuildCustom() {
-        custom.clear();
-        cosmeticExcept.clear();
+        List<Rule> rules = new ArrayList<>();
         List<String> cos = new ArrayList<>();
+        List<String> except = new ArrayList<>();
         for (String line : readCustomLines()) {
             if (line.contains("#@#")) {
                 String[] p = line.split("#@#", 2);
+                String host = p[0].trim().toLowerCase(Locale.ROOT);
                 String sel = p[1].trim();
-                if (p[0].isEmpty() || p[0].equals("*")) {
-                    for (int i = cosmetic.size() - 1; i >= 0; i--) {
-                        String c = cosmetic.get(i);
-                        if (c.equals("##" + sel) || c.endsWith("##" + sel)) cosmetic.remove(i);
-                    }
-                } else cosmeticExcept.add(p[0] + "#" + sel);
+                if (!sel.isEmpty()) except.add((host.isEmpty() ? "*" : host) + "#" + sel);
                 continue;
             }
             if (line.contains("##")) {
-                cosmetic.add(line);
+                cos.add(line);
                 continue;
             }
-            List<Rule> target = new ArrayList<>();
-            parseInto(new String[]{line}, target, null, null);
-            custom.addAll(target);
+            parseInto(new String[]{line}, rules, null);
         }
+        custom = rules;
         customCosmetic = cos;
+        cosmeticExcept = except;
     }
 
-    private List<String> customCosmetic = new ArrayList<>();
-
-    private static void parseInto(String[] lines, List<Rule> out, List<String> ignored1, List<String> ignored2) {
+    private static void parseInto(String[] lines, List<Rule> out, List<String> cosmeticOut) {
         for (String raw : lines) {
             String l = raw.trim();
-            if (l.isEmpty() || l.startsWith("!") || l.startsWith("[") || l.contains("##") || l.contains("#@#")) continue;
+            if (l.isEmpty() || l.startsWith("!") || l.startsWith("[")) continue;
+            if (l.contains("##") || l.contains("#@#")) {
+                if (cosmeticOut != null) cosmeticOut.add(l);
+                continue;
+            }
             Rule r = new Rule();
             if (l.startsWith("@@")) {
                 r.exception = true;
@@ -253,7 +246,7 @@ public final class AdBlock {
             }
             if (!hasWild && !anchors && !endAnchor) {
                 r.pathOnly = true;
-                r.regex = Pattern.compile(Pattern.quote(l));
+                r.literal = l;
                 out.add(r);
                 continue;
             }
@@ -283,42 +276,39 @@ public final class AdBlock {
 
     /** Returns true when the request must be blocked. */
     public boolean shouldBlock(String url, String pageUrl) {
+        return shouldBlock(url, pageUrl, pageUrl != null && siteDisabled(ctx, pageUrl));
+    }
+
+    /** Overload that uses the tab's cached per-site flag so hot requests do not touch SQLite. */
+    public boolean shouldBlock(String url, String pageUrl, boolean siteOff) {
+        if (siteOff) return false;
         Prefs p = Prefs.get(ctx);
         if (!p.adBlock()) return false;
         if (!Urls.isHttp(url)) return false;
-        if (url.startsWith("data:") || url.startsWith("blob:")) return false;
-        if (pageUrl != null && siteDisabled(ctx, pageUrl)) return false;
-        ensureCustom();
         String host = Urls.host(url).toLowerCase(Locale.ROOT);
         if (host.isEmpty()) return false;
         String pageHost = pageUrl == null ? "" : Urls.host(pageUrl).toLowerCase(Locale.ROOT);
+        List<Rule> customRules = custom;
         // never block the page's own first-party host unless an explicit custom rule says so
         boolean exception = false;
         if (p.builtinFilters()) {
             Rule ex = matchAny(builtin, url, host, pageHost, true);
             if (ex != null) exception = true;
         }
-        Rule cex = matchAny(custom, url, host, pageHost, true);
+        Rule cex = matchAny(customRules, url, host, pageHost, true);
         if (cex != null) exception = true;
         if (exception) return false;
         if (p.builtinFilters()) {
             for (Rule r : builtin) {
                 if (r.exception) continue;
                 if (r.domainAnchor && r.host.equals(pageHost)) continue;
-                if (r.domainAnchor && r.host.equals(host) && isFirstPartySubresource(url)) {
-                    // still block known ad hosts (they are not the page host in the normal case)
-                }
                 if (r.matches(url, host, pageHost)) return true;
             }
         }
-        for (Rule r : custom) {
+        for (Rule r : customRules) {
             if (r.exception) continue;
             if (r.matches(url, host, pageHost)) return true;
         }
-        return false;
-    }
-
-    private static boolean isFirstPartySubresource(String url) {
         return false;
     }
 
@@ -331,7 +321,6 @@ public final class AdBlock {
     }
 
     public boolean isBlockedByUser(String url) {
-        ensureCustom();
         String host = Urls.host(url).toLowerCase(Locale.ROOT);
         for (Rule r : custom) if (!r.exception && r.matches(url, host, "")) return true;
         return false;
@@ -339,26 +328,34 @@ public final class AdBlock {
 
     /** Cosmetic CSS for a page: generic selectors plus host-scoped rules. */
     public String cosmeticCss(String pageUrl) {
-        ensureCustom();
+        Prefs p = Prefs.get(ctx);
         String site = Urls.siteKey(pageUrl);
         StringBuilder sb = new StringBuilder();
-        for (String line : cosmetic) {
+        if (p.builtinFilters()) appendCosmetic(builtinCosmetic, site, sb);
+        appendCosmetic(customCosmetic, site, sb);
+        return sb.toString();
+    }
+
+    private void appendCosmetic(List<String> lines, String site, StringBuilder sb) {
+        for (String line : lines) {
             int i = line.indexOf("##");
+            if (i < 0) continue;
             String host = line.substring(0, i).trim().toLowerCase(Locale.ROOT);
             String sel = line.substring(i + 2).trim();
             if (sel.isEmpty()) continue;
-            if (host.isEmpty() || host.equals("*")) {
-                if (!isCosmeticExcepted("*", sel)) sb.append(sel).append("{display:none !important}\n");
-            } else if (site.equals(host) || site.endsWith("." + host)) {
+            if (host.isEmpty() || host.equals("*") || site.equals(host) || site.endsWith("." + host)) {
                 if (!isCosmeticExcepted(site, sel)) sb.append(sel).append("{display:none !important}\n");
             }
         }
-        return sb.toString();
     }
 
     private boolean isCosmeticExcepted(String site, String sel) {
         for (String ex : cosmeticExcept) {
-            if (ex.equals(site + "#" + sel) || ex.equals("*#" + sel)) return true;
+            int hash = ex.indexOf('#');
+            if (hash < 0) continue;
+            String host = ex.substring(0, hash);
+            if (!sel.equals(ex.substring(hash + 1))) continue;
+            if (host.equals("*") || site.equals(host) || site.endsWith("." + host)) return true;
         }
         return false;
     }
@@ -366,7 +363,6 @@ public final class AdBlock {
     /** Rules per site for the "Blocked list" editor / per-site dialog info. */
     public List<String> rulesForHost(String host) {
         List<String> out = new ArrayList<>();
-        ensureCustom();
         for (String l : readCustomLines()) {
             if (host == null || host.isEmpty() || l.toLowerCase(Locale.ROOT).contains(host.toLowerCase(Locale.ROOT))) out.add(l);
         }

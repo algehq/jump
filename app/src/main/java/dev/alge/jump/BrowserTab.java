@@ -104,6 +104,8 @@ public final class BrowserTab {
     private boolean failed;
     private boolean errorPage;
     private String failedUrl;
+    private int cachedSiteFlags = 0;
+    private String settingsSite = "";
 
     public BrowserTab(Host host, boolean incognito) {
         this.host = host;
@@ -424,16 +426,21 @@ public final class BrowserTab {
 
     /** Re-applies UA, JS, text zoom, image blocking and dark mode for the current page. */
     public void applyPageSettings() {
+        applyPageSettings(url == null ? "" : url);
+    }
+
+    private void applyPageSettings(String target) {
         if (web == null) return;
         Context c = ctx();
         Prefs p = Prefs.get(c);
         WebSettings s = web.getSettings();
-        String target = url == null ? "" : url;
-        boolean js = !SiteConf.has(c, target, SiteConf.JS_OFF);
+        cachedSiteFlags = SiteConf.flags(c, target);
+        settingsSite = Urls.siteKey(target);
+        boolean js = (cachedSiteFlags & SiteConf.JS_OFF) == 0;
         s.setJavaScriptEnabled(js);
         s.setTextZoom(p.textSize());
         s.setUserAgentString(Ua.forTab(c, target, desktop));
-        boolean noImages = imagesBlocked && Urls.isHttp(target);
+        boolean noImages = (imagesBlocked || (cachedSiteFlags & SiteConf.IMAGES_BLOCK) != 0) && Urls.isHttp(target);
         s.setLoadsImagesAutomatically(!noImages);
         s.setBlockNetworkImage(noImages);
         try {
@@ -442,6 +449,10 @@ public final class BrowserTab {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private boolean siteAdBlockOff() {
+        return (cachedSiteFlags & SiteConf.ADBLOCK_OFF) != 0;
     }
 
     public void setDesktop(boolean on) {
@@ -650,6 +661,7 @@ public final class BrowserTab {
                 } else {
                     url = target;
                 }
+                if (isHttpPage() && !Urls.siteKey(url).equals(settingsSite)) applyPageSettings(url);
             }
             if (failed) return;
             onPageReady();
@@ -672,6 +684,7 @@ public final class BrowserTab {
                         isInternal = target.startsWith("about:");
                     }
                 }
+                if (isHttpPage() && !Urls.siteKey(url).equals(settingsSite)) applyPageSettings(url);
             }
             host.onTabState(BrowserTab.this);
         }
@@ -730,7 +743,7 @@ public final class BrowserTab {
                 }
             }
             if (isHttpPage() && Prefs.get(ctx()).adBlock()) {
-                if (AdBlock.get(ctx()).shouldBlock(u, url)) {
+                if (AdBlock.get(ctx()).shouldBlock(u, url, siteAdBlockOff())) {
                     if (!request.isForMainFrame()) {
                         blockedCount.incrementAndGet();
                         host.onBlocked(BrowserTab.this, u);
@@ -768,6 +781,11 @@ public final class BrowserTab {
 
     private boolean handleNavigation(String target, boolean mainFrame) {
         if (target == null) return false;
+        String scheme = Urls.scheme(target).toLowerCase(Locale.ROOT);
+        if (mainFrame && (scheme.equals("http") || scheme.equals("https"))) {
+            String site = Urls.siteKey(target);
+            if (!site.equals(settingsSite)) applyPageSettings(target);
+        }
         if (target.startsWith("jump://") || target.startsWith("v://")) {
             if (target.startsWith("jump://open?")) {
                 String u = Uri.parse(target).getQueryParameter("url");
@@ -813,7 +831,6 @@ public final class BrowserTab {
             host.onInternalAction(this, "intent:" + target, null);
             return true;
         }
-        String scheme = Urls.scheme(target).toLowerCase(Locale.ROOT);
         if (!scheme.isEmpty() && !scheme.equals("http") && !scheme.equals("https") && !scheme.equals("file")
                 && !scheme.equals("content") && !scheme.equals("about") && !scheme.equals("data")
                 && !scheme.equals("javascript") && !scheme.equals("blob")) {
