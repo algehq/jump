@@ -603,7 +603,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         sniffButton.setVisibility(View.GONE);
         sniffButton.setOnClickListener(v -> {
             BrowserTab t = currentTab();
-            if (t != null) openInternalFrom(t, "jump://resources");
+            if (t != null) openResources(t);
         });
         sniffButton.setOnLongClickListener(v -> {
             BrowserTab t = currentTab();
@@ -1800,6 +1800,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
      * Internal pages replace the current tab only when it is still the homepage; from a
      * loaded website (or another internal page) they open in a new foreground tab.
      */
+    private void openResources(BrowserTab tab) {
+        if (tab == null) return;
+        String url = "jump://resources";
+        String page = tab.isHttpPage() ? tab.currentUrl() : null;
+        if (page != null && !page.isEmpty()) url += "?src=" + Uri.encode(page);
+        openInternalFrom(tab, url);
+    }
+
     public void openInternalFrom(BrowserTab tab, String url) {
         if (tab == null) tab = currentTab();
         if (tab != null && tab.isHome()) tab.load(url);
@@ -2308,18 +2316,22 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                     Features.onInternalAction(this, tab, action, o);
                     break;
                 case 301: {
+                    if (tab.isHttpPage()) Data.get(this).clearSniffed(tab.currentUrl());
                     synchronized (tab.sniffed) {
                         tab.sniffed.clear();
-                        JSONArray arr = o.optJSONArray("items");
-                        if (arr != null) {
-                            for (int i = 0; i < arr.length() && tab.sniffed.size() < 200; i++) {
-                                JSONObject it = arr.optJSONObject(i);
-                                if (it != null) tab.sniffed.add(new String[]{it.optString("u"), it.optString("t")});
+                    }
+                    JSONArray arr = o.optJSONArray("items");
+                    if (arr != null) {
+                        for (int i = 0; i < arr.length() && tab.sniffed.size() < 200; i++) {
+                            JSONObject it = arr.optJSONObject(i);
+                            if (it != null) {
+                                String u = it.optString("u", "");
+                                if (!u.isEmpty()) tab.addSniffed(u, it.optString("t", ""));
                             }
                         }
                     }
                     if (tab.sniffed.isEmpty()) Ui.toast(this, "This site does not support resource sniffing");
-                    else openInternalFrom(tab, "jump://resources");
+                    else openResources(tab);
                     break;
                 }
                 case 302:
@@ -2334,21 +2346,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 case 303: {
                     JSONArray arr = o.optJSONArray("items");
                     if (arr != null) {
-                        synchronized (tab.sniffed) {
-                            for (int i = 0; i < arr.length() && tab.sniffed.size() < 200; i++) {
-                                JSONObject it = arr.optJSONObject(i);
-                                if (it == null) continue;
-                                String u = it.optString("u", "");
-                                if (u.isEmpty()) continue;
-                                boolean exists = false;
-                                for (String[] r : tab.sniffed) {
-                                    if (u.equals(r[0])) {
-                                        exists = true;
-                                        break;
-                                    }
-                                }
-                                if (!exists) tab.sniffed.add(new String[]{u, it.optString("t", "")});
-                            }
+                        for (int i = 0; i < arr.length() && tab.sniffed.size() < 200; i++) {
+                            JSONObject it = arr.optJSONObject(i);
+                            if (it == null) continue;
+                            String u = it.optString("u", "");
+                            if (u.isEmpty()) continue;
+                            tab.addSniffed(u, it.optString("t", ""));
                         }
                     }
                     if (tab == currentTab()) updateSniffButton(tab);

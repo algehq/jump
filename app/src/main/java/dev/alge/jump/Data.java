@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** SQLite storage for bookmarks/favorites, history, downloads, scripts and per-site rules. */
+/** SQLite storage for bookmarks/favorites, history, downloads, scripts, passwords, sniffed resources and per-site rules. */
 public final class Data {
     private static Data sInstance;
     private final Context appContext;
@@ -29,7 +29,7 @@ public final class Data {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "jump.db", null, 3);
+            super(c, "jump.db", null, 4);
         }
 
         @Override
@@ -41,18 +41,27 @@ public final class Data {
             db.execSQL("CREATE TABLE site_rules(site TEXT PRIMARY KEY, flags INTEGER DEFAULT 0)");
             db.execSQL("CREATE TABLE site_ua(site TEXT PRIMARY KEY, ua TEXT)");
             createPasswordsTable(db);
+            createSniffedTable(db);
             createIndexes(db);
         }
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 3) createPasswordsTable(db);
+            if (oldVersion < 4) createSniffedTable(db);
             if (oldVersion < 2) createIndexes(db);
-            else db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
+            else {
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_sniffed_page ON sniffed(page)");
+            }
         }
 
         private static void createPasswordsTable(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE IF NOT EXISTS passwords(id INTEGER PRIMARY KEY AUTOINCREMENT, site TEXT, url TEXT, username TEXT, password TEXT, created INTEGER, updated INTEGER)");
+        }
+
+        private static void createSniffedTable(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS sniffed(id INTEGER PRIMARY KEY AUTOINCREMENT, page TEXT, url TEXT, type TEXT, time INTEGER, UNIQUE(page, url))");
         }
 
         private static void createIndexes(SQLiteDatabase db) {
@@ -61,6 +70,7 @@ public final class Data {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_time ON history(time DESC)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_downloads_dmid ON downloads(dmid)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_sniffed_page ON sniffed(page)");
         }
     }
 
@@ -438,6 +448,40 @@ public final class Data {
 
     public void deletePassword(long id) {
         helper.getWritableDatabase().delete("passwords", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    // ---- Sniffed resources --------------------------------------------------------------
+    public void addSniffed(String page, String url, String type) {
+        if (page == null || page.isEmpty() || url == null || url.isEmpty()) return;
+        ContentValues v = new ContentValues();
+        v.put("page", page);
+        v.put("url", url);
+        v.put("type", type == null ? "" : type);
+        v.put("time", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        long id = db.insertWithOnConflict("sniffed", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        if (id < 0) return;
+        db.execSQL("DELETE FROM sniffed WHERE page=? AND id NOT IN (SELECT id FROM sniffed WHERE page=? ORDER BY id ASC LIMIT 200)", new Object[]{page, page});
+        db.execSQL("DELETE FROM sniffed WHERE page NOT IN (SELECT page FROM sniffed GROUP BY page ORDER BY MAX(time) DESC LIMIT 30)");
+    }
+
+    public List<String[]> sniffedForPage(String page) {
+        List<String[]> out = new ArrayList<>();
+        if (page == null || page.isEmpty()) return out;
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT url,type FROM sniffed WHERE page=? ORDER BY id ASC LIMIT 200", new String[]{page});
+        while (c.moveToNext()) {
+            String u = c.getString(0);
+            if (u == null || u.isEmpty()) continue;
+            out.add(new String[]{u, c.getString(1) == null ? "" : c.getString(1)});
+        }
+        c.close();
+        return out;
+    }
+
+    public void clearSniffed(String page) {
+        if (page == null || page.isEmpty()) return;
+        helper.getWritableDatabase().delete("sniffed", "page=?", new String[]{page});
     }
 
     // ---- Scripts ------------------------------------------------------------------------

@@ -701,6 +701,14 @@ public final class BrowserTab {
                     sniffed.clear();
                 }
                 sniffDismissed = false;
+                if (Urls.isHttp(target)) {
+                    List<String[]> saved = Data.get(ctx()).sniffedForPage(target);
+                    if (!saved.isEmpty()) {
+                        synchronized (sniffed) {
+                            sniffed.addAll(saved);
+                        }
+                    }
+                }
             }
             if (target != null) {
                 boolean internal = InternalPages.isInternalUrl(target) || target.startsWith("jump://");
@@ -874,16 +882,23 @@ public final class BrowserTab {
         }
     }
 
-    private boolean recordSniffed(String url, String type) {
+    /** Adds a sniffed resource to this page's list and persists it for later visits. */
+    public boolean addSniffed(String url, String type) {
         if (url == null || url.isEmpty()) return false;
+        String page = isHttpPage() ? this.url : null;
         synchronized (sniffed) {
             for (String[] r : sniffed) {
                 if (url.equals(r[0])) return false;
             }
             if (sniffed.size() >= 200) return false;
             sniffed.add(new String[]{url, type == null ? "" : type});
-            return true;
         }
+        if (page != null) Data.get(ctx()).addSniffed(page, url, type == null ? "" : type);
+        return true;
+    }
+
+    private boolean recordSniffed(String url, String type) {
+        return addSniffed(url, type);
     }
 
     private void addNetworkLog(String line) {
@@ -910,8 +925,7 @@ public final class BrowserTab {
         }
         if (target.startsWith("jump://") || target.startsWith("v://")) {
             if (target.startsWith("jump://open?")) {
-                String u = Uri.parse(target).getQueryParameter("url");
-                if (u != null && !u.isEmpty()) load(u);
+                host.onInternalAction(this, target, null);
                 return true;
             }
             if (target.startsWith("jump://reload")) {

@@ -18,6 +18,9 @@ versioning).
   on search engine results pages, or while the address bar is empty or contains a
   non-URL search query (known search-engine URL formats are allowed); they stay hidden
   while editing an ordinary website URL.
+- The Resources page opens sniffed items in a new tab, keeping the resources list in its
+  original tab. Sniffed items are persisted in SQLite per source page, so reloading the
+  page or restarting the browser keeps them available.
 
 ## [0.9.0] — 2026-12-22
 

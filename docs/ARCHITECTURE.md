@@ -323,10 +323,12 @@ expanded search state and suggestion fill-in button.
   privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 scroll to
   top, `keyforward`=3 scroll to bottom, `keyhome`=4 focus address bar, `keytab`=5 new tab,
   `keymenu`=1 reload) and counters.
-- `Data` uses SQLite (`jump.db`, schema version 3) with tables for bookmarks/favorites,
-  history, downloads, user scripts, per-site rules and encrypted passwords; URL/time
-  indexes accelerate history lookups, history is pruned to the latest 5000 entries, and
-  site flags/site UA/scripts are cached in memory and invalidated on writes.
+- `Data` uses SQLite (`jump.db`, schema version 4) with tables for bookmarks/favorites,
+  history, downloads, user scripts, per-site rules, encrypted passwords and persisted
+  sniffed resources; URL/time indexes accelerate history lookups, history is pruned to the
+  latest 5000 entries, sniffed resources are keyed by source page (latest 30 pages, 200
+  items each), and site flags/site UA/scripts are cached in memory and invalidated on
+  writes.
 - `Passwords` encrypts stored passwords with an Android Keystore AES-GCM key, captures
   submitted login forms via injected JS (action 800), and fills saved credentials on chip
   tap (action 801) through `BrowserTab.applyPasswordTools()`. Never-save hosts live in
@@ -364,7 +366,9 @@ expanded search state and suggestion fill-in button.
   WebView margins over 260ms, and navigation resets them to visible. When the auto-sniffer
   setting is on, a floating Resources button appears over the page once `BrowserTab` has
   sniffed DOM or network media URLs; long-pressing it sets `sniffDismissed` for the page
-  with haptic feedback. Custom Tabs intents are detected via the
+  with haptic feedback. Sniffed items are persisted per page URL in `Data`, and the
+  `jump://resources?src=...` page opens each item in a new tab (`&new=1`) so the resources
+  page and its list survive navigation, reload and session restore. Custom Tabs intents are detected via the
   `android.support.customtabs` / `androidx.browser.customtabs` `extra.SESSION` extras;
   unless disabled they open a single-tab minimal chrome mode (close button replaces the
   site icon, bottom navigation hidden) and optionally pass through `jump://redirect`.

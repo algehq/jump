@@ -174,7 +174,7 @@ public final class InternalPages {
                 return savedPage(ctx, secret);
             case "resources":
             case "res":
-                return resourcesPage(ctx, tab, secret);
+                return resourcesPage(ctx, tab, secret, query);
             case "log":
                 return logPage(ctx, tab, secret);
             case "source": {
@@ -200,7 +200,7 @@ public final class InternalPages {
                 Uri u = Uri.parse(act);
                 String url = u.getQueryParameter("url");
                 if (url == null || url.isEmpty()) return;
-                if ("1".equals(u.getQueryParameter("new"))) a.newTab(url, false, true);
+                if ("1".equals(u.getQueryParameter("new"))) a.newTab(url, a.inIncognito, true);
                 else if ("1".equals(u.getQueryParameter("bg"))) a.newTab(url, a.inIncognito, false);
                 else if ("1".equals(u.getQueryParameter("incog"))) a.newTab(url, true, true);
                 else tab.load(url);
@@ -734,18 +734,30 @@ public final class InternalPages {
     }
 
     // ---- resources / log / source -------------------------------------------------------
-    private static String resourcesPage(Context ctx, BrowserTab tab, String secret) {
+    private static String resourcesPage(Context ctx, BrowserTab tab, String secret, String query) {
         StringBuilder body = new StringBuilder();
         body.append("<div class=\"top\"><h1>Resources</h1></div><div class=\"list\">");
         List<String[]> sniffed = new ArrayList<>();
-        if (tab != null) synchronized (tab.sniffed) { sniffed.addAll(tab.sniffed); }
+        String src = null;
+        try {
+            src = Uri.parse("https://x/?" + query).getQueryParameter("src");
+        } catch (Throwable ignored) {
+        }
+        if (src != null && !src.isEmpty()) {
+            sniffed.addAll(Data.get(ctx).sniffedForPage(src));
+        }
+        if (sniffed.isEmpty() && tab != null) {
+            synchronized (tab.sniffed) {
+                sniffed.addAll(tab.sniffed);
+            }
+        }
         if (sniffed.isEmpty()) {
             body.append("<div class=\"empty\">This site does not support resource sniffing</div>");
         } else {
             for (String[] r : sniffed) {
                 String u = r[0];
                 String t = r.length > 1 ? r[1] : "";
-                body.append("<div class=\"item\"><a class=\"row\" href=\"").append(esc("jump://open?url=" + Uri.encode(u))).append("\">")
+                body.append("<div class=\"item\"><a class=\"row\" href=\"").append(esc("jump://open?url=" + Uri.encode(u) + "&new=1")).append("\">")
                         .append("<span class=\"fav\">").append(HtmlIcons.GLOBE).append("</span><div class=\"txt\"><div class=\"t\">").append(esc(Urls.fileNameFromUrl(u)))
                         .append("</div><div class=\"u\">").append(esc(t)).append(" &middot; ").append(esc(Urls.displayUrl(u))).append("</div></div></a>")
                         .append("<a class=\"act\" href=\"").append(esc("jump://download?url=" + Uri.encode(u))).append("\" aria-label=\"Download\">").append(HtmlIcons.DOWNLOAD).append("</a></div>");

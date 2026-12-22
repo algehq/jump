@@ -72,7 +72,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   policy, and HTTPS certificate warnings.
 - User scripts with URL match patterns.
 - Optional automatic resource sniffer with a floating Resources button when page or network
-  media is detected.
+  media is detected; sniffed resources are saved per page and open in new tabs while the
+  Resources page stays intact across reloads and restarts.
 - Android Custom Tabs intent handling with a minimal single-tab UI, optional disable switch
   and optional redirect-page skip.
 - Local password manager with Keystore-encrypted storage, save prompts, an in-page fill chip
