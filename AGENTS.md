@@ -162,6 +162,8 @@ separately because R8 can break reflection/bridge paths.
   exposed through `Icons`; generated HTML icons live in `HtmlIcons`.
 - **No invented bright colours:** use semantic `Theme` tokens; fallback tiles use the muted
   deterministic pastel helper; generated internal pages stay monochrome.
+- **License:** Jump Browser is licensed under GPL-3.0-or-later (`LICENSE`). Keep README,
+  the About license notice, and release assets consistent with that license.
 - **User-facing copy:** English, concise, no third-party credits or contact links. About
   links to `https://github.com/mhs003/jump` only.
 - **Release signing:** debug keystore by default; keep `keystore.properties` optional and
@@ -175,8 +177,8 @@ separately because R8 can break reflection/bridge paths.
   `.github/workflows/release.yml` runs on `vX.Y.Z` tags (or manual dispatch with an existing
   tag), checks the tag against `app/build.gradle`/`JumpApp.VERSION`/`CHANGELOG.md`, builds
   the release APK, repacks it with zopfli and re-signs it, and publishes a GitHub Release
-  with `Jump-<version>.apk` and `SHA256SUMS.txt`. Version helpers live in `.github/version.sh`
-  and `.github/release-notes.sh`.
+  with `Jump-<version>.apk`, `LICENSE`, and `SHA256SUMS.txt`. Version helpers live in
+  `.github/version.sh` and `.github/release-notes.sh`.
 
 ## Code conventions
 

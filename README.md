@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-%3C%201%20MB-E63B12?style=flat-square">
-    <img alt="Version 0.8.0" src="https://img.shields.io/badge/version-0.8.0-111214?style=flat-square">
+    <img alt="Version 0.8.1" src="https://img.shields.io/badge/version-0.8.1-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -88,7 +88,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.8.0` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.8.1` — see [CHANGELOG.md](CHANGELOG.md) |
+| License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
 | Runtime | System WebView |
@@ -126,38 +127,29 @@ release builds with a private key instead.
 - **Release** (`.github/workflows/release.yml`) runs on `vX.Y.Z` tags or manual dispatch
   with an existing tag. It verifies the tag matches the app version and changelog, runs
   tests, builds the R8-minified release APK, repacks it with zopfli and re-signs it, then
-  publishes a GitHub Release with `Jump-<version>.apk`, `SHA256SUMS.txt`, and the matching
-  `CHANGELOG.md` section as release notes.
+  publishes a GitHub Release with `Jump-<version>.apk`, `LICENSE`, `SHA256SUMS.txt`, and the
+  matching `CHANGELOG.md` section as release notes.
 
 Cut a release by bumping `versionCode`/`versionName` in `app/build.gradle`,
 `JumpApp.VERSION`, and `CHANGELOG.md`, committing, then pushing a matching tag:
 
 ```bash
-git tag v0.8.0
-git push origin v0.8.0
+git tag v0.8.1
+git push origin v0.8.1
 ```
 
 Release signing reads four repository secrets: `RELEASE_KEYSTORE_BASE64`,
 `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`. If
 `RELEASE_KEYSTORE_BASE64` is unset the workflow warns and falls back to the debug key.
 
-## Project layout
-
-| Path | Contents |
-|---|---|
-| `app/src/main/java/dev/alge/jump/MainActivity.java` | Browser shell, chrome, overlays, intents, and bridge dispatch |
-| `app/src/main/java/dev/alge/jump/BrowserTab.java` | Per-tab WebView, clients, request interception, and injection |
-| `app/src/main/java/dev/alge/jump/HomePage.java` | Generated `about:home` page |
-| `app/src/main/java/dev/alge/jump/InternalPages.java` | Generated `jump://` pages and error/404 pages |
-| `app/src/main/java/dev/alge/jump/Features.java` | Menu actions and shared feature helpers |
-| `app/src/main/java/dev/alge/jump/SettingsActivity.java` | Settings pages and search |
-| `app/src/main/java/dev/alge/jump/` | Remaining browser, data, ad-block, and UI classes |
-| `app/src/main/res/drawable/ic_*.xml` | Original vector icon set |
-| `app/src/main/assets/jump_logo.png` | Compressed homepage banner logo embedded as a data URI |
-| `.github/workflows/` | CI (debug APK) and Release (tagged release APK + GitHub Release) workflows |
-| `scripts/repack_apk.py` | Zopfli APK repacker used by the release workflow |
-| `docs/ARCHITECTURE.md` | Architecture and data-flow reference |
-| `CHANGELOG.md` | Release history |
-| `AGENTS.md` | Build, testing, and contribution conventions |
-
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed architecture.
+
+## License
+
+Jump Browser is free software: you can redistribute it and/or modify it under the terms of
+the GNU General Public License as published by the Free Software Foundation, either version
+3 of the License, or (at your option) any later version.
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+[LICENSE](LICENSE) file for the full text.

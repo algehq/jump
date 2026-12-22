@@ -211,6 +211,7 @@ jobs:
           echo "Publishing $(basename "$apk")"
           mkdir -p dist
           cp "$apk" "dist/Jump-$VERSION.apk"
+          cp LICENSE dist/LICENSE
           (cd dist && sha256sum "Jump-$VERSION.apk" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
           echo "apk=dist/Jump-$VERSION.apk" >> "$GITHUB_OUTPUT"
@@ -242,4 +243,5 @@ jobs:
           generate_release_notes: false
           files: |
             ${{ steps.artifact.outputs.apk }}
+            dist/LICENSE
             dist/SHA256SUMS.txt

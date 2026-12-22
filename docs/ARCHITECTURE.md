@@ -355,7 +355,8 @@ expanded search state and suggestion fill-in button.
   abuse, Custom Tabs, auto-hide/search toolbar, force zoom, auto sniffer) are not shown;
   Night filter, reader theme/confirmation, full-screen, orientation, custom context menus
   and the custom search URL are wired to real behaviour, and double-back exits after the
-  second press.
+  second press. About shows the GPL-3.0-or-later notice for Jump alongside dependency
+  licenses.
 - Toolbars settings includes "Long-press actions": five rows (Back, Forward, Home, Tab,
   Menu buttons) showing the current action label; each opens a scrollable single-choice
   dialog listing `LongPressActions` labels and persists the chosen id through `Prefs` before

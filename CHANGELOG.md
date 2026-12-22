@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.8.1] — 2026-12-22
+
+### Changed
+- Licensed Jump Browser under the GNU General Public License v3.0 or later, added the full
+  `LICENSE` file (also attached to future releases), and removed the README project layout.
+- Settings → About → Open source licenses now shows Jump's GPL notice alongside the
+  dependency licenses.
+
 ## [0.8.0] — 2026-12-22
 
 ### Changed
