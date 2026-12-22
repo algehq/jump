@@ -58,9 +58,12 @@ public class QrScanActivity extends FragmentActivity {
     private Handler handler;
     private String cameraId;
     private CaptureRequest.Builder previewBuilder;
-    private boolean decoded = false;
+    private volatile boolean decoded = false;
     private boolean torch = false;
     private boolean paused = false;
+    private MultiFormatReader qrReader;
+    private Map<DecodeHintType, Object> qrHints;
+    private byte[] frameBuf = new byte[0];
     private final ActivityResultLauncher<String> permLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
         if (granted) {
             hint.setText("Scan QR code");
@@ -156,9 +159,19 @@ public class QrScanActivity extends FragmentActivity {
         thread = new HandlerThread("jump-qr");
         thread.start();
         handler = new Handler(thread.getLooper());
+        qrReader = new MultiFormatReader();
+        qrHints = new EnumMap<>(DecodeHintType.class);
+        List<BarcodeFormat> formats = new ArrayList<>();
+        formats.add(BarcodeFormat.QR_CODE);
+        formats.add(BarcodeFormat.DATA_MATRIX);
+        formats.add(BarcodeFormat.AZTEC);
+        qrHints.put(DecodeHintType.POSSIBLE_FORMATS, formats);
+        qrHints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+        qrReader.setHints(qrHints);
     }
 
     private void ensurePermissionAndStart() {
+        if (paused) return;
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else {
@@ -207,6 +220,10 @@ public class QrScanActivity extends FragmentActivity {
             cm.openCamera(cameraId, new CameraDevice.StateCallback() {
                 @Override
                 public void onOpened(CameraDevice c) {
+                    if (paused) {
+                        c.close();
+                        return;
+                    }
                     camera = c;
                     startPreview();
                 }
@@ -272,6 +289,7 @@ public class QrScanActivity extends FragmentActivity {
     }
 
     private void onFrame(ImageReader ir) {
+        if (decoded || paused) return;
         Image img = null;
         try {
             img = ir.acquireLatestImage();
@@ -279,21 +297,19 @@ public class QrScanActivity extends FragmentActivity {
             Image.Plane[] planes = img.getPlanes();
             ByteBuffer buffer = planes[0].getBuffer();
             int w = img.getWidth(), h = img.getHeight();
-            byte[] data = new byte[buffer.remaining()];
-            buffer.get(data);
+            int remaining = buffer.remaining();
+            if (frameBuf.length < remaining) frameBuf = new byte[remaining];
+            buffer.get(frameBuf, 0, remaining);
             int rowStride = planes[0].getRowStride();
-            PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(data, rowStride, h, 0, 0, Math.min(w, rowStride), h, false);
+            PlanarYUVLuminanceSource source = new PlanarYUVLuminanceSource(frameBuf, rowStride, h, 0, 0, Math.min(w, rowStride), h, false);
             BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
-            Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
-            List<BarcodeFormat> formats = new ArrayList<>();
-            formats.add(BarcodeFormat.QR_CODE);
-            formats.add(BarcodeFormat.DATA_MATRIX);
-            formats.add(BarcodeFormat.AZTEC);
-            hints.put(DecodeHintType.POSSIBLE_FORMATS, formats);
-            hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
-            MultiFormatReader reader = new MultiFormatReader();
-            reader.setHints(hints);
-            Result result = reader.decodeWithState(bitmap);
+            Result result = null;
+            try {
+                result = qrReader.decodeWithState(bitmap);
+            } catch (Throwable ignored) {
+            } finally {
+                qrReader.reset();
+            }
             if (result != null && result.getText() != null) {
                 decoded = true;
                 final String text = result.getText();
@@ -328,9 +344,29 @@ public class QrScanActivity extends FragmentActivity {
         finish();
     }
 
+    private void stopCamera() {
+        try {
+            if (session != null) session.close();
+        } catch (Throwable ignored) {
+        }
+        session = null;
+        try {
+            if (camera != null) camera.close();
+        } catch (Throwable ignored) {
+        }
+        camera = null;
+        try {
+            if (reader != null) reader.close();
+        } catch (Throwable ignored) {
+        }
+        reader = null;
+        previewBuilder = null;
+    }
+
     @Override
     protected void onPause() {
         paused = true;
+        stopCamera();
         super.onPause();
     }
 
@@ -343,10 +379,8 @@ public class QrScanActivity extends FragmentActivity {
 
     @Override
     protected void onDestroy() {
+        stopCamera();
         try {
-            if (session != null) session.close();
-            if (camera != null) camera.close();
-            if (reader != null) reader.close();
             if (thread != null) thread.quitSafely();
         } catch (Throwable ignored) {
         }
