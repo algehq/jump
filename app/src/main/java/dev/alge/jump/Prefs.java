@@ -603,6 +603,40 @@ public final class Prefs {
         putBool("save_passwords", v);
     }
 
+    public List<String> neverSavePasswords() {
+        List<String> out = new ArrayList<>();
+        String s = getString("never_save_passwords", "");
+        if (s == null || s.isEmpty()) return out;
+        for (String part : s.split(",")) {
+            String t = part.trim();
+            if (!t.isEmpty() && !out.contains(t)) out.add(t);
+        }
+        return out;
+    }
+
+    public void addNeverSavePassword(String site) {
+        if (site == null || site.trim().isEmpty()) return;
+        String t = site.trim();
+        List<String> list = neverSavePasswords();
+        if (!list.contains(t)) list.add(t);
+        putString("never_save_passwords", joinStringCsv(list));
+    }
+
+    public void removeNeverSavePassword(String site) {
+        List<String> list = neverSavePasswords();
+        list.remove(site);
+        putString("never_save_passwords", joinStringCsv(list));
+    }
+
+    private static String joinStringCsv(List<String> list) {
+        StringBuilder sb = new StringBuilder();
+        for (String s : list) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(s);
+        }
+        return sb.toString();
+    }
+
     public void setLanguage(String lang) {
         if (lang == null) remove("language");
         else putString("language", lang);

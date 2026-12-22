@@ -97,6 +97,12 @@ separately because R8 can break reflection/bridge paths.
   or tab panel; hiding/showing animates both bars and content margins over 260ms while keeping the status bar inset.
 - Advanced → Show sniffer button automatically scans DOM media and media network requests
   and shows a floating Resources button over the page; tapping it opens `jump://resources`.
+- Settings → General → Password manager: "Offer to save passwords" captures submitted
+  login forms on HTTP pages (not incognito or never-save sites), prompts Save/Update, and
+  stores passwords encrypted with an Android Keystore AES-GCM key in the `passwords` table
+  (schema v3). Saved sites inject a "Fill password" chip when a password field is present;
+  tapping it fills the username/password via the native bridge. The Passwords list can copy
+  or delete entries, and Sites that never save passwords manages host keys.
 - Advanced → Disable Custom Tabs ignores Custom Tabs extras and opens links in normal
   tabs. Otherwise a Custom Tabs intent (`*.customtabs.extra.SESSION`) opens in a minimal
   single-tab mode with only the address bar (close button in place of the site icon, no

@@ -135,6 +135,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private boolean customTabMode = false;
     private BrowserTab customTabPrevious;
     private boolean skipSessionSave = false;
+    String passwordPromptKey = "";
 
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
@@ -295,6 +296,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (activeTab != null) {
             activeTab.applyForceZoom();
             activeTab.applyAutoSniff();
+            activeTab.applyPasswordTools();
         }
         if (Prefs.get(this).getBool("home_dirty", false)) {
             Prefs.get(this).putBool("home_dirty", false);
@@ -2299,6 +2301,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 }
                 case 302:
                     Features.onMarkAdResult(this, tab, o);
+                    break;
+                case 800:
+                    Passwords.handleSubmit(this, tab, o);
+                    break;
+                case 801:
+                    Passwords.handleFill(this, tab);
                     break;
                 case 303: {
                     JSONArray arr = o.optJSONArray("items");

@@ -28,6 +28,12 @@ versioning).
   (close button in the address bar, no bottom navigation) unless disabled, and optionally
   pass through a short internal redirect page unless skipped.
 
+- Password manager: General → Password manager offers to save login credentials submitted
+  on web forms, stores passwords encrypted with an Android Keystore AES-GCM key, lists and
+  deletes saved passwords, copies passwords, and manages sites that never save passwords.
+  Saved sites show an in-page "Fill password" chip on login forms; tapping it fills the
+  matching username and password.
+
 ### Fixed
 - The floating automatic resource-sniffer button no longer draws above the bottom menu
   sheet or other overlays.

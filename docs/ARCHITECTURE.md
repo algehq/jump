@@ -319,10 +319,14 @@ expanded search state and suggestion fill-in button.
   privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 scroll to
   top, `keyforward`=3 scroll to bottom, `keyhome`=4 focus address bar, `keytab`=5 new tab,
   `keymenu`=1 reload) and counters.
-- `Data` uses SQLite (`jump.db`, schema version 2) with tables for bookmarks/favorites,
-  history, downloads, user scripts and per-site rules; URL/time indexes accelerate history
-  lookups, history is pruned to the latest 5000 entries, and site flags/site UA/scripts are
-  cached in memory and invalidated on writes.
+- `Data` uses SQLite (`jump.db`, schema version 3) with tables for bookmarks/favorites,
+  history, downloads, user scripts, per-site rules and encrypted passwords; URL/time
+  indexes accelerate history lookups, history is pruned to the latest 5000 entries, and
+  site flags/site UA/scripts are cached in memory and invalidated on writes.
+- `Passwords` encrypts stored passwords with an Android Keystore AES-GCM key, captures
+  submitted login forms via injected JS (action 800), and fills saved credentials on chip
+  tap (action 801) through `BrowserTab.applyPasswordTools()`. Never-save hosts live in
+  `Prefs`; Settings → General → Password manager lists/copies/deletes entries.
 - `AdBlock` parses rules into host/pattern matchers and cosmetic selectors (including
   built-in cosmetic selectors when built-in filters are on), tracks blocked count and saved
   bytes, and persists user filters. Per-request matching uses in-memory snapshots and a

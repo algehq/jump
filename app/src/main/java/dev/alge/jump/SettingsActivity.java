@@ -1,5 +1,7 @@
 package dev.alge.jump;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -57,6 +59,7 @@ public class SettingsActivity extends FragmentActivity {
             {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
             {"Clear data on exit", "general", "General"},
             {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"},
+            {"Password manager", "passwords", "General"}, {"Passwords", "passwords", "General"}, {"Sites that never save passwords", "password_sites", "General"},
             {"Night mode", "night", "General"}, {"Reader mode", "reader", "General"}, {"Toolbars settings", "toolbars", "General"},
             {"Customize menu", "general", "General"}, {"Customize context menu", "general", "General"},
             {"Logo", "customization", "Customization"}, {"Search bar", "customization", "Customization"}, {"Background", "customization", "Customization"},
@@ -338,6 +341,10 @@ public class SettingsActivity extends FragmentActivity {
                 return buildAdBlock();
             case "sites":
                 return buildSites();
+            case "passwords":
+                return buildPasswords();
+            case "password_sites":
+                return buildPasswordSites();
             case "night":
                 return buildNight();
             case "reader":
@@ -469,6 +476,7 @@ public class SettingsActivity extends FragmentActivity {
         c.addView(row(0, "Clear data on exit", clearOnExitSummary(), this::clearOnExitDialog));
         c.addView(row(0, "Ad blocking", p.adBlock() ? "Enabled" : "Disabled", () -> openPage("adblock", null, true)));
         c.addView(row(0, "Site configuration", null, () -> openPage("sites", null, true)));
+        c.addView(row(0, "Password manager", null, () -> openPage("passwords", null, true)));
         c.addView(row(0, "Night mode", nightModeLabel(), () -> openPage("night", null, true)));
         c.addView(row(0, "Reader mode", null, () -> openPage("reader", null, true)));
         c.addView(row(0, "Toolbars settings", null, () -> openPage("toolbars", null, true)));
@@ -993,6 +1001,82 @@ public class SettingsActivity extends FragmentActivity {
             }
         }
         return scaffold("Site configuration", scroll(c));
+    }
+
+    // ---- password manager ---------------------------------------------------------------
+    private LinearLayout buildPasswords() {
+        LinearLayout c = column();
+        c.addView(toggleRow("Offer to save passwords", "Ask to save login details after submitting a form", p::savedPasswords, v -> p.setSavedPasswords(v)));
+        List<Data.PasswordItem> list = Data.get(this).passwords();
+        String sub = list.isEmpty() ? "No passwords" : list.size() + (list.size() == 1 ? " saved password" : " saved passwords");
+        c.addView(row(0, "Passwords", sub, this::showPasswordsDialog));
+        int never = p.neverSavePasswords().size();
+        String neverSub = never == 0 ? "No sites" : never + (never == 1 ? " site" : " sites");
+        c.addView(row(0, "Sites that never save passwords", neverSub, () -> openPage("password_sites", null, true)));
+        return scaffold("Password manager", scroll(c));
+    }
+
+    private void showPasswordsDialog() {
+        List<Data.PasswordItem> list = Data.get(this).passwords();
+        if (list.isEmpty()) {
+            Dialogs.alert(this, "Passwords", "No passwords");
+            return;
+        }
+        List<Dialogs.Row> rows = new ArrayList<>();
+        for (Data.PasswordItem item : list) {
+            String user = item.username == null || item.username.isEmpty() ? "(no username)" : item.username;
+            rows.add(new Dialogs.Row(Icons.LOCK, item.site, user));
+        }
+        Dialogs.build(this).title("Passwords").sheet().rows(rows, idx -> {
+            if (idx >= 0 && idx < list.size()) showPasswordItemDialog(list.get(idx));
+        }).show();
+    }
+
+    private void showPasswordItemDialog(Data.PasswordItem item) {
+        String user = item.username == null || item.username.isEmpty() ? "(none)" : item.username;
+        String msg = "Site: " + item.site + "\nUsername: " + user + "\nURL: " + item.url;
+        Dialogs.build(this).title(item.site).message(msg)
+                .positive("Copy password", () -> copyPassword(item.password))
+                .neutral("Delete", () -> Dialogs.confirm(this, "Delete password",
+                        "Delete the saved password for " + item.site + "?", "Delete", () -> {
+                            Data.get(this).deletePassword(item.id);
+                            rebuild();
+                        }))
+                .negative("Close", null).show();
+    }
+
+    private void copyPassword(String password) {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("password", password == null ? "" : password));
+            toast("Copied");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private LinearLayout buildPasswordSites() {
+        LinearLayout c = column();
+        c.addView(row(0, "Add site", "Enter a domain that should never save passwords", this::addNeverSaveSiteDialog));
+        for (String s : p.neverSavePasswords()) {
+            c.addView(row(0, s, "Tap to remove", () -> {
+                p.removeNeverSavePassword(s);
+                rebuild();
+            }));
+        }
+        return scaffold("Sites that never save passwords", scroll(c));
+    }
+
+    private void addNeverSaveSiteDialog() {
+        Dialogs.build(this).title("Add site").input("example.com", "", false, text -> {
+            if (text == null || text.trim().isEmpty()) return;
+            String site = Urls.siteKey(Urls.normalizeAddress(text.trim()));
+            if (site.isEmpty()) {
+                toast("Enter a valid domain");
+                return;
+            }
+            p.addNeverSavePassword(site);
+            rebuild();
+        }).positive("Add", null).negative("Cancel", null).show();
     }
 
     // ---- night mode ---------------------------------------------------------------------

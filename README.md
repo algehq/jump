@@ -73,6 +73,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   media is detected.
 - Android Custom Tabs intent handling with a minimal single-tab UI, optional disable switch
   and optional redirect-page skip.
+- Local password manager with Keystore-encrypted storage, save prompts, an in-page fill chip
+  on saved login forms, password copy/delete, and a never-save site list.
 - QR scanner built on Camera2 and ZXing, with torch control.
 - Clear-data dialog and a clear-data-on-exit checklist: Cache, Form data, History, Web
   storage, Cookies, App cache, and Tabs.

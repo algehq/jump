@@ -14,10 +14,12 @@ import java.util.Map;
 /** SQLite storage for bookmarks/favorites, history, downloads, scripts and per-site rules. */
 public final class Data {
     private static Data sInstance;
+    private final Context appContext;
     private final Helper helper;
 
     private Data(Context c) {
-        helper = new Helper(c.getApplicationContext());
+        appContext = c.getApplicationContext();
+        helper = new Helper(appContext);
     }
 
     public static synchronized Data get(Context c) {
@@ -27,7 +29,7 @@ public final class Data {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "jump.db", null, 2);
+            super(c, "jump.db", null, 3);
         }
 
         @Override
@@ -38,12 +40,18 @@ public final class Data {
             db.execSQL("CREATE TABLE scripts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, namespace TEXT, description TEXT, version TEXT, code TEXT, enabled INTEGER DEFAULT 1, run_at TEXT DEFAULT 'document-end', matches TEXT, created INTEGER)");
             db.execSQL("CREATE TABLE site_rules(site TEXT PRIMARY KEY, flags INTEGER DEFAULT 0)");
             db.execSQL("CREATE TABLE site_ua(site TEXT PRIMARY KEY, ua TEXT)");
+            createPasswordsTable(db);
             createIndexes(db);
         }
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 2) createIndexes(db);
+            if (oldVersion < 3) createPasswordsTable(db);
+        }
+
+        private static void createPasswordsTable(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS passwords(id INTEGER PRIMARY KEY AUTOINCREMENT, site TEXT, url TEXT, username TEXT, password TEXT, created INTEGER, updated INTEGER)");
         }
 
         private static void createIndexes(SQLiteDatabase db) {
@@ -51,6 +59,7 @@ public final class Data {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_url_time ON history(url, time DESC)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_time ON history(time DESC)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_downloads_dmid ON downloads(dmid)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
         }
     }
 
@@ -90,6 +99,12 @@ public final class Data {
         public long total, done, time;
         public int status; // 0 pending, 1 running, 2 done, 3 failed, 4 paused, 5 queued
         public long dmid = -1;
+    }
+
+    public static final class PasswordItem {
+        public long id;
+        public String site, url, username, password;
+        public long created, updated;
     }
 
     public static final class Script {
@@ -356,6 +371,72 @@ public final class Data {
         while (c.moveToNext()) out.add(readDownload(c));
         c.close();
         return out;
+    }
+
+    // ---- Passwords ----------------------------------------------------------------------
+    private PasswordItem readPassword(Cursor c) {
+        PasswordItem p = new PasswordItem();
+        p.id = c.getLong(0);
+        p.site = c.getString(1) == null ? "" : c.getString(1);
+        p.url = c.getString(2) == null ? "" : c.getString(2);
+        p.username = c.getString(3) == null ? "" : c.getString(3);
+        String enc = c.getString(4);
+        String dec = Passwords.decrypt(appContext, enc);
+        p.password = dec == null ? "" : dec;
+        p.created = c.getLong(5);
+        p.updated = c.getLong(6);
+        return p;
+    }
+
+    public List<PasswordItem> passwords() {
+        List<PasswordItem> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT id,site,url,username,password,created,updated FROM passwords ORDER BY site COLLATE NOCASE, username COLLATE NOCASE", null);
+        while (c.moveToNext()) out.add(readPassword(c));
+        c.close();
+        return out;
+    }
+
+    public List<PasswordItem> passwordsForSite(String site) {
+        List<PasswordItem> out = new ArrayList<>();
+        if (site == null || site.isEmpty()) return out;
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT id,site,url,username,password,created,updated FROM passwords WHERE site=? ORDER BY username COLLATE NOCASE", new String[]{site});
+        while (c.moveToNext()) out.add(readPassword(c));
+        c.close();
+        return out;
+    }
+
+    public long savePassword(String site, String url, String username, String password) {
+        if (site == null || site.isEmpty()) return -1;
+        String enc = Passwords.encrypt(appContext, password);
+        if (enc == null) return -1;
+        String user = username == null ? "" : username;
+        long now = System.currentTimeMillis();
+        SQLiteDatabase db = helper.getWritableDatabase();
+        long id = -1;
+        Cursor c = db.rawQuery("SELECT id FROM passwords WHERE site=? AND username=? LIMIT 1", new String[]{site, user});
+        try {
+            if (c.moveToFirst()) id = c.getLong(0);
+        } finally {
+            c.close();
+        }
+        ContentValues v = new ContentValues();
+        v.put("site", site);
+        v.put("url", url == null ? "" : url);
+        v.put("username", user);
+        v.put("password", enc);
+        v.put("updated", now);
+        if (id >= 0) {
+            db.update("passwords", v, "id=?", new String[]{String.valueOf(id)});
+            return id;
+        }
+        v.put("created", now);
+        return db.insert("passwords", null, v);
+    }
+
+    public void deletePassword(long id) {
+        helper.getWritableDatabase().delete("passwords", "id=?", new String[]{String.valueOf(id)});
     }
 
     // ---- Scripts ------------------------------------------------------------------------

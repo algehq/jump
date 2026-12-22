@@ -506,6 +506,16 @@ public final class BrowserTab {
         }
     }
 
+    /** Injects login capture and the saved-password fill chip on HTTP pages. */
+    public void applyPasswordTools() {
+        if (web == null || !isHttpPage() || incognito) return;
+        Prefs p = Prefs.get(ctx());
+        if (!p.savedPasswords()) return;
+        String site = Urls.siteKey(url);
+        if (!Passwords.neverSave(ctx(), site)) evaluate(Passwords.CAPTURE_JS, null);
+        if (!Data.get(ctx()).passwordsForSite(site).isEmpty()) evaluate(Passwords.FILL_CHIP_JS, null);
+    }
+
     /** Runs the automatic media scan when the auto-sniffer setting is enabled. */
     public void applyAutoSniff() {
         if (web == null || !isHttpPage()) return;
@@ -574,6 +584,7 @@ public final class BrowserTab {
             Inject.applyNightAndMedia(this);
             applyForceZoom();
             applyAutoSniff();
+            applyPasswordTools();
         }
         evaluate("window.__jumpApply && window.__jumpApply();", null);
     }
