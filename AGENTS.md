@@ -152,7 +152,7 @@ separately because R8 can break reflection/bridge paths.
 - **No invented bright colours:** use semantic `Theme` tokens; fallback tiles use the muted
   deterministic pastel helper; generated internal pages stay monochrome.
 - **User-facing copy:** English, concise, no third-party credits or contact links. About
-  links to `https://github.com/mhs003` only.
+  links to `https://github.com/mhs003/jump` only.
 - **Release signing:** debug keystore by default; keep `keystore.properties` optional and
   out of git (`app/build.gradle` loads it when present). The release workflow reads
   `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
