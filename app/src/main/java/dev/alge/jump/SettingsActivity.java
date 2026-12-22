@@ -68,7 +68,7 @@ public class SettingsActivity extends FragmentActivity {
             {"Ignore SSL certificate warnings", "advanced", "Advanced"},
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
             {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"}, {"Scripts", "scripts", "Scripts"},
-            {"Toolbar UI mode", "toolbars", "General"}, {"Text size", "reader", "General"},
+            {"Toolbar UI mode", "toolbars", "General"}, {"Auto-hide toolbars", "toolbars", "Toolbars settings"}, {"Text size", "reader", "General"},
             {"Search engine", "general", "General"}, {"Long-press actions", "longpress", "General"},
             {"Long-press back", "longpress", "General"}, {"Long-press forward", "longpress", "General"},
             {"Long-press home", "longpress", "General"}, {"Long-press tab", "longpress", "General"},
@@ -1049,6 +1049,11 @@ public class SettingsActivity extends FragmentActivity {
         String[] modes = {"Sandwich", "Toolbar at top", "Toolbar at bottom", "Two-row toolbar"};
         c.addView(row(0, "Toolbar UI mode", modes[Math.min(3, p.toolbarMode())], () -> Dialogs.build(this).title("Toolbar UI mode").items(modes, p.toolbarMode(), idx -> {
             p.setToolbarMode(idx);
+            rebuild();
+        }).show()));
+        String[] hide = {"Always show", "Scroll to hide/show", "Press to hide/show"};
+        c.addView(row(0, "Auto-hide toolbars", hide[Math.min(2, Math.max(0, p.autoHide()))], () -> Dialogs.build(this).title("Auto-hide toolbars").items(hide, Math.max(0, Math.min(2, p.autoHide())), idx -> {
+            p.setAutoHide(idx);
             rebuild();
         }).show()));
         c.addView(row(0, "Full-screen", "Hide toolbars and system bars: " + (p.fullscreenMode() == 1 ? "On" : "Off"), () -> {

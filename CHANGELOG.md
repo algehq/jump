@@ -15,6 +15,9 @@ versioning).
 - Toolbars settings → Enable search toolbar shows a scrollable row of search-engine
   shortcuts under the search field; tapping a shortcut switches the engine and refreshes
   suggestions.
+- Toolbars settings → Auto-hide toolbars works: Always show, Scroll to hide/show (hides
+  the address and navigation bars while scrolling down and restores them on scroll up), and
+  Press to hide/show (tapping non-interactive page content toggles the bars).
 
 ## [0.8.1] — 2026-12-22
 

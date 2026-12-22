@@ -1,5 +1,8 @@
 package dev.alge.jump;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
@@ -30,6 +33,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.widget.PopupWindow;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -123,6 +127,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private final Object blockedLock = new Object();
     private int pendingBlocked = 0;
     private boolean blockedFlushScheduled = false;
+    private boolean toolbarsHidden = false;
+    private float toolbarHideFraction = 0f;
+    private ValueAnimator toolbarAnimator;
+    private int autoHideAccum = 0;
+    private int lastAutoHideMode = -1;
 
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
@@ -271,6 +280,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             fullscreenFromSetting = false;
             restoreSystemBars();
         }
+        int ahMode = Prefs.get(this).autoHide();
+        if (ahMode != lastAutoHideMode) {
+            lastAutoHideMode = ahMode;
+            resetToolbarsImmediately();
+        }
+        if (ahMode == 0) resetToolbarsImmediately();
         applyTheme();
         updateChrome();
         BrowserTab activeTab = currentTab();
@@ -304,6 +319,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             titlePopup = null;
         }
         Downloader.get(this).setListener(null);
+        cancelToolbarAnimator();
         if (searchOverlay != null) searchOverlay.release();
         for (BrowserTab t : normalTabs) t.destroy();
         for (BrowserTab t : incogTabs) t.destroy();
@@ -867,6 +883,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void layoutChrome() {
         int mode = Prefs.get(this).toolbarMode();
         boolean fs = inFullscreen();
+        if (!fs && toolbarsHidden && Prefs.get(this).autoHide() == 0) {
+            toolbarsHidden = false;
+            toolbarHideFraction = 0f;
+        }
+        if (fs) {
+            toolbarsHidden = false;
+            toolbarHideFraction = 0f;
+        }
         boolean addressAtTop = mode != 2;
         int barH = Ui.dp(this, BAR_H);
         int sb = statusBarInset;
@@ -928,9 +952,29 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             }
             topBar.setVisibility(View.VISIBLE);
             navBar.setVisibility(View.VISIBLE);
+            float frac = Prefs.get(this).autoHide() == 0 ? 0f : Math.max(0f, Math.min(1f, toolbarHideFraction));
+            if (frac > 0f) {
+                if (mode == 0) {
+                    topBar.setTranslationY(-(sb + barH) * frac);
+                    navBar.setTranslationY(barH * frac);
+                } else if (mode == 1 || mode == 3) {
+                    topBar.setTranslationY(-(sb + barH) * frac);
+                    navBar.setTranslationY(-(sb + 2 * barH) * frac);
+                } else {
+                    topBar.setTranslationY((2 * barH) * frac);
+                    navBar.setTranslationY(barH * frac);
+                }
+                topChrome = Math.round(topChrome * (1f - frac));
+                bottomChrome = Math.round(bottomChrome * (1f - frac));
+            } else {
+                topBar.setTranslationY(0f);
+                navBar.setTranslationY(0f);
+            }
         } else {
             topBar.setVisibility(View.GONE);
             navBar.setVisibility(View.GONE);
+            topBar.setTranslationY(0f);
+            navBar.setTranslationY(0f);
             topChrome = 0;
             bottomChrome = 0;
         }
@@ -1025,6 +1069,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         t.resume();
         if (t.loaded) t.applyNightFilter();
         t.ensureLoaded();
+        if (toolbarsHidden || toolbarHideFraction > 0f) {
+            resetToolbarsImmediately();
+            layoutChrome();
+        }
         updateChrome();
     }
 
@@ -1102,6 +1150,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     private void toggleTabPanel() {
+        if (toolbarsHidden || toolbarHideFraction > 0f) {
+            resetToolbarsImmediately();
+            layoutChrome();
+        }
         if (menuSheet.isShowing()) menuSheet.dismiss();
         if (searchOverlay.isShowing()) searchOverlay.hide();
         if (tabPanel.isShowing()) {
@@ -1284,6 +1336,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void openSearchFromChrome() {
         BrowserTab t = currentTab();
         if (t == null) return;
+        if (toolbarsHidden || toolbarHideFraction > 0f) {
+            resetToolbarsImmediately();
+            layoutChrome();
+        }
         if (tabPanel.isShowing()) tabPanel.dismiss();
         if (menuSheet.isShowing()) menuSheet.dismiss();
         String initial = t.isHome() ? "" : t.currentUrl();
@@ -1336,6 +1392,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     public void toggleMenu() {
+        if (toolbarsHidden || toolbarHideFraction > 0f) {
+            resetToolbarsImmediately();
+            layoutChrome();
+        }
         if (menuSheet.isShowing()) {
             menuSheet.dismiss();
             return;
@@ -1857,6 +1917,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void toggleFullscreen() {
         fullscreen = !fullscreen;
         fullscreenFromSetting = false;
+        resetToolbarsImmediately();
         layoutChrome();
         if (fullscreen) {
             hideSystemBars();
@@ -1977,6 +2038,100 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             if (menuSheet.isShowing()) menuSheet.dismiss();
             SiteSheets.showImageMenu(this, tab, imageUrl);
         });
+    }
+
+    @Override
+    public void onPageScrolled(BrowserTab tab, int scrollY, int deltaY) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            ui.post(() -> onPageScrolled(tab, scrollY, deltaY));
+            return;
+        }
+        if (destroyed || tab != currentTab() || inFullscreen() || toolbarAnimator != null) return;
+        if (scrollY <= 0 && toolbarsHidden) {
+            autoHideAccum = 0;
+            setToolbarsHidden(false);
+            return;
+        }
+        int mode = Prefs.get(this).autoHide();
+        if (mode != 1 || deltaY == 0) return;
+        if (findVisible || (searchOverlay != null && searchOverlay.isShowing())
+                || (tabPanel != null && tabPanel.isShowing())
+                || (menuSheet != null && menuSheet.isShowing())) return;
+        if ((deltaY > 0) != (autoHideAccum > 0)) autoHideAccum = 0;
+        autoHideAccum += deltaY;
+        if (toolbarsHidden) {
+            if (autoHideAccum < -20) {
+                autoHideAccum = 0;
+                setToolbarsHidden(false);
+            }
+        } else if (autoHideAccum > 20 && scrollY > 0) {
+            autoHideAccum = 0;
+            setToolbarsHidden(true);
+        }
+    }
+
+    @Override
+    public void onPageTapped(BrowserTab tab) {
+        ui.post(() -> {
+            if (destroyed || tab != currentTab() || inFullscreen() || toolbarAnimator != null) return;
+            if (Prefs.get(this).autoHide() != 2) return;
+            if (findVisible || (searchOverlay != null && searchOverlay.isShowing())
+                    || (tabPanel != null && tabPanel.isShowing())
+                    || (menuSheet != null && menuSheet.isShowing())) return;
+            setToolbarsHidden(!toolbarsHidden);
+        });
+    }
+
+    private void setToolbarsHidden(boolean hidden) {
+        if (toolbarsHidden == hidden && toolbarAnimator == null
+                && Math.abs(toolbarHideFraction - (hidden ? 1f : 0f)) < 0.001f) return;
+        toolbarsHidden = hidden;
+        autoHideAccum = 0;
+        float target = hidden ? 1f : 0f;
+        cancelToolbarAnimator();
+        if (Math.abs(toolbarHideFraction - target) < 0.001f) {
+            toolbarHideFraction = target;
+            layoutChrome();
+            return;
+        }
+        ValueAnimator anim = ValueAnimator.ofFloat(toolbarHideFraction, target);
+        anim.setDuration(180);
+        anim.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+        anim.addUpdateListener(a -> {
+            if (toolbarAnimator == a) {
+                toolbarHideFraction = (float) a.getAnimatedValue();
+                layoutChrome();
+            }
+        });
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator a) {
+                if (toolbarAnimator == anim) {
+                    toolbarAnimator = null;
+                    toolbarHideFraction = target;
+                    layoutChrome();
+                }
+            }
+        });
+        toolbarAnimator = anim;
+        anim.start();
+    }
+
+    private void cancelToolbarAnimator() {
+        ValueAnimator a = toolbarAnimator;
+        toolbarAnimator = null;
+        if (a != null) {
+            a.removeAllUpdateListeners();
+            a.removeAllListeners();
+            a.cancel();
+        }
+    }
+
+    private void resetToolbarsImmediately() {
+        cancelToolbarAnimator();
+        toolbarsHidden = false;
+        toolbarHideFraction = 0f;
+        autoHideAccum = 0;
     }
 
     private void handleBridge(BrowserTab tab, String json) {

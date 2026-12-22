@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Message;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
@@ -81,6 +82,10 @@ public final class BrowserTab {
         void onContextLink(BrowserTab tab, String url);
 
         void onContextImage(BrowserTab tab, String imageUrl);
+
+        void onPageScrolled(BrowserTab tab, int scrollY, int deltaY);
+
+        void onPageTapped(BrowserTab tab);
     }
 
     public WebView web;
@@ -175,6 +180,31 @@ public final class BrowserTab {
         w.addJavascriptInterface(new Bridge(), "jump");
         w.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
                 host.onDownloadRequested(BrowserTab.this, url, userAgent, contentDisposition, mimetype));
+        w.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            if (scrollY != oldScrollY) host.onPageScrolled(BrowserTab.this, scrollY, scrollY - oldScrollY);
+        });
+        final float[] down = new float[2];
+        final long[] downTime = new long[1];
+        w.setOnTouchListener((v, ev) -> {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                down[0] = ev.getX();
+                down[1] = ev.getY();
+                downTime[0] = System.currentTimeMillis();
+            } else if (action == MotionEvent.ACTION_UP) {
+                float dx = ev.getX() - down[0];
+                float dy = ev.getY() - down[1];
+                if (System.currentTimeMillis() - downTime[0] < 350 && dx * dx + dy * dy < 144f) {
+                    try {
+                        WebView.HitTestResult r = w.getHitTestResult();
+                        int type = r == null ? WebView.HitTestResult.UNKNOWN_TYPE : r.getType();
+                        if (type == WebView.HitTestResult.UNKNOWN_TYPE) host.onPageTapped(BrowserTab.this);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            return false;
+        });
         w.setOnLongClickListener(v -> {
             try {
                 WebView.HitTestResult r = w.getHitTestResult();
@@ -652,6 +682,7 @@ public final class BrowserTab {
                 if (isHttpPage() && !Urls.siteKey(url).equals(settingsSite)) applyPageSettings(url);
             }
             host.onTabState(BrowserTab.this);
+            host.onPageScrolled(BrowserTab.this, 0, -1);
         }
 
         private boolean matchesCurrent(String target) {

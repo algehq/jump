@@ -91,6 +91,10 @@ separately because R8 can break reflection/bridge paths.
   be pinch-zoomed; turning it off restores the original viewport meta.
 - Toolbars settings → Enable search toolbar shows engine shortcut chips under the search
   field; selecting one switches the search engine and refreshes suggestions.
+- Toolbars settings → Auto-hide toolbars: Always show; Scroll to hide/show hides both bars
+  while scrolling down and restores them on scroll up; Press to hide/show toggles them on
+  tapping non-interactive page content. Bars return on tab switch, new page, menu, search
+  or tab panel.
 - Tabs create their WebView only on first selection and pause background tabs; restored
   tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
   per-site image and cookie blocking are enforced.

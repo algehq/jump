@@ -42,6 +42,7 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Incognito mode converts open tabs to incognito, skips history recording, and prompts to
   keep or close tabs when leaving incognito.
 - Four toolbar layouts: sandwich, toolbar on top, toolbar on bottom, and two-row toolbar.
+- Auto-hide toolbars: always show, hide/show on scroll, or hide/show on page tap.
 - Context-aware address bar action: QR scan on the homepage, reload on pages, stop while
   loading.
 - Native search and URL overlay with search engine picker, optional engine shortcut row,

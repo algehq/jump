@@ -348,7 +348,12 @@ expanded search state and suggestion fill-in button.
 ## Settings, customization and extras
 
 - `BrowserTab` applies the optional force-zoom viewport override on page load and when
-  returning from Settings, restoring the original meta content when disabled.
+  returning from Settings, restoring the original meta content when disabled. It also
+  reports WebView scroll deltas and non-link page taps to `MainActivity` for auto-hide
+  toolbars.
+- `MainActivity` supports three auto-hide modes (`Prefs.autoHide()`): always show, scroll
+  hide/show and tap hide/show; hiding removes both bars from the layout and expands the
+  WebView, and navigation resets them to visible.
 - `SettingsActivity` builds its pages programmatically. The home page has a search field and
   six categories; sub-pages support text rows, toggles, choice dialogs, input dialogs,
   checkbox masks and destructive confirmations. Search indexes every settings row and opens
