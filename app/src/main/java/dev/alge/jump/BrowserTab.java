@@ -88,7 +88,6 @@ public final class BrowserTab {
     public boolean desktop;
     public String url = "about:home";
     public String title = "Homepage";
-    public Bitmap favicon;
     public int progress;
     public int blockedCount;
     public boolean imagesBlocked;
@@ -111,7 +110,19 @@ public final class BrowserTab {
     public BrowserTab(Host host, boolean incognito) {
         this.host = host;
         this.incognito = incognito;
-        this.web = createWebView();
+    }
+
+    /** Creates the tab's WebView on demand so lazy tabs cost no renderer memory. */
+    public WebView ensureWeb() {
+        if (web == null) {
+            web = createWebView();
+            applyPageSettings();
+        }
+        return web;
+    }
+
+    public boolean hasWeb() {
+        return web != null;
     }
 
     public Context ctx() {
@@ -216,36 +227,71 @@ public final class BrowserTab {
 
     /** Recreates the WebView after a renderer crash and reloads the last URL. */
     public void recreate() {
-        ViewGroup parent = web.getParent() instanceof ViewGroup ? (ViewGroup) web.getParent() : null;
         String last = url;
         boolean desk = desktop;
-        if (parent != null) {
-            int idx = parent.indexOfChild(web);
-            parent.removeView(web);
-            web.destroy();
-            web = createWebView();
-            parent.addView(web, Math.min(idx, parent.getChildCount()), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        } else {
-            web.destroy();
-            web = createWebView();
+        ViewGroup parent = web != null && web.getParent() instanceof ViewGroup ? (ViewGroup) web.getParent() : null;
+        int idx = parent != null ? parent.indexOfChild(web) : -1;
+        if (web != null) {
+            if (parent != null) parent.removeView(web);
+            try {
+                web.stopLoading();
+                web.destroy();
+            } catch (Throwable ignored) {
+            }
+            web = null;
         }
+        web = createWebView();
         desktop = desk;
         applyPageSettings();
+        if (parent != null) {
+            parent.addView(web, Math.min(Math.max(0, idx), parent.getChildCount()),
+                    new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
         if (last == null || InternalPages.isInternalUrl(last) || last.startsWith("jump://")) last = "about:home";
         load(last);
     }
 
     public void destroy() {
         try {
-            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
-            web.stopLoading();
-            web.destroy();
+            if (web != null) {
+                if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+                web.stopLoading();
+                web.destroy();
+            }
         } catch (Throwable ignored) {
+        }
+        web = null;
+        ui.removeCallbacksAndMessages(null);
+    }
+
+    public void pause() {
+        if (web != null) {
+            try {
+                web.onPause();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public void resume() {
+        if (web != null) {
+            try {
+                web.onResume();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
     public void load(String target) {
         if (target == null || target.isEmpty()) target = "about:home";
+        if ((target.startsWith("jump://") || target.startsWith("v://"))
+                && !target.equals("jump://home") && !target.equals("v://home")
+                && !InternalPages.isInternalUrl(target) && !InternalPages.handles(target)) {
+            // non-page internal commands
+            host.onInternalAction(this, target, null);
+            return;
+        }
+        ensureWeb();
         loaded = true;
         failed = false;
         errorPage = false;
@@ -289,11 +335,6 @@ public final class BrowserTab {
             host.onTabState(this);
             return;
         }
-        if (target.startsWith("jump://") || target.startsWith("v://")) {
-            // non-page internal commands
-            host.onInternalAction(this, target, null);
-            return;
-        }
         isInternal = false;
         url = target;
         loading = true;
@@ -310,6 +351,7 @@ public final class BrowserTab {
     }
 
     public void reload() {
+        if (web == null) return;
         if (errorPage) {
             String retry = failedUrl != null && !failedUrl.isEmpty() ? failedUrl : url;
             if (retry != null && !retry.isEmpty()) load(retry);
@@ -334,7 +376,7 @@ public final class BrowserTab {
 
     public void stopLoading() {
         try {
-            web.stopLoading();
+            if (web != null) web.stopLoading();
         } catch (Throwable ignored) {
         }
         loading = false;
@@ -343,19 +385,23 @@ public final class BrowserTab {
     }
 
     public boolean canGoBack() {
-        return web.canGoBack();
+        return web != null && web.canGoBack();
     }
 
     public boolean canGoForward() {
-        return web.canGoForward();
+        return web != null && web.canGoForward();
     }
 
     public void goBack() {
-        if (web.canGoBack()) web.goBack();
+        if (web != null && web.canGoBack()) web.goBack();
     }
 
     public void goForward() {
-        if (web.canGoForward()) web.goForward();
+        if (web != null && web.canGoForward()) web.goForward();
+    }
+
+    public void findNext(boolean forward) {
+        if (web != null) web.findNext(forward);
     }
 
     public String currentUrl() {
@@ -381,6 +427,7 @@ public final class BrowserTab {
 
     /** Re-applies UA, JS, text zoom, image blocking and dark mode for the current page. */
     public void applyPageSettings() {
+        if (web == null) return;
         Context c = ctx();
         Prefs p = Prefs.get(c);
         WebSettings s = web.getSettings();
@@ -402,16 +449,18 @@ public final class BrowserTab {
 
     public void setDesktop(boolean on) {
         desktop = on;
+        if (web == null) return;
         applyPageSettings();
         web.reload();
     }
 
     public void setTextZoom() {
-        web.getSettings().setTextZoom(Prefs.get(ctx()).textSize());
+        if (web != null) web.getSettings().setTextZoom(Prefs.get(ctx()).textSize());
     }
 
     public void setImagesBlocked(boolean blocked) {
         imagesBlocked = blocked;
+        if (web == null) return;
         applyPageSettings();
         web.reload();
     }
@@ -421,6 +470,7 @@ public final class BrowserTab {
     }
 
     public void evaluate(String js, ValueCallback<String> cb) {
+        if (web == null) return;
         try {
             web.evaluateJavascript(js, cb);
         } catch (Throwable ignored) {
@@ -506,6 +556,7 @@ public final class BrowserTab {
     }
 
     public void findInPage(String q) {
+        if (web == null) return;
         web.setFindListener((activeMatchOrdinal, numberOfMatches, isDoneCounting) -> host.onFindResult(this, numberOfMatches, activeMatchOrdinal));
         if (q == null || q.isEmpty()) {
             web.clearMatches();
@@ -516,13 +567,15 @@ public final class BrowserTab {
     }
 
     public void clearFind() {
-        web.clearMatches();
+        if (web != null) web.clearMatches();
     }
 
     public void exitFind() {
         try {
-            web.clearMatches();
-            web.setFindListener(null);
+            if (web != null) {
+                web.clearMatches();
+                web.setFindListener(null);
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -787,8 +840,7 @@ public final class BrowserTab {
 
         @Override
         public void onReceivedIcon(WebView view, Bitmap icon) {
-            favicon = icon;
-            host.onTabState(BrowserTab.this);
+            // Favicons are not stored per tab; keeping decoded bitmaps for every tab wastes memory.
         }
 
         @Override

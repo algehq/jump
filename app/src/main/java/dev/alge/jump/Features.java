@@ -227,9 +227,9 @@ public final class Features {
         BrowserTab t = a.currentTab();
         if (t == null) return;
         if (t.isInternal && t.url != null) {
-            if (InternalPages.isPageUrl(t.url, "bookmarks")) t.web.reload();
+            if (InternalPages.isPageUrl(t.url, "bookmarks")) t.reload();
         }
-        if (t.isHome()) t.web.reload();
+        if (t.isHome()) t.reload();
     }
 
     // ---- share / open with --------------------------------------------------------------
@@ -452,7 +452,7 @@ public final class Features {
     }
 
     public static void printPdf(MainActivity a, BrowserTab tab) {
-        if (tab == null) return;
+        if (tab == null || tab.web == null) return;
         try {
             PrintManager pm = (PrintManager) a.getSystemService(Context.PRINT_SERVICE);
             if (pm == null) return;
@@ -570,6 +570,7 @@ public final class Features {
         if (a == null || mask == 0) return;
         for (BrowserTab t : a.allTabs()) {
             try {
+                if (t.web == null) continue;
                 if ((mask & 1) != 0) t.web.clearCache(true);
                 if ((mask & 2) != 0) t.web.clearFormData();
             } catch (Throwable ignored) {
@@ -1040,19 +1041,19 @@ public final class Features {
             switch (kind) {
                 case "delete-bookmark": {
                     Data.get(a).deleteBookmark(id);
-                    if (InternalPages.isPageUrl(tab.url, "bookmarks")) tab.web.reload();
-                    if (tab.isHome()) tab.web.reload();
+                    if (InternalPages.isPageUrl(tab.url, "bookmarks")) tab.reload();
+                    if (tab.isHome()) tab.reload();
                     return;
                 }
                 case "delete-history": {
                     Data.get(a).deleteHistory(id);
-                    if (InternalPages.isPageUrl(tab.url, "history")) tab.web.reload();
+                    if (InternalPages.isPageUrl(tab.url, "history")) tab.reload();
                     return;
                 }
                 case "clear-history": {
                     Dialogs.confirm(a, "Clear history", "Are you sure you want to clear browsing history?", "Clear", () -> {
                         Data.get(a).clearHistory();
-                        if (InternalPages.isPageUrl(tab.url, "history")) tab.web.reload();
+                        if (InternalPages.isPageUrl(tab.url, "history")) tab.reload();
                     });
                     return;
                 }
@@ -1128,7 +1129,7 @@ public final class Features {
                         File f = new File(new File(a.getFilesDir(), "saved"), name);
                         if (f.exists()) f.delete();
                     }
-                    if (InternalPages.isPageUrl(tab.url, "saved")) tab.web.reload();
+                    if (InternalPages.isPageUrl(tab.url, "saved")) tab.reload();
                     return;
                 }
                 case "add-bookmark":

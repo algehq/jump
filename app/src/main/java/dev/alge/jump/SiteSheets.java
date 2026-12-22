@@ -221,7 +221,7 @@ public final class SiteSheets {
                     String title = Urls.displayUrl(url);
                     Data.get(a).addBookmark(title, url, true, "");
                     Ui.toast(a, "Favorite added");
-                    if (tab != null && tab.isHome()) tab.web.reload();
+                    if (tab != null && tab.isHome()) tab.reload();
                     break;
                 }
                 case 6:

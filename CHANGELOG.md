@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.8.0] — 2026-12-22
+
+### Changed
+- Lazy tabs now really defer WebView creation until they are first shown, and hidden tabs
+  are paused while another tab is foreground so many open tabs no longer keep renderer
+  processes and timers busy.
+- Removed per-tab favicon bitmap retention and unused blocked-URL lists to keep memory flat
+  as tabs and pages accumulate.
+
+### Fixed
+- Pending performance and settings stability fixes (in progress).
+
 ## [0.7.0] — 2026-12-21
 
 ### Changed

@@ -768,6 +768,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         updateActionIcon(currentTab());
         for (BrowserTab t : allTabs()) {
             try {
+                if (t.web == null) continue;
                 t.web.setBackgroundColor(Theme.bg(this));
                 t.applyPageSettings();
             } catch (Throwable ignored) {
@@ -950,7 +951,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         BrowserTab old = currentTabHolder;
         if (old != null && old != t) {
             try {
-                webContainer.removeView(old.web);
+                if (old.web != null) {
+                    webContainer.removeView(old.web);
+                    old.pause();
+                }
                 old.isForeground = false;
             } catch (Throwable ignored) {
             }
@@ -958,9 +962,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         currentTabHolder = t;
         currentTabHolderIndex = index;
         t.isForeground = true;
-        if (t.web.getParent() instanceof ViewGroup) ((ViewGroup) t.web.getParent()).removeView(t.web);
+        WebView w = t.ensureWeb();
+        if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w);
         webContainer.removeAllViews();
-        webContainer.addView(t.web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webContainer.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        t.resume();
         t.ensureLoaded();
         updateChrome();
     }
@@ -1482,7 +1488,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void refreshInternal(String page) {
         BrowserTab t = currentTab();
         if (t != null && InternalPages.isPageUrl(t.url, page) && !t.loading) {
-            t.web.reload();
+            t.reload();
         }
     }
 
@@ -1548,9 +1554,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             list.add(t);
             if (fromWindow && resultMsg != null) {
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
-                transport.setWebView(t.web);
+                transport.setWebView(t.ensureWeb());
                 resultMsg.sendToTarget();
                 t.loaded = true;
+                if (background) t.pause();
             }
             if (!background) {
                 if (space().contains(t)) {
@@ -1719,8 +1726,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public void onRenderGone(BrowserTab tab) {
         ui.post(() -> {
             try {
+                boolean wasCurrent = tab == currentTab();
                 tab.recreate();
-                if (tab == currentTab()) {
+                if (wasCurrent && tab.web != null) {
                     webContainer.removeAllViews();
                     webContainer.addView(tab.web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 }
@@ -1775,7 +1783,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private void findStep(boolean forward) {
         BrowserTab t = currentTab();
         if (t == null || TextUtils.isEmpty(findInput.getText())) return;
-        t.web.findNext(forward);
+        t.findNext(forward);
     }
 
     // ---- fullscreen / system bars -------------------------------------------------------
@@ -1822,7 +1830,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     // ---- night mode / recreate ----------------------------------------------------------
     public void setNightMode(int mode) {
         Prefs.get(this).setNightMode(mode);
-        for (BrowserTab t : allTabs()) t.applyPageSettings();
         recreate();
     }
 
