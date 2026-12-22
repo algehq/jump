@@ -168,9 +168,6 @@ public final class MenuActions {
                 label = s.favorite() ? "Edit favorite" : "Add favorite";
                 checked = s.favorite();
                 break;
-            case 41:
-                label = "Report abuse";
-                break;
             default:
                 label = "";
                 break;
@@ -218,14 +215,18 @@ public final class MenuActions {
             case 38: return Icons.GAMEPAD;
             case 39: return Icons.AI;
             case 40: return Icons.FAVORITE;
-            case 41: return Icons.REPORT;
             default: return Icons.DOTS;
         }
     }
 
     /** Every menu action in the default display order (before user customisation). */
     public static final int[] ALL_IDS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-            25, 34, 24, 33, 39, 30, 23, 27, 40, 41, 26, 28, 29, 31, 32, 35, 36, 37, 38};
+            25, 34, 24, 33, 39, 30, 23, 27, 40, 26, 28, 29, 31, 32, 35, 36, 37, 38};
+
+    public static boolean isAvailable(int id) {
+        for (int available : ALL_IDS) if (available == id) return true;
+        return false;
+    }
 
     /** Context-menu actions (link / image / text long press). */
     public static final int CTX_OPEN = 1, CTX_OPEN_BG = 2, CTX_NEW_TAB = 3, CTX_COPY_LINK = 4, CTX_COPY_TEXT = 5,

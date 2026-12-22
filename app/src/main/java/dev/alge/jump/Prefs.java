@@ -431,7 +431,6 @@ public final class Prefs {
         List<Integer> out = new ArrayList<>();
         if (s == null) {
             out.addAll(box(DEFAULT_MENU));
-            if (smallScreen()) out.set(28, 41);
             return out;
         }
         if (s.isEmpty()) return out;
@@ -458,9 +457,7 @@ public final class Prefs {
     }
 
     public List<Integer> hiddenCtxMenus() {
-        String s = getString("hiddenctxmenus", null);
-        if (s == null) return smallScreen() ? Arrays.asList(6, 29) : Arrays.asList(6, 29, 39);
-        return parseCsv(s);
+        return parseCsv(getString("hiddenctxmenus", ""));
     }
 
     public void setHiddenCtxMenus(List<Integer> ids) {

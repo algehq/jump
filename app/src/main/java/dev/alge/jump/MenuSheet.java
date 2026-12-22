@@ -140,7 +140,9 @@ public final class MenuSheet {
         Prefs p = Prefs.get(act);
         List<Integer> hidden = p.hiddenMenus();
         ids.clear();
-        for (int id : p.displayedMenus()) if (!hidden.contains(id)) ids.add(id);
+        for (int id : p.displayedMenus()) {
+            if (!hidden.contains(id) && MenuActions.isAvailable(id)) ids.add(id);
+        }
         int pages = Math.max(1, (ids.size() + 9) / 10);
         pager.setAdapter(new PagesAdapter());
         pager.setCurrentItem(0, false);

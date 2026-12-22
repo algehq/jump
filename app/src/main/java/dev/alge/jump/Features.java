@@ -181,9 +181,6 @@ public final class Features {
             case 40:
                 showBookmarkDialog(a, tab, null, true);
                 break;
-            case 41:
-                reportAbuse(a, tab);
-                break;
             default:
                 break;
         }
@@ -833,13 +830,6 @@ public final class Features {
             } catch (Throwable ignored) {
             }
         }).positive("Continue", null).negative("Cancel", null).show();
-    }
-
-    public static void reportAbuse(MainActivity a, BrowserTab tab) {
-        String url = tab == null ? "" : tab.currentUrl();
-        Dialogs.build(a).title("Report abuse").message("Report this page as abusive or displaying incorrectly.").input("Remarks (optional)", "", true, remarks -> {
-            Dialogs.build(a).title("Report abuse").message("Report submitted successfully").positive("OK", null).show();
-        }).positive("Submit", null).negative("Cancel", null).show();
     }
 
     public static void customizeMenuDialog(MainActivity a) {

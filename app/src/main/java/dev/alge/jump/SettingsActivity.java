@@ -56,18 +56,18 @@ public class SettingsActivity extends FragmentActivity {
             {"Advanced", "advanced", ""}, {"Scripts", "scripts", ""}, {"About", "about", ""},
             {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
             {"Clear data on exit", "general", "General"},
-            {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"}, {"Password manager", "passwords", "General"},
+            {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"},
             {"Night mode", "night", "General"}, {"Reader mode", "reader", "General"}, {"Toolbars settings", "toolbars", "General"},
-            {"Customize menu", "general", "General"}, {"Customize context menu", "general", "General"}, {"Language", "language", "General"},
+            {"Customize menu", "general", "General"}, {"Customize context menu", "general", "General"},
             {"Logo", "customization", "Customization"}, {"Search bar", "customization", "Customization"}, {"Background", "customization", "Customization"},
             {"Favorites", "customization", "Customization"}, {"Do not track", "privacy", "Privacy"}, {"Disable WebRTC", "privacy", "Privacy"},
-            {"Do not sell or share data", "privacy", "Privacy"}, {"Enable force zoom", "advanced", "Advanced"},
-            {"Show sniffer button automatically", "advanced", "Advanced"}, {"Enable webpage debugging", "advanced", "Advanced"},
-            {"Disable Custom Tabs", "advanced", "Advanced"}, {"Ignore SSL certificate warnings", "advanced", "Advanced"},
+            {"Do not sell or share data", "privacy", "Privacy"},
+            {"Enable webpage debugging", "advanced", "Advanced"},
+            {"Ignore SSL certificate warnings", "advanced", "Advanced"},
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
             {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"}, {"Scripts", "scripts", "Scripts"},
             {"Toolbar UI mode", "toolbars", "General"}, {"Text size", "reader", "General"},
-            {"Search engine", "language", "General"}, {"Long-press actions", "longpress", "General"},
+            {"Search engine", "general", "General"}, {"Long-press actions", "longpress", "General"},
             {"Long-press back", "longpress", "General"}, {"Long-press forward", "longpress", "General"},
             {"Long-press home", "longpress", "General"}, {"Long-press tab", "longpress", "General"},
             {"Long-press menu", "longpress", "General"}, {"Focus address bar", "longpress", "General"}
@@ -75,6 +75,7 @@ public class SettingsActivity extends FragmentActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Theme.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
         p = Prefs.get(this);
@@ -332,8 +333,6 @@ public class SettingsActivity extends FragmentActivity {
                 return buildAdBlock();
             case "sites":
                 return buildSites();
-            case "passwords":
-                return buildPasswords();
             case "night":
                 return buildNight();
             case "reader":
@@ -342,8 +341,6 @@ public class SettingsActivity extends FragmentActivity {
                 return buildToolbars();
             case "longpress":
                 return buildLongPress();
-            case "language":
-                return buildLanguage();
             default:
                 return buildHome();
         }
@@ -461,18 +458,17 @@ public class SettingsActivity extends FragmentActivity {
     // ---- general ------------------------------------------------------------------------
     private LinearLayout buildGeneral() {
         LinearLayout c = column();
+        c.addView(row(0, "Search engine", Engines.name(this, p.searchEngine()), this::searchEngineDialog));
         c.addView(row(0, "User-agent", Ua.NAMES[Math.min(p.uaChoice(), Ua.NAMES.length - 1)], this::uaDialog));
         c.addView(row(0, "Clear data", null, this::clearDataDialog));
         c.addView(row(0, "Clear data on exit", clearOnExitSummary(), this::clearOnExitDialog));
         c.addView(row(0, "Ad blocking", p.adBlock() ? "Enabled" : "Disabled", () -> openPage("adblock", null, true)));
         c.addView(row(0, "Site configuration", null, () -> openPage("sites", null, true)));
-        c.addView(row(0, "Password manager", null, () -> openPage("passwords", null, true)));
         c.addView(row(0, "Night mode", nightModeLabel(), () -> openPage("night", null, true)));
         c.addView(row(0, "Reader mode", null, () -> openPage("reader", null, true)));
         c.addView(row(0, "Toolbars settings", null, () -> openPage("toolbars", null, true)));
         c.addView(row(0, "Customize menu", null, this::customizeMenuDialog));
         c.addView(row(0, "Customize context menu", null, this::customizeCtxDialog));
-        c.addView(row(0, "Language", languageLabel(), () -> openPage("language", null, true)));
         c.addView(toggleRow("Confirm before exit", "Ask before closing all tabs and exiting", p::exitConfirm, v -> {
             p.setExitConfirm(v);
         }));
@@ -484,9 +480,18 @@ public class SettingsActivity extends FragmentActivity {
         return m == 0 ? "Follow system" : (m == 1 ? "Off" : "On");
     }
 
-    private String languageLabel() {
-        String l = p.getString("language", null);
-        return l == null ? "System" : l;
+    private void searchEngineDialog() {
+        List<Engines.Engine> list = Engines.ordered();
+        String[] names = new String[list.size()];
+        int checked = 0;
+        for (int i = 0; i < list.size(); i++) {
+            names[i] = list.get(i).name;
+            if (list.get(i).id == p.searchEngine()) checked = i;
+        }
+        Dialogs.build(this).title("Search engine").items(names, checked, idx -> {
+            p.setSearchEngine(list.get(idx).id);
+            rebuild();
+        }).show();
     }
 
     private void uaDialog() {
@@ -648,14 +653,10 @@ public class SettingsActivity extends FragmentActivity {
     // ---- advanced -----------------------------------------------------------------------
     private LinearLayout buildAdvanced() {
         LinearLayout c = column();
-        c.addView(toggleRow("Enable force zoom", null, p::forceZoom, v -> p.setForceZoom(v)));
-        c.addView(toggleRow("Show sniffer button automatically", null, p::autoSniffer, v -> p.setAutoSniffer(v)));
         c.addView(toggleRow("Enable webpage debugging", null, p::webDebug, v -> {
             p.setWebDebug(v);
             WebView.setWebContentsDebuggingEnabled(v);
         }));
-        c.addView(toggleRow("Disable Custom Tabs", null, p::disableCustomTabs, v -> p.setDisableCustomTabs(v)));
-        c.addView(toggleRow("Skip redirect page when third-party apps open links via Custom Tabs", null, p::skipRedirect, v -> p.setSkipRedirect(v)));
         c.addView(toggleRow("Ignore SSL certificate warnings", "Be careful, ignoring ssl certificate warnings may make connection to website insecure", p::ignoreSsl, v -> p.setIgnoreSsl(v)));
         return scaffold("Advanced", scroll(c));
     }
@@ -844,14 +845,13 @@ public class SettingsActivity extends FragmentActivity {
         list.addView(row(0, "Debugging info", null, () -> {
             String ua = "";
             try {
-                ua = new WebView(this).getSettings().getUserAgentString();
+                ua = android.webkit.WebSettings.getDefaultUserAgent(this);
             } catch (Throwable ignored) {
             }
             Dialogs.alert(this, "Debugging info", "App: Jump " + JumpApp.VERSION + " (dev.alge.jump)\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
                     + "\nWebView UA: " + ua + "\nPackage: " + getPackageName());
         }));
         list.addView(row(0, "GitHub", "github.com/mhs003", () -> openUrl("https://github.com/mhs003")));
-        list.addView(row(0, "Help us translate", null, () -> Dialogs.alert(this, "Help us translate", "Jump is available in English. Translation contributions are welcome.")));
         list.addView(row(0, "Terms of use", null, () -> Dialogs.alert(this, "Terms of use", "Jump is a web browser. You are responsible for the content you access and for complying with the laws that apply to you. The software is provided as-is, without warranty of any kind.")));
         list.addView(row(0, "Privacy policy", null, () -> Dialogs.alert(this, "Privacy policy", "Jump does not collect analytics or telemetry. Browsing history, bookmarks, downloads and settings stay on this device. Network requests are made only to the sites you visit, your chosen search engine, and the translation service when you explicitly use Translate.")));
         list.addView(row(0, "Open source licenses", null, () -> Dialogs.alert(this, "Open source licenses", "AndroidX Core, Fragment, RecyclerView, ViewPager2 and WebKit (Apache License 2.0).\nZXing core (Apache License 2.0).\n\nJump's browser engine is the system Android WebView.")));
@@ -872,7 +872,6 @@ public class SettingsActivity extends FragmentActivity {
         LinearLayout c = column();
         c.addView(toggleRow("Ad blocking", null, p::adBlock, v -> p.setAdBlock(v)));
         c.addView(toggleRow("Enable built-in filters", "Built-in filters only block common ads", p::builtinFilters, v -> p.setBuiltinFilters(v)));
-        c.addView(row(0, "Filter subscriptions", null, () -> Dialogs.alert(this, "Filter subscriptions", "Subscribe to Adblock Plus filter lists.\n\nNo subscriptions are configured. Add rules one by one from \"Add filter\".")));
         c.addView(row(0, "Add filter", null, () -> addFilterDialog()));
         c.addView(row(0, "Add exclude", null, () -> addFilterDialogHint("Add exclude", "@@||example.com^")));
         c.addView(row(0, "Blocked list", AdBlock.get(this).customRules().size() + " custom filters", () -> showBlockedList()));
@@ -901,7 +900,7 @@ public class SettingsActivity extends FragmentActivity {
     }
 
     private void addFilterDialogHint(String title, String hint) {
-        Dialogs.build(this).title(title).input("Filter", "", false, text -> {
+        Dialogs.build(this).title(title).input(hint, "", false, text -> {
             if (text == null || text.trim().isEmpty()) return;
             String err = AdBlock.get(this).addRule(text.trim());
             if (err != null) toast(err);
@@ -947,15 +946,6 @@ public class SettingsActivity extends FragmentActivity {
         return scaffold("Site configuration", scroll(c));
     }
 
-    // ---- password manager ---------------------------------------------------------------
-    private LinearLayout buildPasswords() {
-        LinearLayout c = column();
-        c.addView(toggleRow("Offer to save passwords", null, p::savedPasswords, v -> p.setSavedPasswords(v)));
-        c.addView(row(0, "Passwords", null, () -> Dialogs.alert(this, "Passwords", "No passwords")));
-        c.addView(row(0, "Sites that never save passwords", null, () -> Dialogs.alert(this, "Sites that never save passwords", "No sites")));
-        return scaffold("Password manager", scroll(c));
-    }
-
     // ---- night mode ---------------------------------------------------------------------
     private LinearLayout buildNight() {
         LinearLayout c = column();
@@ -979,7 +969,6 @@ public class SettingsActivity extends FragmentActivity {
             }).show();
         }));
         c.addView(toggleRow("Force dark operation for web contents", "When enabled, webpages will be forced to darken, which may cause some pages to behave abnormally.", p::forceDark, p::setForceDark));
-        c.addView(row(0, "Follow system dark mode is enabled", Theme.isNight(this) ? "Currently dark" : "Currently light", null));
         return scaffold("Night mode", scroll(c));
     }
 
@@ -1015,12 +1004,6 @@ public class SettingsActivity extends FragmentActivity {
         String[] modes = {"Sandwich", "Toolbar at top", "Toolbar at bottom", "Two-row toolbar"};
         c.addView(row(0, "Toolbar UI mode", modes[Math.min(3, p.toolbarMode())], () -> Dialogs.build(this).title("Toolbar UI mode").items(modes, p.toolbarMode(), idx -> {
             p.setToolbarMode(idx);
-            toast("Toolbar UI mode: " + modes[idx] + ". Restart Jump to apply.");
-            rebuild();
-        }).show()));
-        String[] hide = {"Always show", "Scroll to hide/show", "Press to hide/show"};
-        c.addView(row(0, "Auto-hide toolbars", hide[Math.min(2, p.autoHide())], () -> Dialogs.build(this).title("Auto-hide toolbars").items(hide, p.autoHide(), idx -> {
-            p.setAutoHide(idx);
             rebuild();
         }).show()));
         c.addView(row(0, "Full-screen", "Hide toolbars and system bars: " + (p.fullscreenMode() == 1 ? "On" : "Off"), () -> {
@@ -1032,7 +1015,6 @@ public class SettingsActivity extends FragmentActivity {
             rebuild();
         }).show()));
         c.addView(row(0, "Long-press actions", "Configure Back, Forward, Home, Tab and Menu button shortcuts", () -> openPage("longpress", null, true)));
-        c.addView(toggleRow("Enable search toolbar", "Show search engine shortcuts under the search field", () -> p.getBool("search_toolbar", true), v -> p.putBool("search_toolbar", v)));
         return scaffold("Toolbars settings", scroll(c));
     }
 
@@ -1058,34 +1040,5 @@ public class SettingsActivity extends FragmentActivity {
                     setter.accept(LongPressActions.idAt(idx));
                     rebuild();
                 }).show();
-    }
-
-    // ---- language -----------------------------------------------------------------------
-    private LinearLayout buildLanguage() {
-        LinearLayout c = column();
-        String cur = p.getString("language", null);
-        c.addView(row(0, "System", cur == null ? "Selected" : null, () -> {
-            p.setLanguage(null);
-            rebuild();
-            toast("Language: System. Restart Jump to apply.");
-        }));
-        c.addView(row(0, "English", "English".equals(cur) ? "Selected" : null, () -> {
-            p.setLanguage("English");
-            rebuild();
-        }));
-        c.addView(row(0, "Search engine", Engines.name(this, p.searchEngine()), () -> {
-            List<Engines.Engine> list = Engines.ordered();
-            String[] names = new String[list.size()];
-            int ch = 0;
-            for (int i = 0; i < list.size(); i++) {
-                names[i] = list.get(i).name;
-                if (list.get(i).id == p.searchEngine()) ch = i;
-            }
-            Dialogs.build(this).title("Search engine").items(names, ch, idx -> {
-                p.setSearchEngine(list.get(idx).id);
-                rebuild();
-            }).show();
-        }));
-        return scaffold("Language", scroll(c));
     }
 }
