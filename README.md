@@ -104,7 +104,6 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
 | Runtime | System WebView |
-| Release APK | under 1 MB |
 
 ## Build
 
@@ -128,39 +127,8 @@ use the debug keystore by default so the APK is installable out of the box. A ro
 `keystore.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) signs
 release builds with a private key instead.
 
-## Continuous integration and releases
-
-- **CI** (`.github/workflows/ci.yml`) runs on pushes to `master`, pull requests, and manual
-  dispatch. It checks that `app/build.gradle`, `JumpApp.VERSION`, and `CHANGELOG.md` agree,
-  requires pushes to `master` to bump `versionCode` (commits starting with `ci(release):` or
-  `docs(release):` are exempt), runs unit tests, builds the debug APK, and uploads it as the
-  `Jump-debug` artifact.
-- **Release** (`.github/workflows/release.yml`) runs on `vX.Y.Z` tags or manual dispatch
-  with an existing tag. It verifies the tag matches the app version and changelog, runs
-  tests, builds the R8-minified release APK, repacks it with zopfli and re-signs it, then
-  publishes a GitHub Release with `Jump-<version>.apk`, `LICENSE`, `SHA256SUMS.txt`, and the
-  matching `CHANGELOG.md` section as release notes.
-
-Cut a release by bumping `versionCode`/`versionName` in `app/build.gradle`,
-`JumpApp.VERSION`, and `CHANGELOG.md`, committing, then pushing a matching tag:
-
-```bash
-git tag v0.10.0
-git push origin v0.10.0
-```
-
-Release signing reads four repository secrets: `RELEASE_KEYSTORE_BASE64`,
-`RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`. If
-`RELEASE_KEYSTORE_BASE64` is unset the workflow warns and falls back to the debug key.
-
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed architecture.
 
 ## License
 
-Jump Browser is free software: you can redistribute it and/or modify it under the terms of
-the GNU General Public License as published by the Free Software Foundation, either version
-3 of the License, or (at your option) any later version.
-
-It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
-even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-[LICENSE](LICENSE) file for the full text.
+Jump Browser is licensed under the [GNU General Public License v3.0 or later](LICENSE).
