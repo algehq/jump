@@ -932,6 +932,10 @@ public class SettingsActivity extends FragmentActivity {
 
     private void showBlockedList() {
         List<String> rules = AdBlock.get(this).customRules();
+        if (rules.isEmpty()) {
+            Dialogs.alert(this, "Blocked list", "No custom filters");
+            return;
+        }
         String[] names = rules.toArray(new String[0]);
         Dialogs.build(this).title("Blocked list").items(names, -1, idx -> {
             final String rule = rules.get(idx);
