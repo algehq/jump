@@ -202,7 +202,7 @@ public final class HomePage {
         StringBuilder sb = new StringBuilder();
         sb.append("<div class=\"box\"><p class=\"title\" aria-hidden=\"true\" style=\"background:#").append(String.format("%06x", color & 0xFFFFFF)).append(";\">")
                 .append(escape(letter)).append("</p><div class=\"overlay\"");
-        if (!noIcon) {
+        if (!noIcon && !host.isEmpty()) {
             sb.append(" style=\"background-image:url('").append(escape(icon)).append("');\"");
         }
         sb.append("></div><p class=\"url\" aria-hidden=\"true\">").append(escape(Urls.displayUrl(b.url))).append("</p><a href=\"")
