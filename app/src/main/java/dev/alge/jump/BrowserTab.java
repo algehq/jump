@@ -170,6 +170,12 @@ public final class BrowserTab {
         s.setAllowContentAccess(true);
         s.setGeolocationEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) {
+                WebSettingsCompat.setBackForwardCacheEnabled(s, true);
+            }
+        } catch (Throwable ignored) {
+        }
         s.setTextZoom(Prefs.get(c).textSize());
         s.setUserAgentString(Ua.preset(c, Prefs.get(c).uaChoice()));
         if (Prefs.get(c).webDebug()) WebView.setWebContentsDebuggingEnabled(true);
@@ -725,6 +731,17 @@ public final class BrowserTab {
                 if ("about:home".equals(cur) && "about:home".equals(pub)) return true;
             }
             return cur.startsWith(INTERNAL_BASE) && target.startsWith(INTERNAL_BASE);
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView view, String target) {
+            super.onPageCommitVisible(view, target);
+            // A back-forward-cache restore reports onPageStarted and onPageCommitVisible
+            // but does not emit onPageFinished; clear the loading state here.
+            if (loading && !failed && progress >= 100 && target != null && matchesCurrent(target)) {
+                loading = false;
+                host.onTabState(BrowserTab.this);
+            }
         }
 
         @Override

@@ -174,7 +174,8 @@ bottom toolbar):
 `BrowserTab` wraps a `WebView` with:
 
 - `WebSettings`: JavaScript, DOM storage, database, file access, user agent (global or
-  per-site desktop), text zoom, mixed content/cookies policy, image blocking.
+  per-site desktop), text zoom, mixed content/cookies policy, image blocking, and WebView
+  back-forward cache when `BACK_FORWARD_CACHE` is supported.
 - `WebViewClient`: URL loading, `shouldInterceptRequest` for internal origin and ad
   blocking, SSL error handling, error pages, history recording, favicon retrieval. Stale
   `onPageFinished` callbacks from a previous navigation are ignored, and `load()` /

@@ -112,8 +112,9 @@ separately because R8 can break reflection/bridge paths.
 - Tabs create their WebView only on first selection and pause background tabs; restored
   tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
   per-site image and cookie blocking are enforced.
-- Double-back exits after the second press (or opens the exit confirmation when enabled);
-  About links to `https://github.com/mhs003/jump`.
+- Going back restores the previous page from WebView's back-forward cache when supported
+  (no full reload). Double-back exits after the second press (or opens the exit
+  confirmation when enabled); About links to `https://github.com/mhs003/jump`.
 - Incognito mode converts every open tab to incognito when enabled (tabs stay open with
   ghost icons and no history recording); exiting prompts Keep tabs / Close tabs / Cancel.
   Keep returns the same tabs to normal mode; Close destroys them, clears cookies and opens a

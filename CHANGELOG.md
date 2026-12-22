@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.10.0] — 2026-12-22
+
+### Fixed
+- Going back now restores the previous page from WebView's back-forward cache
+  without reloading it when the system WebView supports it.
+
 ## [0.9.0] — 2026-12-22
 
 ### Added
