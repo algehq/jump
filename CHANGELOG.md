@@ -28,6 +28,10 @@ versioning).
   (close button in the address bar, no bottom navigation) unless disabled, and optionally
   pass through a short internal redirect page unless skipped.
 
+### Fixed
+- The floating automatic resource-sniffer button no longer draws above the bottom menu
+  sheet or other overlays.
+
 ## [0.8.1] — 2026-12-22
 
 ### Changed

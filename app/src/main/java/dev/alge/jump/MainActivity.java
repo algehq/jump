@@ -597,7 +597,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         sniffButton.setPadding(Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13));
         sniffButton.setImageDrawable(Icons.get(this, Icons.RESOURCE, Theme.icon(this), 22));
         sniffButton.setBackground(Ui.rippleWithContent(Ui.oval(Theme.chrome(this)), Theme.ripple(this), Ui.dp(this, 24)));
-        sniffButton.setElevation(Ui.dp(this, 3));
         sniffButton.setContentDescription("Resources");
         sniffButton.setVisibility(View.GONE);
         sniffButton.setOnClickListener(v -> {
