@@ -117,7 +117,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private View customView;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int REQ_FILE = 4321;
-    private int lastBackPress = 0;
+    private long lastBackPress = 0;
     private boolean destroyed = false;
     private boolean clearedOnExit = false;
     private final Object blockedLock = new Object();
@@ -1943,7 +1943,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (now - lastBackPress < 2200) {
             onExit();
         } else {
-            lastBackPress = (int) now;
+            lastBackPress = now;
             Ui.toast(this, "Press one more time to exit");
         }
     }
