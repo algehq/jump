@@ -985,7 +985,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                     topBar.setTranslationY((2 * barH) * frac);
                     navBar.setTranslationY(barH * frac);
                 }
-                topChrome = Math.round(topChrome * (1f - frac));
+                boolean topHasStatus = topChrome > 0;
+                int topBars = topHasStatus ? Math.max(0, topChrome - sb) : 0;
+                topChrome = (topHasStatus ? sb : 0) + Math.round(topBars * (1f - frac));
                 bottomChrome = Math.round(bottomChrome * (1f - frac));
             } else {
                 topBar.setTranslationY(0f);
@@ -2149,7 +2151,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             return;
         }
         ValueAnimator anim = ValueAnimator.ofFloat(toolbarHideFraction, target);
-        anim.setDuration(180);
+        anim.setDuration(260);
         anim.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
         anim.addUpdateListener(a -> {
             if (toolbarAnimator == a) {

@@ -17,7 +17,9 @@ versioning).
   suggestions.
 - Toolbars settings → Auto-hide toolbars works: Always show, Scroll to hide/show (hides
   the address and navigation bars while scrolling down and restores them on scroll up), and
-  Press to hide/show (tapping non-interactive page content toggles the bars).
+  Press to hide/show (tapping non-interactive page content toggles the bars). The bars and
+  page margins animate over 260ms while the status bar stays visible and content stays below
+  it.
 - Advanced → Show sniffer button automatically scans page media and network media requests
   and shows a floating Resources button when something is found; tapping it opens the
   resource list.
