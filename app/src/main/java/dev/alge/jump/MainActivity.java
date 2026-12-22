@@ -271,6 +271,15 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         flushBlockedNow();
         destroyed = true;
         saveSession();
+        if (titlePopup != null) {
+            try {
+                titlePopup.dismiss();
+            } catch (Throwable ignored) {
+            }
+            titlePopup = null;
+        }
+        Downloader.get(this).setListener(null);
+        if (searchOverlay != null) searchOverlay.release();
         for (BrowserTab t : normalTabs) t.destroy();
         for (BrowserTab t : incogTabs) t.destroy();
         io.shutdownNow();
@@ -1483,24 +1492,26 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         return this;
     }
 
+    private String lastFindKey = "";
+
     @Override
     public void onTabState(BrowserTab tab) {
-        ui.post(() -> {
-            if (destroyed) return;
-            BrowserTab cur = currentTab();
-            if (cur == tab) {
-                updateChrome();
-                if (findVisible && !TextUtils.isEmpty(findInput.getText())) tab.findInPage(findInput.getText().toString());
-            }
-            refreshInternalIfNeeded(tab);
-        });
+        if (Looper.myLooper() == Looper.getMainLooper()) handleTabState(tab);
+        else ui.post(() -> handleTabState(tab));
     }
 
-    private String lastInternalReloadKey;
-
-    private void refreshInternalIfNeeded(BrowserTab tab) {
-        if (tab == currentTab() && tab.isInternal && !tab.loading) {
-            // internal pages are regenerated on each load; nothing to do here
+    private void handleTabState(BrowserTab tab) {
+        if (destroyed) return;
+        if (tab == currentTab()) {
+            updateChrome();
+            if (findVisible && !TextUtils.isEmpty(findInput.getText())) {
+                String q = findInput.getText().toString();
+                String key = System.identityHashCode(tab) + "|" + tab.currentUrl() + "|" + q;
+                if (!key.equals(lastFindKey)) {
+                    lastFindKey = key;
+                    tab.findInPage(q);
+                }
+            }
         }
     }
 
@@ -1514,17 +1525,18 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     public void onTabProgress(BrowserTab tab, int p) {
-        ui.post(() -> {
-            if (tab == currentTab() && progressBar != null) {
-                if (p >= 100) {
-                    progressBar.setVisibility(View.INVISIBLE);
-                } else {
-                    progressBar.setVisibility(View.VISIBLE);
-                    progressBar.setProgress(Math.max(5, p));
-                }
-                updateActionIcon(tab);
-            }
-        });
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            ui.post(() -> onTabProgress(tab, p));
+            return;
+        }
+        if (destroyed || tab != currentTab() || progressBar == null) return;
+        if (p >= 100) {
+            progressBar.setVisibility(View.INVISIBLE);
+        } else {
+            progressBar.setVisibility(View.VISIBLE);
+            progressBar.setProgress(Math.max(5, p));
+        }
+        updateActionIcon(tab);
     }
 
     @Override
@@ -1794,6 +1806,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     public void hideFindBar() {
         findVisible = false;
+        lastFindKey = "";
         BrowserTab t = currentTab();
         if (t != null) t.exitFind();
         try {

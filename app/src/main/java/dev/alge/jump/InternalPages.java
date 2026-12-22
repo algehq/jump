@@ -10,7 +10,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,7 +21,14 @@ public final class InternalPages {
     private InternalPages() {
     }
 
-    private static final Map<String, String> SOURCES = new HashMap<>();
+    private static final int MAX_SOURCES = 8;
+    private static final Map<String, String> SOURCES = Collections.synchronizedMap(
+            new LinkedHashMap<String, String>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > MAX_SOURCES;
+                }
+            });
 
     public static void putSource(String id, String html) {
         SOURCES.put(id, html);
@@ -332,7 +340,7 @@ public final class InternalPages {
 
     private static String fav(String url, String fallbackIcon) {
         String host = Urls.siteKey(url);
-        String img = host.isEmpty() ? "" : "<img src=\"https://" + esc(host) + "/favicon.ico\" onerror=\"this.style.display='none'\">";
+        String img = host.isEmpty() ? "" : "<img loading=\"lazy\" decoding=\"async\" src=\"https://" + esc(host) + "/favicon.ico\" onerror=\"this.style.display='none'\">";
         return "<span class=\"fav\">" + fallbackIcon + img + "</span>";
     }
 

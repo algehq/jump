@@ -19,6 +19,7 @@ import android.webkit.MimeTypeMap;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Locale;
 
@@ -32,7 +33,7 @@ public final class Downloader {
     private final Context ctx;
     private final DownloadManager dm;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private Listener listener;
+    private WeakReference<Listener> listener;
     private boolean polling;
     private boolean receiverRegistered;
 
@@ -56,7 +57,7 @@ public final class Downloader {
     }
 
     public void setListener(Listener l) {
-        listener = l;
+        listener = l == null ? null : new WeakReference<>(l);
     }
 
     public void registerReceiver() {
@@ -72,7 +73,8 @@ public final class Downloader {
 
     private void notifyChanged() {
         ui.post(() -> {
-            if (listener != null) listener.onDownloadsChanged();
+            Listener l = listener == null ? null : listener.get();
+            if (l != null) l.onDownloadsChanged();
         });
     }
 
@@ -171,12 +173,28 @@ public final class Downloader {
 
     private void syncOne(long dmid, boolean announce) {
         try {
-            Cursor c = dm.query(new DownloadManager.Query().setFilterById(dmid));
-            if (c == null) return;
             Data.DownloadItem item = null;
-            List<Data.DownloadItem> all = Data.get(ctx).downloads();
-            for (Data.DownloadItem it : all) if (it.dmid == dmid) item = it;
-            if (c.moveToFirst()) {
+            for (Data.DownloadItem it : Data.get(ctx).downloads()) {
+                if (it.dmid == dmid) {
+                    item = it;
+                    break;
+                }
+            }
+            if (item == null) return;
+            boolean changed = syncItem(item);
+            if (changed || announce) notifyChanged();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Queries DownloadManager for one task and returns true when its visible state changed. */
+    private boolean syncItem(Data.DownloadItem item) {
+        try {
+            if (item == null || item.dmid < 0) return false;
+            Cursor c = dm.query(new DownloadManager.Query().setFilterById(item.dmid));
+            if (c == null) return false;
+            try {
+                if (!c.moveToFirst()) return false;
                 int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
                 long done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
                 long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
@@ -185,20 +203,19 @@ public final class Downloader {
                 if (localUri != null && localUri.startsWith("file://")) filePath = Uri.parse(localUri).getPath();
                 int dbStatus = status == DownloadManager.STATUS_SUCCESSFUL ? 2 : status == DownloadManager.STATUS_FAILED ? 3 : status == DownloadManager.STATUS_PAUSED ? 4 : 1;
                 if (total <= 0) total = done;
-                if (item != null) {
+                long shownDone = status == DownloadManager.STATUS_SUCCESSFUL ? Math.max(total, done) : done;
+                boolean changed = item.status != dbStatus || item.done != shownDone || item.total != total;
+                boolean pathChanged = filePath != null && !filePath.equals(item.path);
+                if (changed || pathChanged) {
                     String path = filePath != null ? filePath : item.path;
-                    Data.get(ctx).updateDownload(item.id, path, null, null, total, status == DownloadManager.STATUS_SUCCESSFUL ? Math.max(total, done) : done, dbStatus);
-                    if (status == DownloadManager.STATUS_SUCCESSFUL && item.status != 2) {
-                        notifyChanged();
-                    } else if (status == DownloadManager.STATUS_FAILED && item.status != 3) {
-                        notifyChanged();
-                    } else if (announce) {
-                        notifyChanged();
-                    }
+                    Data.get(ctx).updateDownload(item.id, path, null, null, total, shownDone, dbStatus);
                 }
+                return changed;
+            } finally {
+                c.close();
             }
-            c.close();
         } catch (Throwable ignored) {
+            return false;
         }
     }
 
@@ -206,12 +223,14 @@ public final class Downloader {
         @Override
         public void run() {
             boolean active = false;
+            boolean changed = false;
             for (Data.DownloadItem it : Data.get(ctx).downloads()) {
                 if (it.status == 0 || it.status == 1) {
-                    syncOne(it.dmid, true);
+                    changed |= syncItem(it);
                     active = true;
                 }
             }
+            if (changed) notifyChanged();
             if (active) ui.postDelayed(this, 800);
             else polling = false;
         }

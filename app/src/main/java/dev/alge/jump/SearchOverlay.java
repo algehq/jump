@@ -67,9 +67,11 @@ public final class SearchOverlay {
     private final LinearLayout suggestions;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
+    private volatile HttpURLConnection activeConnection;
+    private volatile boolean released;
     private Runnable pending;
     private int seq;
-    private int engineId;
+    private volatile int engineId;
     private int statusInset;
     private int bottomInset;
     private boolean showing;
@@ -318,9 +320,36 @@ public final class SearchOverlay {
         listener.onDismiss();
     }
 
+    private void cancelActiveConnection() {
+        HttpURLConnection c = activeConnection;
+        activeConnection = null;
+        if (c != null) {
+            try {
+                c.disconnect();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public void release() {
+        released = true;
+        if (pending != null) ui.removeCallbacks(pending);
+        pending = null;
+        seq++;
+        cancelActiveConnection();
+        ui.removeCallbacksAndMessages(null);
+        pool.shutdownNow();
+    }
+
     public void hide() {
         if (!showing) return;
         showing = false;
+        if (pending != null) {
+            ui.removeCallbacks(pending);
+            pending = null;
+        }
+        seq++;
+        cancelActiveConnection();
         hideKeyboard();
         root.animate().cancel();
         root.animate().alpha(0f).setDuration(240).setInterpolator(new AccelerateDecelerateInterpolator())
@@ -484,29 +513,36 @@ public final class SearchOverlay {
     }
 
     private void scheduleSuggestions(String q) {
+        if (released) return;
         if (pending != null) ui.removeCallbacks(pending);
         final int mySeq = ++seq;
+        final int id = engineId;
         final String query = q == null ? "" : q.trim();
         if (query.isEmpty() || expanded) {
             renderSuggestions(new ArrayList<>());
             return;
         }
+        cancelActiveConnection();
         pending = () -> pool.execute(() -> {
-            List<String> list = fetchSuggestions(query);
+            if (mySeq != seq || released) return;
+            List<String> list = fetchSuggestions(query, id, mySeq);
             ui.post(() -> {
-                if (mySeq != seq || !showing || expanded) return;
+                if (released || mySeq != seq || !showing || expanded) return;
                 if (input.getText().toString().trim().equals(query)) renderSuggestions(list);
             });
         });
         ui.postDelayed(pending, 170);
     }
 
-    private List<String> fetchSuggestions(String q) {
+    private List<String> fetchSuggestions(String q, int id, int mySeq) {
         List<String> out = new ArrayList<>();
+        HttpURLConnection c = null;
         try {
-            String url = Engines.suggestUrl(act, engineId, q);
+            String url = Engines.suggestUrl(act, id, q);
             if (url == null) return out;
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            if (mySeq != seq || released) return out;
+            c = (HttpURLConnection) new URL(url).openConnection();
+            activeConnection = c;
             c.setConnectTimeout(3500);
             c.setReadTimeout(3500);
             c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
@@ -517,10 +553,18 @@ public final class SearchOverlay {
                 String l;
                 while ((l = r.readLine()) != null) sb.append(l);
             }
-            c.disconnect();
-            out.addAll(Engines.parseSuggestions(engineId, sb.toString()));
+            if (mySeq != seq || released) return out;
+            out.addAll(Engines.parseSuggestions(id, sb.toString()));
             if (out.size() > 10) out = new ArrayList<>(out.subList(0, 10));
         } catch (Throwable ignored) {
+        } finally {
+            if (activeConnection == c) activeConnection = null;
+            if (c != null) {
+                try {
+                    c.disconnect();
+                } catch (Throwable ignored) {
+                }
+            }
         }
         return out;
     }
