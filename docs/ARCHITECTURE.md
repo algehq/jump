@@ -16,7 +16,9 @@ rendering engine and no native code. The app is designed around four constraints
 
 ## Package map
 
-All code lives in `dev.alge.jump`.
+All app code lives in `dev.alge.jump`. Add-on contracts live in the `:addon-api` Android
+library module (`dev.alge.jump.addon` AIDL interfaces); the reference MCP add-on lives in
+the `:addons:mcp-server` application module (`dev.alge.jump.addon.mcp`).
 
 | Class | Responsibility |
 |-------|----------------|
@@ -38,7 +40,7 @@ All code lives in `dev.alge.jump`.
 | `CustomizeActivity` | Live home-page customization preview and editors |
 | `QrScanActivity` | Camera2 + ZXing QR scanner with torch and permission handling |
 | `Prefs` | Typed preference wrapper over `jump_prefs` |
-| `Data` | SQLite store: bookmarks/favorites, history, downloads, user scripts, saved pages metadata |
+| `Data` | SQLite store (schema v5): bookmarks/favorites, history, downloads, user scripts, passwords, sniffed resources, add-on repositories and installed add-ons |
 | `AdBlock` | ABP-style filter parser/matcher, cosmetic rules, blocked counters |
 | `SiteConf` | Per-site overrides (desktop, JS, ad blocking, images, cookies) |
 | `Cookies` | Third-party cookie policy, DNT/GPC headers, WebRTC shim, clearing helpers |
@@ -47,8 +49,42 @@ All code lives in `dev.alge.jump`.
 | `Theme` | Palette tokens for day/night, accent colours, derived colours |
 | `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples; `Ui.toast`/`toastLong` delegate to `JumpToast` |
 | `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
+| `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
+| `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
+| `AddonManager` | Add-on store/install/extract/verify lifecycle, service binding, signer pinning, extension injection |
+| `BrowserControl` / `BrowserControlService` | AIDL browser-control command execution for authorized service add-ons (`browser.control`) |
 | `Icons` | Maps semantic icon ids to the bundled vector drawables and applies tint |
 | `SwitchView` | Custom animated switch used in settings/sheets |
+
+## Add-ons
+
+Add-ons come in two forms with one store (`jump://addons`, Settings -> Add-ons) and one
+manifest style; see `ADDON_PLAN.md` for the full spec.
+
+- **Extension add-ons**: a ZIP containing `addon.json` plus JS/CSS assets. The store
+  downloads from a `repo.json` index, verifies SHA-256, validates entry paths/sizes, and
+  extracts to `files/addons/<id>/`. Enabled extensions are read from SQLite and injected in
+  `BrowserTab.onPageReady()` after page load: matching CSS gets one `<style>` element per
+  add-on and JS is wrapped in a try/catch IIFE. Match patterns support `<all_urls>`,
+  `*://*/*`, scheme/host/path wildcards and `*.domain` hosts.
+- **Service add-ons**: APK modules declaring a `dev.alge.jump.action.ADDON_SERVICE` service
+  implementing `dev.alge.jump.addon.IJumpAddonService` (`getManifest`, `start`, `stop`,
+  `getState`). The store downloads/verifies the APK, opens Android's package installer,
+  reconciles the installed package on resume, records the signer fingerprint and binds
+  enabled add-ons. `AddonManager` calls `start()` on connect and `stop()`/unbinds on disable
+  or uninstall. Service add-ons validate that callers are `dev.alge.jump`.
+- **Browser control**: the host exports `BrowserControlService` with
+  `IJumpBrowserControl.execute(commandJson)`. It authorizes only enabled service add-ons
+  with the `browser.control` permission and a matching signer, then executes commands on
+  the main thread (`list_tabs`, `open_url`, `back`, `forward`, `reload`, `get_page`,
+  `click`, `type`, `eval`). The reference MCP add-on binds this service and serves a
+  localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a per-start bearer token,
+  exposing the same operations as MCP tools.
+- **Store/UI**: `InternalPages` renders `jump://addons` from cached repo indexes and the
+  `addons`/`addon_repos` tables; bridge actions (`addon-*` in `Features.onInternalAction`)
+  trigger native input/confirmation dialogs and `AddonManager` operations. The page
+  reloads through `AddonManager.Listener` when state changes. Network fetches happen only
+  on Add repository, Refresh, and Install actions.
 
 ## Activity and chrome
 
@@ -329,9 +365,10 @@ expanded search state and suggestion fill-in button.
   privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 scroll to
   top, `keyforward`=3 scroll to bottom, `keyhome`=4 focus address bar, `keytab`=5 new tab,
   `keymenu`=1 reload) and counters.
-- `Data` uses SQLite (`jump.db`, schema version 4) with tables for bookmarks/favorites,
-  history, downloads, user scripts, per-site rules, encrypted passwords and persisted
-  sniffed resources; URL/time indexes accelerate history lookups, history is pruned to the
+- `Data` uses SQLite (`jump.db`, schema version 5) with tables for bookmarks/favorites,
+  history, downloads, user scripts, per-site rules, encrypted passwords, persisted
+  sniffed resources, add-on repositories and installed add-ons; URL/time indexes
+  accelerate history lookups, history is pruned to the
   latest 5000 entries, sniffed resources are keyed by source page (latest 30 pages, 200
   items each), and site flags/site UA/scripts are cached in memory and invalidated on
   writes.

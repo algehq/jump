@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-%3C%201%20MB-E63B12?style=flat-square">
-    <img alt="Version 0.10.0" src="https://img.shields.io/badge/version-0.9.0-111214?style=flat-square">
+    <img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.11.0-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -62,7 +62,24 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Per-site controls for desktop mode, JavaScript, ad blocking, images, and cookies.
 - Internal pages are generated locally and addressed with `jump://` URLs:
   `jump://bookmarks`, `jump://history`, `jump://downloads`, `jump://saved`,
-  `jump://resources`, `jump://log`, and `jump://source`.
+  `jump://resources`, `jump://log`, `jump://source`, and `jump://addons`.
+
+### Add-ons
+
+- Add-on store at `jump://addons` (also reachable from Settings -> Add-ons): add GitHub
+  repository URLs or direct `repo.json` index URLs, refresh repositories on demand, and
+  install/update/enable/disable/uninstall add-ons. Repository and install network calls
+  happen only on explicit user actions.
+- Extension add-ons are ZIP packages with an `addon.json` manifest, content scripts and CSS
+  injected into matching pages; downloads are SHA-256 verified and ZIP extraction is
+  path/size limited. A reference extension lives in `addons/sample-extension`.
+- Service add-ons are APK packages bound over AIDL with signer pinning and declared
+  permissions. `addons/mcp-server` is a reference MCP add-on that exposes a localhost-only
+  Streamable HTTP MCP endpoint with bearer-token auth and browser tools (tabs, navigation,
+  page reading, click, type, evaluate). The Add-ons page shows the endpoint and token with
+  copy actions.
+- See [ADDON_PLAN.md](ADDON_PLAN.md) for the full architecture, repository format, security
+  model and roadmap.
 
 ### Privacy and tools
 
@@ -99,7 +116,7 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.10.0` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.11.0` — see [CHANGELOG.md](CHANGELOG.md) |
 | License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
@@ -120,6 +137,12 @@ with `GRADLE_USER_HOME`.
 # Release build (R8 minified, resources shrunk)
 ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
   ./gradlew --no-daemon :app:assembleRelease
+```
+
+To build a local add-on repository containing the sample extension and MCP add-on APK:
+
+```bash
+scripts/package-addon-repo.sh
 ```
 
 The release APK is written to `app/build/outputs/apk/release/app-release.apk`. Release builds

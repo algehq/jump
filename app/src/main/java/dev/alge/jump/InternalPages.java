@@ -76,7 +76,7 @@ public final class InternalPages {
         String p = jumpPath(normalize(target));
         return p.equals("bookmarks") || p.equals("history") || p.equals("downloads")
                 || p.equals("saved") || p.equals("resources") || p.equals("log") || p.equals("source")
-                || p.equals("redirect");
+                || p.equals("redirect") || p.equals("addons");
     }
 
     /** Public address-bar form: jump:// for internal pages, about:home for the homepage. */
@@ -114,6 +114,8 @@ public final class InternalPages {
                     return "jump://log" + query;
                 case "source":
                     return "jump://source" + query;
+                case "addons":
+                    return "jump://addons" + query;
                 case "error":
                     return "about:blank";
                 default:
@@ -177,6 +179,8 @@ public final class InternalPages {
                 return resourcesPage(ctx, tab, secret, query);
             case "log":
                 return logPage(ctx, tab, secret);
+            case "addons":
+                return addonsPage(ctx, secret);
             case "source": {
                 String id = Uri.parse("https://x/?" + query).getQueryParameter("id");
                 String src = id == null ? null : SOURCES.get(id);
@@ -780,6 +784,145 @@ public final class InternalPages {
             body.append("</div>");
         }
         return page(ctx, "Network log", body.toString(), "");
+    }
+
+    // ---- add-ons ------------------------------------------------------------------------
+    private static String addonsPage(Context ctx, String secret) {
+        AddonManager mgr = AddonManager.get(ctx);
+        Data d = Data.get(ctx);
+        List<Data.AddonRepo> repos = d.addonRepos();
+        List<Data.Addon> installed = d.addons();
+        Map<String, Data.Addon> byId = new LinkedHashMap<>();
+        for (Data.Addon a : installed) byId.put(a.id, a);
+        StringBuilder body = new StringBuilder();
+        body.append("<div class=\"top\"><h1>Add-ons</h1>");
+        body.append("<button class=\"tbtn\" onclick=\"req('addon-add-repo')\">Add repo</button>");
+        if (!repos.isEmpty()) body.append("<button class=\"tbtn\" onclick=\"req('addon-refresh')\">Refresh</button>");
+        body.append("</div><div class=\"list\">");
+
+        body.append("<div class=\"section-head\">Repositories</div>");
+        if (repos.isEmpty()) {
+            body.append("<div class=\"empty\" style=\"padding:26px 20px\">Add a GitHub repository URL or a direct <b>repo.json</b> URL.</div>");
+        } else {
+            for (Data.AddonRepo r : repos) {
+                String remove = "req('addon-remove-repo',0,{url:" + js(r.url) + "})";
+                body.append("<div class=\"item\"><div class=\"txt\"><div class=\"t\">").append(esc(r.name))
+                        .append("</div><div class=\"u\">").append(esc(r.url)).append("</div></div>")
+                        .append("<button class=\"act\" onclick=\"").append(esc(remove)).append("\" aria-label=\"Remove repository\">")
+                        .append(HtmlIcons.TRASH).append("</button></div>");
+            }
+        }
+
+        body.append("<div class=\"section-head\">Installed</div>");
+        if (installed.isEmpty()) {
+            body.append("<div class=\"empty\" style=\"padding:26px 20px\">No add-ons installed</div>");
+        } else {
+            for (Data.Addon a : installed) {
+                boolean service = AddonManifest.TYPE_SERVICE.equals(a.type);
+                String desc = "";
+                try {
+                    if (a.manifest != null && !a.manifest.isEmpty()) desc = AddonManifest.parse(a.manifest).description;
+                } catch (Throwable ignored) {
+                }
+                String perms = a.permissions == null || a.permissions.trim().isEmpty() ? "No special permissions" : a.permissions.replace(",", ", ");
+                body.append("<div class=\"item\" style=\"align-items:flex-start;padding-top:8px;padding-bottom:8px\"><div class=\"txt\">")
+                        .append("<div class=\"t\">").append(esc(a.name)).append(" <span style=\"font-size:12px;color:var(--hint)\">v").append(esc(a.version)).append("</span></div>")
+                        .append("<div class=\"u\">").append(service ? "Service" : "Extension").append(" · ").append(esc(perms)).append("</div>");
+                if (!desc.isEmpty()) body.append("<div class=\"u\" style=\"white-space:normal\">").append(esc(desc)).append("</div>");
+                if (service) {
+                    if (!a.installed) {
+                        body.append("<div class=\"u\" style=\"white-space:normal\">Finish installing in Android, then tap Refresh.</div>");
+                    } else if (!a.enabled) {
+                        body.append("<div class=\"u\">Disabled</div>");
+                    } else {
+                        String state = mgr.serviceState(a.id);
+                        String err = mgr.serviceError(a.id);
+                        boolean running = false;
+                        String url = "";
+                        String token = "";
+                        try {
+                            JSONObject so = new JSONObject(state == null || state.isEmpty() ? "{}" : state);
+                            running = so.optBoolean("running", false);
+                            url = so.optString("url", "");
+                            token = so.optString("token", "");
+                            if (err == null || err.isEmpty()) err = so.optString("error", "");
+                        } catch (Throwable ignored) {
+                        }
+                        if (running && !url.isEmpty()) {
+                            body.append("<div class=\"u\" style=\"white-space:normal;word-break:break-all\">Endpoint: ").append(esc(url)).append("</div>");
+                            if (!token.isEmpty()) body.append("<div class=\"u\" style=\"white-space:normal;word-break:break-all\">Token: ").append(esc(token)).append("</div>");
+                        } else if (err != null && !err.isEmpty()) {
+                            body.append("<div class=\"u\" style=\"white-space:normal\">Error: ").append(esc(err)).append("</div>");
+                        } else {
+                            body.append("<div class=\"u\">Starting…</div>");
+                        }
+                    }
+                }
+                body.append("</div>");
+                if (service && a.installed && a.enabled) {
+                    String state = mgr.serviceState(a.id);
+                    boolean running = false;
+                    try {
+                        JSONObject so = new JSONObject(state == null || state.isEmpty() ? "{}" : state);
+                        running = so.optBoolean("running", false);
+                    } catch (Throwable ignored) {
+                    }
+                    if (running) {
+                        String copyUrl = "req('addon-copy',0,{id:" + js(a.id) + ",field:'url'})";
+                        String copyToken = "req('addon-copy',0,{id:" + js(a.id) + ",field:'token'})";
+                        body.append("<button class=\"tbtn\" onclick=\"").append(esc(copyUrl)).append("\">URL</button>")
+                                .append("<button class=\"tbtn\" onclick=\"").append(esc(copyToken)).append("\">Token</button>");
+                    }
+                }
+                if (a.installed) {
+                    String toggle = "req('addon-toggle',0,{id:" + js(a.id) + ",enabled:" + (a.enabled ? 0 : 1) + "})";
+                    body.append("<button class=\"tbtn\" onclick=\"").append(esc(toggle)).append("\">").append(a.enabled ? "Disable" : "Enable").append("</button>");
+                }
+                String uninstall = "req('addon-uninstall',0,{id:" + js(a.id) + "})";
+                body.append("<button class=\"tbtn\" onclick=\"").append(esc(uninstall)).append("\">Uninstall</button></div>");
+            }
+        }
+
+        if (!repos.isEmpty()) {
+            body.append("<div class=\"section-head\">Store</div>");
+            boolean anyStore = false;
+            for (Data.AddonRepo r : repos) {
+                AddonRepo.Index idx = mgr.parseIndex(r);
+                if (idx.addons.isEmpty()) continue;
+                anyStore = true;
+                body.append("<div class=\"group\">").append(esc(idx.name)).append("</div>");
+                for (AddonRepo.Addon ad : idx.addons) {
+                    AddonRepo.Version latest = ad.latest();
+                    if (latest == null) continue;
+                    Data.Addon inst = byId.get(ad.id);
+                    boolean service = AddonManifest.TYPE_SERVICE.equals(ad.type);
+                    String perms = latest.permissions.isEmpty() ? "No special permissions" : AddonManager.joinPermissions(latest.permissions).replace(",", ", ");
+                    body.append("<div class=\"item\" style=\"align-items:flex-start;padding-top:8px;padding-bottom:8px\"><div class=\"txt\">")
+                            .append("<div class=\"t\">").append(esc(ad.name)).append(" <span style=\"font-size:12px;color:var(--hint)\">v").append(esc(latest.version)).append("</span></div>")
+                            .append("<div class=\"u\">").append(service ? "Service" : "Extension").append(" · ").append(esc(perms)).append("</div>");
+                    if (ad.description != null && !ad.description.isEmpty()) {
+                        body.append("<div class=\"u\" style=\"white-space:normal\">").append(esc(ad.description)).append("</div>");
+                    }
+                    if (inst != null && !inst.installed) {
+                        body.append("<div class=\"u\" style=\"white-space:normal\">Pending installer</div>");
+                    }
+                    body.append("</div>");
+                    if (inst == null || !inst.installed || latest.versionCode > inst.versionCode) {
+                        String install = "req('addon-install',0,{repo:" + js(r.url) + ",id:" + js(ad.id) + "})";
+                        body.append("<button class=\"tbtn\" onclick=\"").append(esc(install)).append("\">")
+                                .append(inst != null && inst.installed ? "Update" : "Install").append("</button>");
+                    } else {
+                        body.append("<span class=\"u\" style=\"padding:10px\">Installed</span>");
+                    }
+                    body.append("</div>");
+                }
+            }
+            if (!anyStore) {
+                body.append("<div class=\"empty\" style=\"padding:26px 20px\">No add-ons in the configured repositories</div>");
+            }
+        }
+        body.append("</div>");
+        return page(ctx, "Add-ons", body.toString(), "");
     }
 
     private static String sourcePage(Context ctx, String src, String secret) {

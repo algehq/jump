@@ -55,7 +55,7 @@ public class SettingsActivity extends FragmentActivity {
 
     private static final String[][] INDEX = {
             {"General", "general", ""}, {"Customization", "customization", ""}, {"Privacy", "privacy", ""},
-            {"Advanced", "advanced", ""}, {"Scripts", "scripts", ""}, {"About", "about", ""},
+            {"Advanced", "advanced", ""}, {"Scripts", "scripts", ""}, {"Add-ons", "addons", ""}, {"About", "about", ""},
             {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
             {"Clear data on exit", "general", "General"},
             {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"},
@@ -416,6 +416,7 @@ public class SettingsActivity extends FragmentActivity {
             content.addView(row(Icons.SHIELD_CHECK, "Privacy", null, () -> openPage("privacy", null, true)));
             content.addView(row(Icons.SLIDERS, "Advanced", null, () -> openPage("advanced", null, true)));
             content.addView(row(Icons.SOURCE, "Scripts", null, () -> openPage("scripts", null, true)));
+            content.addView(row(Icons.SCRIPTS, "Add-ons", null, this::openAddons));
             content.addView(row(Icons.INFO, "About", null, () -> openPage("about", null, true)));
         };
         fillCategories.run();
@@ -455,9 +456,27 @@ public class SettingsActivity extends FragmentActivity {
         return root;
     }
 
+    private void openAddons() {
+        MainActivity m = MainActivity.current();
+        if (m != null) {
+            finishSlide();
+            m.openInternalPage("jump://addons");
+            return;
+        }
+        Intent i = new Intent(this, MainActivity.class);
+        i.setAction(Intent.ACTION_VIEW);
+        i.setData(Uri.parse("jump://addons"));
+        startActivity(i);
+        finishSlide();
+    }
+
     private void openFromSearch(String page, String label) {
         if ("customization".equals(page)) {
             MainActivity.startCustomize(this);
+            return;
+        }
+        if ("addons".equals(page)) {
+            openAddons();
             return;
         }
         if ("general".equals(page)) {

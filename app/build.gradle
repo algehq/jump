@@ -84,4 +84,5 @@ dependencies {
     implementation 'androidx.viewpager2:viewpager2:1.1.0'
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'com.google.zxing:core:3.5.3'
+    implementation project(':addon-api')
 }

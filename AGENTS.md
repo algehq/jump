@@ -37,6 +37,11 @@ This file is for future contributors and AI agents working on the Jump Browser r
 # Debug build only
 ./build.sh --no-install
 
+# MCP service add-on APK (debug) and local add-on repository
+ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
+  ./gradlew --no-daemon :addons:mcp-server:assembleDebug
+scripts/package-addon-repo.sh
+
 # Release build (R8 + resource shrinking)
 ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
   ./gradlew --no-daemon :app:assembleRelease
@@ -180,6 +185,13 @@ separately because R8 can break reflection/bridge paths.
   (manual new tab, target=_blank/window.open, internal pages), back from the new tab with
   no page history closes the new tab and returns to the originating tab; otherwise
   double-back exits.
+- Settings -> Add-ons opens `jump://addons`; adding a `repo.json` repository lists add-ons;
+  install/update/enable/disable/uninstall work for extension and service add-ons.
+- Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
+  pages, toggling it off stops injection on reload, and uninstalling removes its files.
+- MCP add-on (`addons/mcp-server`) installs through the store/Android installer, shows its
+  endpoint and token on the Add-ons page, rejects unauthenticated requests, and supports
+  MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling stops it.
 - Release APK installs, launches and bridge actions still work.
 
 ## Engineering constraints
@@ -187,9 +199,18 @@ separately because R8 can break reflection/bridge paths.
 - **Size budget:** release APK must stay **under 1 MB** (R8 minify + shrinkResources).
   Avoid adding dependencies unless unavoidable; prefer platform APIs and code-drawn UI.
 - **No telemetry:** no analytics, crash reporting, ads, accounts, or background network
-  calls beyond user-triggered actions (search suggestions, page loads, explicit translate).
+  calls beyond user-triggered actions (search suggestions, page loads, explicit translate,
+  add-on repository refresh/install).
 - **Stack:** Java 17 + AndroidX primitives + system WebView + ZXing core. Do not introduce
   Kotlin, Compose, bundled engines or native libraries without a strong reason.
+- **Add-ons:** extension add-ons are ZIPs with `addon.json` (content scripts/CSS,
+  SHA-256 verified, safe ZIP extraction) stored under app-private files; service add-ons are
+  separate APK modules bound via the `addon-api` AIDL interfaces (`IJumpAddonService`,
+  `IJumpBrowserControl`). Host code must keep add-on code out of the APK size budget and
+  require explicit user action for repo/install network calls. Service add-ons validate the
+  `dev.alge.jump` caller; `BrowserControlService` authorizes only enabled service add-ons
+  with `browser.control`. MCP add-on binds loopback only with bearer-token auth. Keep
+  `ADDON_PLAN.md` in sync when changing manifest/repo/API formats.
 - **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 22dp toolbar/search icon
   content (48dp touch target with 13dp padding, 24dp touch icons elsewhere), 24dp
   dialog/sheet radius and 96-unit vector icon grid. Icons live as `ic_*.xml` vector drawables
@@ -226,7 +247,11 @@ separately because R8 can break reflection/bridge paths.
   consistent. Do not use platform `AlertDialog` or custom nested ScrollViews.
 - New internal pages: add a `serve()` case and handle bridge actions in `MainActivity`
   (`handleBridge`) and `InternalPages.handleSpecial`; use the shared `page()` stylesheet and
-  `HtmlIcons`.
+  `HtmlIcons`. Add-on store actions go through `Features.onInternalAction` (`addon-*`
+  kinds) and `AddonManager`.
+- Add-on changes: update the extension manifest/repo parser (`AddonManifest`, `AddonRepo`),
+  `AddonManager` lifecycle/security checks, `addon-api` AIDL contracts and the reference
+  add-ons under `addons/` together; keep `scripts/package-addon-repo.sh` working.
 - Keep `@JavascriptInterface` methods and manifest entry points covered by
   `app/proguard-rules.pro` keep rules.
 - Use `Ui.dp/sp` helpers; respect insets via `applyInsets`/`applyWindowInsets` listeners.

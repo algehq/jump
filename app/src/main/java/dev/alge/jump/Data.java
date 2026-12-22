@@ -29,7 +29,7 @@ public final class Data {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "jump.db", null, 4);
+            super(c, "jump.db", null, 5);
         }
 
         @Override
@@ -42,6 +42,7 @@ public final class Data {
             db.execSQL("CREATE TABLE site_ua(site TEXT PRIMARY KEY, ua TEXT)");
             createPasswordsTable(db);
             createSniffedTable(db);
+            createAddonTables(db);
             createIndexes(db);
         }
 
@@ -49,6 +50,7 @@ public final class Data {
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
             if (oldVersion < 3) createPasswordsTable(db);
             if (oldVersion < 4) createSniffedTable(db);
+            if (oldVersion < 5) createAddonTables(db);
             if (oldVersion < 2) createIndexes(db);
             else {
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
@@ -62,6 +64,11 @@ public final class Data {
 
         private static void createSniffedTable(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE IF NOT EXISTS sniffed(id INTEGER PRIMARY KEY AUTOINCREMENT, page TEXT, url TEXT, type TEXT, time INTEGER, UNIQUE(page, url))");
+        }
+
+        private static void createAddonTables(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS addon_repos(url TEXT PRIMARY KEY, name TEXT, index_json TEXT, added INTEGER, fetched INTEGER)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS addons(id TEXT PRIMARY KEY, type TEXT, name TEXT, version TEXT, version_code INTEGER, package_name TEXT, path TEXT, enabled INTEGER DEFAULT 0, permissions TEXT, repo_url TEXT, signer TEXT, manifest TEXT, installed INTEGER DEFAULT 0, updated INTEGER)");
         }
 
         private static void createIndexes(SQLiteDatabase db) {
@@ -116,6 +123,18 @@ public final class Data {
         public long id;
         public String site, url, username, password;
         public long created, updated;
+    }
+
+    public static final class AddonRepo {
+        public String url, name, indexJson;
+        public long added, fetched;
+    }
+
+    public static final class Addon {
+        public String id, type, name, version, packageName, path, permissions, repoUrl, signer, manifest;
+        public int versionCode;
+        public boolean enabled, installed;
+        public long updated;
     }
 
     public static final class Script {
@@ -482,6 +501,133 @@ public final class Data {
     public void clearSniffed(String page) {
         if (page == null || page.isEmpty()) return;
         helper.getWritableDatabase().delete("sniffed", "page=?", new String[]{page});
+    }
+
+
+    // ---- Add-ons ------------------------------------------------------------------------
+    public List<AddonRepo> addonRepos() {
+        List<AddonRepo> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT url,name,index_json,added,fetched FROM addon_repos ORDER BY added ASC", null);
+        while (c.moveToNext()) {
+            AddonRepo r = new AddonRepo();
+            r.url = c.getString(0);
+            r.name = c.getString(1);
+            r.indexJson = c.getString(2);
+            r.added = c.getLong(3);
+            r.fetched = c.getLong(4);
+            out.add(r);
+        }
+        c.close();
+        return out;
+    }
+
+    public AddonRepo addonRepo(String url) {
+        if (url == null) return null;
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT url,name,index_json,added,fetched FROM addon_repos WHERE url=? LIMIT 1", new String[]{url});
+        AddonRepo r = null;
+        if (c.moveToFirst()) {
+            r = new AddonRepo();
+            r.url = c.getString(0);
+            r.name = c.getString(1);
+            r.indexJson = c.getString(2);
+            r.added = c.getLong(3);
+            r.fetched = c.getLong(4);
+        }
+        c.close();
+        return r;
+    }
+
+    public void saveAddonRepo(String url, String name, String indexJson, long added, long fetched) {
+        ContentValues v = new ContentValues();
+        v.put("url", url);
+        v.put("name", name == null ? "" : name);
+        v.put("index_json", indexJson == null ? "" : indexJson);
+        v.put("added", added);
+        v.put("fetched", fetched);
+        helper.getWritableDatabase().insertWithOnConflict("addon_repos", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void deleteAddonRepo(String url) {
+        helper.getWritableDatabase().delete("addon_repos", "url=?", new String[]{url == null ? "" : url});
+    }
+
+    private static Addon readAddon(Cursor c) {
+        Addon a = new Addon();
+        a.id = c.getString(0);
+        a.type = c.getString(1);
+        a.name = c.getString(2);
+        a.version = c.getString(3);
+        a.versionCode = c.getInt(4);
+        a.packageName = c.getString(5);
+        a.path = c.getString(6);
+        a.enabled = c.getInt(7) == 1;
+        a.permissions = c.getString(8);
+        a.repoUrl = c.getString(9);
+        a.signer = c.getString(10);
+        a.manifest = c.getString(11);
+        a.installed = c.getInt(12) == 1;
+        a.updated = c.getLong(13);
+        return a;
+    }
+
+    public List<Addon> addons() {
+        List<Addon> out = new ArrayList<>();
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT id,type,name,version,version_code,package_name,path,enabled,permissions,repo_url,signer,manifest,installed,updated FROM addons ORDER BY name COLLATE NOCASE", null);
+        while (c.moveToNext()) out.add(readAddon(c));
+        c.close();
+        return out;
+    }
+
+    public Addon addonById(String id) {
+        if (id == null) return null;
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT id,type,name,version,version_code,package_name,path,enabled,permissions,repo_url,signer,manifest,installed,updated FROM addons WHERE id=? LIMIT 1", new String[]{id});
+        Addon a = c.moveToFirst() ? readAddon(c) : null;
+        c.close();
+        return a;
+    }
+
+    public void saveAddon(Addon a) {
+        if (a == null || a.id == null) return;
+        ContentValues v = new ContentValues();
+        v.put("id", a.id);
+        v.put("type", a.type);
+        v.put("name", a.name);
+        v.put("version", a.version);
+        v.put("version_code", a.versionCode);
+        v.put("package_name", a.packageName == null ? "" : a.packageName);
+        v.put("path", a.path == null ? "" : a.path);
+        v.put("enabled", a.enabled ? 1 : 0);
+        v.put("permissions", a.permissions == null ? "" : a.permissions);
+        v.put("repo_url", a.repoUrl == null ? "" : a.repoUrl);
+        v.put("signer", a.signer == null ? "" : a.signer);
+        v.put("manifest", a.manifest == null ? "" : a.manifest);
+        v.put("installed", a.installed ? 1 : 0);
+        v.put("updated", a.updated);
+        helper.getWritableDatabase().insertWithOnConflict("addons", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void deleteAddon(String id) {
+        helper.getWritableDatabase().delete("addons", "id=?", new String[]{id == null ? "" : id});
+    }
+
+    public void setAddonEnabled(String id, boolean enabled) {
+        ContentValues v = new ContentValues();
+        v.put("enabled", enabled ? 1 : 0);
+        v.put("updated", System.currentTimeMillis());
+        helper.getWritableDatabase().update("addons", v, "id=?", new String[]{id == null ? "" : id});
+    }
+
+    public void setAddonInstalled(String id, boolean installed, boolean enabled, String signer) {
+        ContentValues v = new ContentValues();
+        v.put("installed", installed ? 1 : 0);
+        v.put("enabled", enabled ? 1 : 0);
+        if (signer != null) v.put("signer", signer);
+        v.put("updated", System.currentTimeMillis());
+        helper.getWritableDatabase().update("addons", v, "id=?", new String[]{id == null ? "" : id});
     }
 
     // ---- Scripts ------------------------------------------------------------------------

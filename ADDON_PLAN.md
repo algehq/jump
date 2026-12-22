@@ -17,7 +17,7 @@ native Android services (VPN, proxy, Tor, MCP server, and other OS integrations)
 
 ### Two add-on types, one store and manifest
 
-#### 1. Extension add-ons (signed ZIP, no APK install)
+#### 1. Extension add-ons (ZIP, no APK install)
 
 A ZIP containing `addon.json`, JavaScript, CSS, and optional assets. Installed and updated
 inside Jump without Android's package installer.
@@ -222,6 +222,8 @@ v1 implements the shared foundation plus these two concrete add-ons:
 2. **MCP server add-on**
    - Separate APK module under `addons/mcp-server/` (`dev.alge.jump.addon.mcp`).
    - Bound service with AIDL manifest/start/stop/state.
+   - Optional no-UI `InitActivity` in the addon package; the host starts it before binding
+     to work around OEM auto-start limits on freshly installed packages.
    - Localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with bearer-token auth.
    - Tools:
      - `browser_list_tabs`

@@ -577,6 +577,24 @@ public final class BrowserTab {
         evaluate("(function(){" + code + "\n})();", null);
     }
 
+    /** Injects a stylesheet owned by an extension add-on (one style element per add-on). */
+    public void injectAddonCss(String styleId, String css) {
+        if (css == null || css.isEmpty()) return;
+        String id = styleId == null ? "__jump_addon_css" : styleId;
+        String js = "(function(){try{var s=document.getElementById(" + org.json.JSONObject.quote(id)
+                + ");if(!s){s=document.createElement('style');s.id=" + org.json.JSONObject.quote(id)
+                + ";(document.head||document.documentElement).appendChild(s);}s.textContent=" + org.json.JSONObject.quote(css)
+                + ";}catch(e){}})();";
+        evaluate(js, null);
+    }
+
+    /** Injects extension add-on JavaScript wrapped so one add-on cannot break the page. */
+    public void injectAddonJs(String code) {
+        if (code == null || code.isEmpty()) return;
+        evaluate("(function(){try{\n" + code
+                + "\n}catch(e){try{console.error('Jump addon error:',e);}catch(_){}}})();", null);
+    }
+
     /** Scripts, cosmetic filters and per-site CSS to run once a page finishes. */
     void onPageReady() {
         Context c = ctx();
@@ -590,6 +608,7 @@ public final class BrowserTab {
         if (isHttpPage()) {
             if (Prefs.get(c).scriptsEnabled()) injectUserScripts();
             Inject.applyNightAndMedia(this);
+            AddonManager.get(c).injectExtensions(this);
             applyForceZoom();
             applyAutoSniff();
             applyPasswordTools();

@@ -12,7 +12,7 @@ versioning).
 - Add-on platform foundation with an add-on store at `jump://addons` (also reachable from
   Settings): add GitHub or direct repository index URLs, refresh repositories, and
   install/update/enable/disable/uninstall add-ons.
-- Extension add-ons: signed-off ZIP packages with an `addon.json` manifest, content
+- Extension add-ons: ZIP packages with an `addon.json` manifest, content
   scripts and CSS injected into matching pages, SHA-256 verification and safe ZIP
   extraction.
 - Service add-ons: APK packages bound over AIDL, with signer pinning, a

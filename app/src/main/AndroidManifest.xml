@@ -33,6 +33,9 @@
             <action android:name="android.intent.action.GET_CONTENT" />
             <data android:mimeType="*/*" />
         </intent>
+        <intent>
+            <action android:name="dev.alge.jump.action.ADDON_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -109,6 +112,14 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Jump.Black" />
+
+        <service
+            android:name=".BrowserControlService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="dev.alge.jump.action.BROWSER_CONTROL" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

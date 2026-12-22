@@ -79,7 +79,7 @@ import java.util.concurrent.Executors;
  * the JS bridge used by generated pages.
  */
 public class MainActivity extends FragmentActivity implements BrowserTab.Host, MenuSheet.Listener,
-        TabPanel.Listener, SearchOverlay.Listener, Downloader.Listener {
+        TabPanel.Listener, SearchOverlay.Listener, Downloader.Listener, AddonManager.Listener {
 
     // ---- sizes (dp) ---------------------------------------------------------------------
     public static final int BAR_H = 48;
@@ -137,8 +137,27 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private boolean skipSessionSave = false;
     String passwordPromptKey = "";
 
+    private static MainActivity sInstance;
+
+    /** Current activity instance for the authorized browser-control service. */
+    public static MainActivity current() {
+        return sInstance;
+    }
+
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
+
+    private final Runnable refreshAddonsRunnable = () -> {
+        if (destroyed) return;
+        BrowserTab t = currentTab();
+        if (t != null && InternalPages.isPageUrl(t.url, "addons") && !t.loading) t.reload();
+    };
+
+    @Override
+    public void onAddonsChanged() {
+        ui.removeCallbacks(refreshAddonsRunnable);
+        ui.postDelayed(refreshAddonsRunnable, 120);
+    }
 
     private final Runnable flushBlockedRunnable = () -> {
         int n;
@@ -184,12 +203,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     protected void onCreate(Bundle savedInstanceState) {
         Theme.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
+        sInstance = this;
         Ui.edgeToEdge(this);
         statusBarInset = Ui.statusBarHeight(this);
         navInset = 0;
         buildUi();
         Downloader.get(this).setListener(this);
         Downloader.get(this).registerReceiver();
+        AddonManager.get(this).addListener(this);
         getOnBackPressedDispatcher().addCallback(this, backCallback);
 
         if (savedInstanceState != null && savedInstanceState.containsKey("tabs_normal")) {
@@ -266,6 +287,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     protected void onResume() {
         super.onResume();
+        AddonManager.get(this).reconcileServices();
         Features.applyOrientation(this, Prefs.get(this).orientation());
         boolean nowNight = Theme.isNight(this);
         if (lastAppliedNight != -1 && lastAppliedNight != (nowNight ? 1 : 0)) {
@@ -327,11 +349,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             titlePopup = null;
         }
         Downloader.get(this).setListener(null);
+        AddonManager.get(this).removeListener(this);
+        ui.removeCallbacks(refreshAddonsRunnable);
         cancelToolbarAnimator();
         if (searchOverlay != null) searchOverlay.release();
         for (BrowserTab t : normalTabs) t.destroy();
         for (BrowserTab t : incogTabs) t.destroy();
         io.shutdownNow();
+        if (sInstance == this) sInstance = null;
         super.onDestroy();
     }
 
