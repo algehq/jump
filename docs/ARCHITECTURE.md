@@ -359,7 +359,8 @@ expanded search state and suggestion fill-in button.
   hide/show and tap hide/show; hiding animates both bars off-screen while scaling the
   WebView margins over 260ms, and navigation resets them to visible. When the auto-sniffer
   setting is on, a floating Resources button appears over the page once `BrowserTab` has
-  sniffed DOM or network media URLs. Custom Tabs intents are detected via the
+  sniffed DOM or network media URLs; long-pressing it sets `sniffDismissed` for the page
+  with haptic feedback. Custom Tabs intents are detected via the
   `android.support.customtabs` / `androidx.browser.customtabs` `extra.SESSION` extras;
   unless disabled they open a single-tab minimal chrome mode (close button replaces the
   site icon, bottom navigation hidden) and optionally pass through `jump://redirect`.

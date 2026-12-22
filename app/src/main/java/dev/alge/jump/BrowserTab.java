@@ -106,6 +106,7 @@ public final class BrowserTab {
     public boolean readerOn;
     public long createdAt = System.currentTimeMillis();
     public boolean isForeground;
+    public boolean sniffDismissed;
     public final List<String> networkLog = Collections.synchronizedList(new ArrayList<>());
     public final List<String[]> sniffed = Collections.synchronizedList(new ArrayList<>());
     private final Host host;
@@ -693,6 +694,7 @@ public final class BrowserTab {
                 synchronized (sniffed) {
                     sniffed.clear();
                 }
+                sniffDismissed = false;
             }
             if (target != null) {
                 boolean internal = InternalPages.isInternalUrl(target) || target.startsWith("jump://");

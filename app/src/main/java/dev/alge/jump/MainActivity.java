@@ -605,6 +605,13 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             BrowserTab t = currentTab();
             if (t != null) openInternalFrom(t, "jump://resources");
         });
+        sniffButton.setOnLongClickListener(v -> {
+            BrowserTab t = currentTab();
+            if (t != null) t.sniffDismissed = true;
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            sniffButton.setVisibility(View.GONE);
+            return true;
+        });
         root.addView(sniffButton, new FrameLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
 
         // fullscreen video container
@@ -1380,7 +1387,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private void updateSniffButton(BrowserTab t) {
         if (sniffButton == null) return;
         boolean show = t != null && Prefs.get(this).autoSniffer() && !inFullscreen()
-                && t.isHttpPage() && !t.sniffed.isEmpty();
+                && t.isHttpPage() && !t.sniffed.isEmpty() && !t.sniffDismissed;
         sniffButton.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 

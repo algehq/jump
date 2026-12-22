@@ -96,7 +96,8 @@ separately because R8 can break reflection/bridge paths.
   tapping non-interactive page content. Bars return on tab switch, new page, menu, search
   or tab panel; hiding/showing animates both bars and content margins over 260ms while keeping the status bar inset.
 - Advanced → Show sniffer button automatically scans DOM media and media network requests
-  and shows a floating Resources button over the page; tapping it opens `jump://resources`.
+  and shows a floating Resources button over the page; tapping it opens `jump://resources`,
+  and long-pressing it hides the button for the current page with haptic feedback.
 - Settings → General → Password manager: "Offer to save passwords" captures submitted
   login forms on HTTP pages (not incognito or never-save sites), prompts Save/Update, and
   stores passwords encrypted with an Android Keystore AES-GCM key in the `passwords` table
