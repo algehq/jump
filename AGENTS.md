@@ -97,6 +97,11 @@ separately because R8 can break reflection/bridge paths.
   or tab panel; hiding/showing animates both bars and content margins over 260ms while keeping the status bar inset.
 - Advanced → Show sniffer button automatically scans DOM media and media network requests
   and shows a floating Resources button over the page; tapping it opens `jump://resources`.
+- Advanced → Disable Custom Tabs ignores Custom Tabs extras and opens links in normal
+  tabs. Otherwise a Custom Tabs intent (`*.customtabs.extra.SESSION`) opens in a minimal
+  single-tab mode with only the address bar (close button in place of the site icon, no
+  bottom navigation); back closes the custom tab. Unless Skip redirect page is enabled it
+  first loads `jump://redirect?url=...`, which immediately redirects to the target.
 - Tabs create their WebView only on first selection and pause background tabs; restored
   tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
   per-site image and cookie blocking are enforced.

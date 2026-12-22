@@ -23,6 +23,10 @@ versioning).
 - Advanced → Show sniffer button automatically scans page media and network media requests
   and shows a floating Resources button when something is found; tapping it opens the
   resource list.
+- Advanced → Disable Custom Tabs and Skip redirect page when third-party apps open links
+  via Custom Tabs are functional: Custom Tabs intents open in a single-tab minimal chrome
+  (close button in the address bar, no bottom navigation) unless disabled, and optionally
+  pass through a short internal redirect page unless skipped.
 
 ## [0.8.1] — 2026-12-22
 

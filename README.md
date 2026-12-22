@@ -71,6 +71,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - User scripts with URL match patterns.
 - Optional automatic resource sniffer with a floating Resources button when page or network
   media is detected.
+- Android Custom Tabs intent handling with a minimal single-tab UI, optional disable switch
+  and optional redirect-page skip.
 - QR scanner built on Camera2 and ZXing, with torch control.
 - Clear-data dialog and a clear-data-on-exit checklist: Cache, Form data, History, Web
   storage, Cookies, App cache, and Tabs.

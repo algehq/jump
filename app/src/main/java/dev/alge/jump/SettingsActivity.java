@@ -66,6 +66,8 @@ public class SettingsActivity extends FragmentActivity {
             {"Show sniffer button automatically", "advanced", "Advanced"},
             {"Enable search toolbar", "toolbars", "Toolbars settings"},
             {"Enable webpage debugging", "advanced", "Advanced"},
+            {"Disable Custom Tabs", "advanced", "Advanced"},
+            {"Skip redirect page when third-party apps open links via Custom Tabs", "advanced", "Advanced"},
             {"Ignore SSL certificate warnings", "advanced", "Advanced"},
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
             {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"}, {"Scripts", "scripts", "Scripts"},
@@ -698,6 +700,8 @@ public class SettingsActivity extends FragmentActivity {
             p.setWebDebug(v);
             WebView.setWebContentsDebuggingEnabled(v);
         }));
+        c.addView(toggleRow("Disable Custom Tabs", null, p::disableCustomTabs, v -> p.setDisableCustomTabs(v)));
+        c.addView(toggleRow("Skip redirect page when third-party apps open links via Custom Tabs", null, p::skipRedirect, v -> p.setSkipRedirect(v)));
         c.addView(toggleRow("Ignore SSL certificate warnings", "Be careful, ignoring ssl certificate warnings may make connection to website insecure", p::ignoreSsl, v -> p.setIgnoreSsl(v)));
         return scaffold("Advanced", scroll(c));
     }

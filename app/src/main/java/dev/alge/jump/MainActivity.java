@@ -132,6 +132,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private ValueAnimator toolbarAnimator;
     private int autoHideAccum = 0;
     private int lastAutoHideMode = -1;
+    private boolean customTabMode = false;
+    private BrowserTab customTabPrevious;
+    private boolean skipSessionSave = false;
 
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
@@ -367,6 +370,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     private void saveSession() {
+        if (customTabMode || skipSessionSave) return;
         try {
             Prefs p = Prefs.get(this);
             if (p.clearTabsOnExit()) {
@@ -425,6 +429,22 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 String q = data.getQueryParameter("q");
                 if (q != null) loadOrSearch(q, true);
                 else searchOverlay.show("", false);
+                return true;
+            }
+            boolean customTabIntent = intent.hasExtra("android.support.customtabs.extra.SESSION")
+                    || intent.hasExtra("androidx.browser.customtabs.extra.SESSION")
+                    || intent.hasExtra("android.support.customtabs.extra.SESSION_ID")
+                    || intent.hasExtra("androidx.browser.customtabs.extra.SESSION_ID");
+            if (customTabIntent && Urls.isHttp(url) && !Prefs.get(this).disableCustomTabs()) {
+                String target = url;
+                if (!Prefs.get(this).skipRedirect()) {
+                    target = "jump://redirect?url=" + Uri.encode(url);
+                }
+                customTabMode = true;
+                customTabPrevious = fresh ? null : currentTabHolder;
+                if (fresh) newTab(target, false, true);
+                else newTab(target, inIncognito, true);
+                applyCustomTabChrome();
                 return true;
             }
             if (fresh) newTab(url, false, true);
@@ -902,7 +922,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     /** Places the address bar / nav bar rows according to the toolbar UI mode and insets. */
     public void layoutChrome() {
-        int mode = Prefs.get(this).toolbarMode();
+        if (customTabMode) {
+            toolbarsHidden = false;
+            toolbarHideFraction = 0f;
+        }
+        int mode = customTabMode ? 1 : Prefs.get(this).toolbarMode();
         boolean fs = inFullscreen();
         if (!fs && toolbarsHidden && Prefs.get(this).autoHide() == 0) {
             toolbarsHidden = false;
@@ -999,6 +1023,14 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             topBar.setTranslationY(0f);
             navBar.setTranslationY(0f);
             topChrome = 0;
+            bottomChrome = 0;
+        }
+        if (customTabMode && !fs) {
+            navBar.setVisibility(View.GONE);
+            navBar.setTranslationY(0f);
+            topBar.setVisibility(View.VISIBLE);
+            topBar.setTranslationY(0f);
+            topChrome = sb + barH;
             bottomChrome = 0;
         }
 
@@ -1318,13 +1350,19 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (backBtn != null) backBtn.setAlpha(t.canGoBack() ? 1f : 0.38f);
         if (fwdBtn != null) fwdBtn.setAlpha(t.canGoForward() ? 1f : 0.38f);
         if (siteIcon != null) {
-            int ic;
-            String cu = t.currentUrl() == null ? "" : t.currentUrl();
-            if (t.isHome()) ic = Icons.SEARCH;
-            else if (cu.startsWith(BrowserTab.INTERNAL_BASE) || t.isInternal || cu.startsWith("file://") || cu.startsWith("jump://")) ic = Icons.GLOBE;
-            else if (cu.startsWith("https://")) ic = Icons.LOCK;
-            else ic = Icons.INFO;
-            siteIcon.setImageDrawable(Icons.get(this, ic, Theme.icon(this), 22));
+            if (customTabMode) {
+                siteIcon.setImageDrawable(Icons.get(this, Icons.CLOSE, Theme.icon(this), 22));
+                siteIcon.setContentDescription("Close custom tab");
+            } else {
+                int ic;
+                String cu = t.currentUrl() == null ? "" : t.currentUrl();
+                if (t.isHome()) ic = Icons.SEARCH;
+                else if (cu.startsWith(BrowserTab.INTERNAL_BASE) || t.isInternal || cu.startsWith("file://") || cu.startsWith("jump://")) ic = Icons.GLOBE;
+                else if (cu.startsWith("https://")) ic = Icons.LOCK;
+                else ic = Icons.INFO;
+                siteIcon.setImageDrawable(Icons.get(this, ic, Theme.icon(this), 22));
+                siteIcon.setContentDescription("Site info");
+            }
         }
         updateActionIcon(t);
         updateSniffButton(t);
@@ -1348,6 +1386,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     private void onSiteIconTap() {
         BrowserTab t = currentTab();
         if (t == null) return;
+        if (customTabMode) {
+            closeCustomTab();
+            return;
+        }
         if (t.isHome()) {
             if (tabPanel.isShowing()) tabPanel.dismiss();
             if (menuSheet.isShowing()) menuSheet.dismiss();
@@ -1355,6 +1397,38 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             return;
         }
         SiteSheets.showSiteInfo(this, t);
+    }
+
+    private void applyCustomTabChrome() {
+        resetToolbarsImmediately();
+        layoutChrome();
+        updateChrome();
+    }
+
+    private void closeCustomTab() {
+        BrowserTab cur = currentTab();
+        List<BrowserTab> list = space();
+        if (cur != null) {
+            cur.destroy();
+            list.remove(cur);
+        }
+        BrowserTab prev = customTabPrevious;
+        customTabPrevious = null;
+        customTabMode = false;
+        if (prev != null && space().contains(prev)) {
+            currentTabHolder = null;
+            selectTab(space().indexOf(prev));
+            layoutChrome();
+            updateChrome();
+        } else if (!space().isEmpty()) {
+            currentTabHolder = null;
+            selectTab(0);
+            layoutChrome();
+            updateChrome();
+        } else {
+            skipSessionSave = true;
+            finish();
+        }
     }
 
     private void updateActionIcon(BrowserTab t) {
@@ -2050,6 +2124,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
         if (memoMode) {
             memoMode = false;
+            return;
+        }
+        if (customTabMode) {
+            BrowserTab ct = currentTab();
+            if (ct != null && ct.canGoBack()) ct.goBack();
+            else closeCustomTab();
             return;
         }
         BrowserTab t = currentTab();

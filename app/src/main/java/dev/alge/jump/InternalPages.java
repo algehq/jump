@@ -75,7 +75,8 @@ public final class InternalPages {
         if (target == null) return false;
         String p = jumpPath(normalize(target));
         return p.equals("bookmarks") || p.equals("history") || p.equals("downloads")
-                || p.equals("saved") || p.equals("resources") || p.equals("log") || p.equals("source");
+                || p.equals("saved") || p.equals("resources") || p.equals("log") || p.equals("source")
+                || p.equals("redirect");
     }
 
     /** Public address-bar form: jump:// for internal pages, about:home for the homepage. */
@@ -180,6 +181,10 @@ public final class InternalPages {
                 String id = Uri.parse("https://x/?" + query).getQueryParameter("id");
                 String src = id == null ? null : SOURCES.get(id);
                 return sourcePage(ctx, src == null ? "Nothing to show." : src, secret);
+            }
+            case "redirect": {
+                String url = Uri.parse("https://x/?" + query).getQueryParameter("url");
+                return redirectPage(url);
             }
             default:
                 return errorPage("jump://" + path, 404, "Page not found");
@@ -768,6 +773,18 @@ public final class InternalPages {
     private static String sourcePage(Context ctx, String src, String secret) {
         String body = "<div class=\"top\"><h1>View source</h1></div><div class=\"pre\">" + esc(src) + "</div>";
         return page(ctx, "View source", body, "");
+    }
+
+    // ---- custom-tab redirect page -------------------------------------------------------
+    private static String redirectPage(String url) {
+        if (url == null || !Urls.isHttp(url)) return errorPage("jump://redirect", 400, "Invalid redirect URL");
+        String safe = esc(url);
+        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + "<meta http-equiv=\"refresh\" content=\"0;url=" + safe + "\"><title>Redirecting</title>"
+                + "<style>html,body{height:100%;margin:0;background:#121212;color:#dedede;font-family:system-ui,sans-serif}"
+                + "body{display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}"
+                + "a{color:inherit;word-break:break-all}</style></head><body><div>Redirecting to <a href=\"" + safe + "\">" + safe + "</a>"
+                + "<script>location.replace(" + js(url) + ");</script></div></body></html>";
     }
 
     // ---- error page ---------------------------------------------------------------------
