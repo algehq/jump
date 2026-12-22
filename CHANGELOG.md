@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.11.0] — 2026-12-22
+
+### Added
+- Add-on platform foundation with an add-on store at `jump://addons` (also reachable from
+  Settings): add GitHub or direct repository index URLs, refresh repositories, and
+  install/update/enable/disable/uninstall add-ons.
+- Extension add-ons: signed-off ZIP packages with an `addon.json` manifest, content
+  scripts and CSS injected into matching pages, SHA-256 verification and safe ZIP
+  extraction.
+- Service add-ons: APK packages bound over AIDL, with signer pinning, a
+  `browser.control` permission and lifecycle state shown in the Add-ons page.
+- Sample browser extension (`addons/sample-extension`) that adds a small floating page
+  badge with a page-info panel.
+- MCP Server service add-on (`addons/mcp-server`) that exposes a localhost-only Streamable
+  HTTP MCP endpoint with bearer-token auth and browser control tools (tabs, navigation,
+  page text/HTML, click, type, evaluate).
+- `ADDON_PLAN.md` documenting the add-on architecture and repository format.
+
 ## [0.10.0] — 2026-12-22
 
 ### Fixed
