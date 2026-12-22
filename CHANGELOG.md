@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.9.0] — 2026-12-22
+
+### Added
+- Advanced → Enable force zoom overrides viewport `user-scalable=no` / maximum-scale
+  restrictions so pages can be pinch-zoomed; the original viewport is restored when the
+  option is turned off.
+
 ## [0.8.1] — 2026-12-22
 
 ### Changed

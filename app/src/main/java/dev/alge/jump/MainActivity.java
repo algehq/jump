@@ -273,6 +273,8 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         }
         applyTheme();
         updateChrome();
+        BrowserTab activeTab = currentTab();
+        if (activeTab != null) activeTab.applyForceZoom();
         if (Prefs.get(this).getBool("home_dirty", false)) {
             Prefs.get(this).putBool("home_dirty", false);
             BrowserTab t = currentTab();

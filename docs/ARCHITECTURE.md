@@ -347,6 +347,8 @@ expanded search state and suggestion fill-in button.
 
 ## Settings, customization and extras
 
+- `BrowserTab` applies the optional force-zoom viewport override on page load and when
+  returning from Settings, restoring the original meta content when disabled.
 - `SettingsActivity` builds its pages programmatically. The home page has a search field and
   six categories; sub-pages support text rows, toggles, choice dialogs, input dialogs,
   checkbox masks and destructive confirmations. Search indexes every settings row and opens

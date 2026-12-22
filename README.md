@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-%3C%201%20MB-E63B12?style=flat-square">
-    <img alt="Version 0.8.1" src="https://img.shields.io/badge/version-0.8.1-111214?style=flat-square">
+    <img alt="Version 0.9.0" src="https://img.shields.io/badge/version-0.9.0-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -88,7 +88,7 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.8.1` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.9.0` — see [CHANGELOG.md](CHANGELOG.md) |
 | License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
@@ -134,8 +134,8 @@ Cut a release by bumping `versionCode`/`versionName` in `app/build.gradle`,
 `JumpApp.VERSION`, and `CHANGELOG.md`, committing, then pushing a matching tag:
 
 ```bash
-git tag v0.8.1
-git push origin v0.8.1
+git tag v0.9.0
+git push origin v0.9.0
 ```
 
 Release signing reads four repository secrets: `RELEASE_KEYSTORE_BASE64`,

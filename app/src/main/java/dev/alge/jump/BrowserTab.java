@@ -472,6 +472,12 @@ public final class BrowserTab {
         }
     }
 
+    /** Applies or restores viewport zoom restrictions for the force-zoom setting. */
+    public void applyForceZoom() {
+        if (web == null || !isHttpPage()) return;
+        evaluate(Js.forceZoom(Prefs.get(ctx()).forceZoom()), null);
+    }
+
     public void setDesktop(boolean on) {
         desktop = on;
         if (web == null) return;
@@ -526,6 +532,7 @@ public final class BrowserTab {
         if (isHttpPage()) {
             if (Prefs.get(c).scriptsEnabled()) injectUserScripts();
             Inject.applyNightAndMedia(this);
+            applyForceZoom();
         }
         evaluate("window.__jumpApply && window.__jumpApply();", null);
     }

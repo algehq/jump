@@ -87,6 +87,8 @@ separately because R8 can break reflection/bridge paths.
   in night mode (default 77) and is removed in day mode.
 - Reader mode applies the selected theme color (Default/Light/Sepia/Dark), text size, and
   custom CSS; enabling "Require confirmation to show reader" asks before replacing a page.
+- Advanced → Enable force zoom lets pages with `user-scalable=no` / `maximum-scale=1`
+  be pinch-zoomed; turning it off restores the original viewport meta.
 - Tabs create their WebView only on first selection and pause background tabs; restored
   tabs stay lazy. Per-site settings refresh on cross-site navigation/redirects, and
   per-site image and cookie blocking are enforced.

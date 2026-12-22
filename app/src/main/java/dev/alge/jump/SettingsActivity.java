@@ -62,6 +62,7 @@ public class SettingsActivity extends FragmentActivity {
             {"Logo", "customization", "Customization"}, {"Search bar", "customization", "Customization"}, {"Background", "customization", "Customization"},
             {"Favorites", "customization", "Customization"}, {"Do not track", "privacy", "Privacy"}, {"Disable WebRTC", "privacy", "Privacy"},
             {"Do not sell or share data", "privacy", "Privacy"},
+            {"Enable force zoom", "advanced", "Advanced"},
             {"Enable webpage debugging", "advanced", "Advanced"},
             {"Ignore SSL certificate warnings", "advanced", "Advanced"},
             {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
@@ -689,6 +690,7 @@ public class SettingsActivity extends FragmentActivity {
     // ---- advanced -----------------------------------------------------------------------
     private LinearLayout buildAdvanced() {
         LinearLayout c = column();
+        c.addView(toggleRow("Enable force zoom", null, p::forceZoom, v -> p.setForceZoom(v)));
         c.addView(toggleRow("Enable webpage debugging", null, p::webDebug, v -> {
             p.setWebDebug(v);
             WebView.setWebContentsDebuggingEnabled(v);
