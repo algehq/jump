@@ -7,7 +7,9 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** SQLite storage for bookmarks/favorites, history, downloads, scripts and per-site rules. */
 public final class Data {
@@ -25,7 +27,7 @@ public final class Data {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "jump.db", null, 1);
+            super(c, "jump.db", null, 2);
         }
 
         @Override
@@ -36,12 +38,26 @@ public final class Data {
             db.execSQL("CREATE TABLE scripts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, namespace TEXT, description TEXT, version TEXT, code TEXT, enabled INTEGER DEFAULT 1, run_at TEXT DEFAULT 'document-end', matches TEXT, created INTEGER)");
             db.execSQL("CREATE TABLE site_rules(site TEXT PRIMARY KEY, flags INTEGER DEFAULT 0)");
             db.execSQL("CREATE TABLE site_ua(site TEXT PRIMARY KEY, ua TEXT)");
+            createIndexes(db);
         }
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+            if (oldVersion < 2) createIndexes(db);
+        }
+
+        private static void createIndexes(SQLiteDatabase db) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_bookmarks_url ON bookmarks(url)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_url_time ON history(url, time DESC)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_time ON history(time DESC)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_downloads_dmid ON downloads(dmid)");
         }
     }
+
+    private final Map<String, Integer> siteFlagsCache = new HashMap<>();
+    private final Map<String, String> siteUaCache = new HashMap<>();
+    private List<Script> scriptCache;
+    private int historyWrites = 0;
 
     // ---- Models -------------------------------------------------------------------------
     public static final class Bookmark {
@@ -146,8 +162,15 @@ public final class Data {
         v.put("fav", fav ? 1 : 0);
         v.put("folder", folder == null ? "" : folder);
         v.put("created", System.currentTimeMillis());
-        v.put("position", fav ? favorites().size() : bookmarks(false).size());
+        v.put("position", countBookmarks(fav));
         return helper.getWritableDatabase().insert("bookmarks", null, v);
+    }
+
+    private int countBookmarks(boolean fav) {
+        Cursor c = helper.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM bookmarks WHERE fav=?", new String[]{fav ? "1" : "0"});
+        int n = c.moveToFirst() ? c.getInt(0) : 0;
+        c.close();
+        return n;
     }
 
     public long addBookmark(String title, String url, boolean fav) {
@@ -208,14 +231,23 @@ public final class Data {
         if (url == null || url.startsWith("about:") || url.startsWith("jump://") || url.startsWith("data:") || url.startsWith("javascript:"))
             return;
         SQLiteDatabase db = helper.getWritableDatabase();
+        long id = -1;
+        int visit = 1;
         Cursor c = db.rawQuery("SELECT id,visit FROM history WHERE url=? ORDER BY time DESC LIMIT 1", new String[]{url});
+        try {
+            if (c.moveToFirst()) {
+                id = c.getLong(0);
+                visit = c.getInt(1) + 1;
+            }
+        } finally {
+            c.close();
+        }
         long now = System.currentTimeMillis();
-        if (c.moveToFirst()) {
-            long id = c.getLong(0);
+        if (id >= 0) {
             ContentValues v = new ContentValues();
             v.put("title", title == null ? "" : title);
             v.put("time", now);
-            v.put("visit", c.getInt(1) + 1);
+            v.put("visit", visit);
             db.update("history", v, "id=?", new String[]{String.valueOf(id)});
         } else {
             ContentValues v = new ContentValues();
@@ -225,7 +257,9 @@ public final class Data {
             v.put("visit", 1);
             db.insert("history", null, v);
         }
-        c.close();
+        if (++historyWrites % 100 == 0) {
+            db.execSQL("DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY time DESC LIMIT 5000)");
+        }
     }
 
     public void updateHistoryTitle(String url, String title) {
@@ -341,10 +375,16 @@ public final class Data {
     }
 
     public List<Script> scripts() {
+        synchronized (this) {
+            if (scriptCache != null) return new ArrayList<>(scriptCache);
+        }
         List<Script> out = new ArrayList<>();
         Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,name,namespace,description,version,code,enabled,run_at,matches,created FROM scripts ORDER BY id DESC", null);
         while (c.moveToNext()) out.add(readScript(c));
         c.close();
+        synchronized (this) {
+            scriptCache = new ArrayList<>(out);
+        }
         return out;
     }
 
@@ -358,24 +398,41 @@ public final class Data {
         v.put("enabled", s.enabled ? 1 : 0);
         v.put("run_at", s.runAt);
         v.put("matches", s.matches);
+        long id;
         if (s.id > 0) {
             helper.getWritableDatabase().update("scripts", v, "id=?", new String[]{String.valueOf(s.id)});
-            return s.id;
+            id = s.id;
+        } else {
+            v.put("created", System.currentTimeMillis());
+            id = helper.getWritableDatabase().insert("scripts", null, v);
         }
-        v.put("created", System.currentTimeMillis());
-        return helper.getWritableDatabase().insert("scripts", null, v);
+        synchronized (this) {
+            scriptCache = null;
+        }
+        s.id = id;
+        return id;
     }
 
     public void deleteScript(long id) {
         helper.getWritableDatabase().delete("scripts", "id=?", new String[]{String.valueOf(id)});
+        synchronized (this) {
+            scriptCache = null;
+        }
     }
 
     // ---- Site rules ---------------------------------------------------------------------
     public int siteFlags(String site) {
         if (site == null || site.isEmpty()) return 0;
+        synchronized (this) {
+            Integer cached = siteFlagsCache.get(site);
+            if (cached != null) return cached;
+        }
         Cursor c = helper.getReadableDatabase().rawQuery("SELECT flags FROM site_rules WHERE site=?", new String[]{site});
         int f = c.moveToFirst() ? c.getInt(0) : 0;
         c.close();
+        synchronized (this) {
+            siteFlagsCache.put(site, f);
+        }
         return f;
     }
 
@@ -385,6 +442,9 @@ public final class Data {
         v.put("site", site);
         v.put("flags", flags);
         helper.getWritableDatabase().insertWithOnConflict("site_rules", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        synchronized (this) {
+            siteFlagsCache.put(site, flags);
+        }
     }
 
     public List<String> configuredSites() {
@@ -397,9 +457,15 @@ public final class Data {
 
     public String siteUa(String site) {
         if (site == null || site.isEmpty()) return null;
+        synchronized (this) {
+            if (siteUaCache.containsKey(site)) return siteUaCache.get(site);
+        }
         Cursor c = helper.getReadableDatabase().rawQuery("SELECT ua FROM site_ua WHERE site=?", new String[]{site});
         String ua = c.moveToFirst() ? c.getString(0) : null;
         c.close();
+        synchronized (this) {
+            siteUaCache.put(site, ua);
+        }
         return ua;
     }
 
@@ -409,6 +475,9 @@ public final class Data {
         v.put("site", site);
         v.put("ua", ua);
         helper.getWritableDatabase().insertWithOnConflict("site_ua", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        synchronized (this) {
+            siteUaCache.put(site, ua);
+        }
     }
 
     public void clearAllWebData() {
@@ -416,5 +485,9 @@ public final class Data {
         db.delete("history", null, null);
         db.delete("site_rules", null, null);
         db.delete("site_ua", null, null);
+        synchronized (this) {
+            siteFlagsCache.clear();
+            siteUaCache.clear();
+        }
     }
 }
