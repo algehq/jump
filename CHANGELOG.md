@@ -39,6 +39,8 @@ versioning).
   sheet or other overlays.
 - Long-pressing the floating resource-sniffer button hides it for the current page with
   haptic feedback.
+- Upgrading an existing 0.8.x database to the password-manager schema no longer crashes on
+  startup (the password table is created before its index).
 
 ## [0.8.1] — 2026-12-22
 

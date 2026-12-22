@@ -46,8 +46,9 @@ public final class Data {
 
         @Override
         public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            if (oldVersion < 2) createIndexes(db);
             if (oldVersion < 3) createPasswordsTable(db);
+            if (oldVersion < 2) createIndexes(db);
+            else db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
         }
 
         private static void createPasswordsTable(SQLiteDatabase db) {
