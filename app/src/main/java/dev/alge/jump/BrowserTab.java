@@ -58,7 +58,7 @@ public final class BrowserTab {
 
         void openSearch(BrowserTab tab, String query, boolean fromAddressBar);
 
-        void requestNewTab(String url, boolean background, boolean incognito, boolean foregroundFromWindow, Message resultMsg);
+        void requestNewTab(BrowserTab source, String url, boolean background, boolean incognito, boolean foregroundFromWindow, Message resultMsg);
 
         void onDownloadRequested(BrowserTab tab, String url, String userAgent, String contentDisposition, String mime);
 
@@ -106,6 +106,7 @@ public final class BrowserTab {
     public boolean readerOn;
     public long createdAt = System.currentTimeMillis();
     public boolean isForeground;
+    public BrowserTab opener;
     public boolean sniffDismissed;
     public final List<String> networkLog = Collections.synchronizedList(new ArrayList<>());
     public final List<String[]> sniffed = Collections.synchronizedList(new ArrayList<>());
@@ -998,7 +999,7 @@ public final class BrowserTab {
 
         @Override
         public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-            host.requestNewTab(null, !isUserGesture, incognito, true, resultMsg);
+            host.requestNewTab(BrowserTab.this, null, !isUserGesture, incognito, true, resultMsg);
             return true;
         }
 

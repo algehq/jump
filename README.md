@@ -38,7 +38,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 
 - Multi-tab WebView browser with genuinely lazy tabs (WebViews are created on first
   selection and hidden tabs are paused), session restore for normal and `jump://` internal
-  tabs, and an exit cleanup option for tabs.
+  tabs, and an exit cleanup option for tabs. Tabs opened from another tab remember their
+  opener so Back returns to it when there is no page history.
 - Incognito mode converts open tabs to incognito, skips history recording, and prompts to
   keep or close tabs when leaving incognito.
 - Four toolbar layouts: sandwich, toolbar on top, toolbar on bottom, and two-row toolbar.

@@ -175,7 +175,9 @@ separately because R8 can break reflection/bridge paths.
 - Typing `https://jump.internal/` (or with no trailing slash) shows the homepage without
   a network error; unknown internal paths show a local 404 page. A failing network page
   shows the error page, and Reload retries the original URL (no unexpected URL opens).
-- Back stack: overlays dismiss before page back; double-back exits.
+- Back stack: overlays dismiss before page back; if a tab was opened from another tab
+  (manual new tab, target=_blank/window.open, internal pages), back from the new tab with
+  no page history returns to the originating tab; otherwise double-back exits.
 - Release APK installs, launches and bridge actions still work.
 
 ## Engineering constraints

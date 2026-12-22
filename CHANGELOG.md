@@ -21,6 +21,9 @@ versioning).
 - The Resources page opens sniffed items in a new tab, keeping the resources list in its
   original tab. Sniffed items are persisted in SQLite per source page, so reloading the
   page or restarting the browser keeps them available.
+- Going back from a tab that was opened from another tab (manually, via `target="_blank"`,
+  `window.open`, or internal pages) returns to the originating tab instead of prompting to
+  exit the browser when the new tab has no page history.
 
 ## [0.9.0] — 2026-12-22
 

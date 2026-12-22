@@ -1107,9 +1107,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     private BrowserTab newTab(String url, boolean incognito, boolean foreground, BrowserTab sniffSource) {
+        BrowserTab opener = currentTabHolder;
+        if (opener != null && !normalTabs.contains(opener) && !incogTabs.contains(opener)) opener = null;
         if (incognito && !inIncognito) enterIncognito(false);
         boolean incog = incognito || inIncognito;
         BrowserTab t = new BrowserTab(this, incog);
+        t.opener = opener;
         t.pendingUrl = url == null || url.isEmpty() ? "about:home" : url;
         t.title = "about:home".equals(t.pendingUrl) ? "Homepage" : Urls.displayUrl(t.pendingUrl);
         if (sniffSource != null && t.pendingUrl.startsWith("jump://resources")) {
@@ -1176,6 +1179,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         BrowserTab t = list.remove(index);
         boolean wasCurrent = t == currentTabHolder;
         String label = t.title == null || t.title.isEmpty() ? Urls.displayUrl(t.currentUrl()) : t.title;
+        forgetTab(t);
         t.destroy();
         if (list.isEmpty()) {
             if (inIncognito) {
@@ -1218,7 +1222,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     public void closeAllTabs() {
         List<BrowserTab> active = space();
-        for (BrowserTab t : new ArrayList<>(active)) t.destroy();
+        for (BrowserTab t : new ArrayList<>(active)) {
+            forgetTab(t);
+            t.destroy();
+        }
         active.clear();
         currentTabHolder = null;
         currentTabHolderIndex = 0;
@@ -1227,6 +1234,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         } else {
             newTab("about:home", false, true);
         }
+    }
+
+    private void forgetTab(BrowserTab closed) {
+        if (closed == null) return;
+        for (BrowserTab t : allTabs()) if (t.opener == closed) t.opener = null;
     }
 
     private void toggleTabPanel() {
@@ -1333,7 +1345,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     /** Exit incognito and close all current tabs, clearing cookies and opening a fresh home. */
     public void exitIncognitoClose() {
-        for (BrowserTab t : new ArrayList<>(incogTabs)) t.destroy();
+        for (BrowserTab t : new ArrayList<>(incogTabs)) {
+            forgetTab(t);
+            t.destroy();
+        }
         incogTabs.clear();
         inIncognito = false;
         Cookies.clearAll();
@@ -1628,6 +1643,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                     List<BrowserTab> curList = space();
                     if (code == 0) {
                         for (BrowserTab bt : new ArrayList<>(curList)) {
+                            forgetTab(bt);
                             bt.destroy();
                             curList.remove(bt);
                         }
@@ -1638,7 +1654,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                         BrowserTab keep = tab;
                         for (int i = curList.size() - 1; i >= 0; i--) {
                             if (curList.get(i) != keep) {
-                                curList.get(i).destroy();
+                                BrowserTab closed = curList.get(i);
+                                forgetTab(closed);
+                                closed.destroy();
                                 curList.remove(i);
                             }
                         }
@@ -1647,7 +1665,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                         if (tabPanel.isShowing()) tabPanel.show(space(), 0);
                     } else if (code == 2) {
                         for (int i = index - 1; i >= 0; i--) {
-                            curList.get(i).destroy();
+                            BrowserTab closed = curList.get(i);
+                            forgetTab(closed);
+                            closed.destroy();
                             curList.remove(i);
                         }
                         currentTabHolder = null;
@@ -1655,7 +1675,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                         selectTab(0);
                     } else if (code == 3) {
                         for (int i = curList.size() - 1; i > index; i--) {
-                            curList.get(i).destroy();
+                            BrowserTab closed = curList.get(i);
+                            forgetTab(closed);
+                            closed.destroy();
                             curList.remove(i);
                         }
                         currentTabHolder = null;
@@ -1823,11 +1845,13 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     @Override
-    public void requestNewTab(String url, boolean background, boolean incognito, boolean fromWindow, Message resultMsg) {
+    public void requestNewTab(BrowserTab source, String url, boolean background, boolean incognito, boolean fromWindow, Message resultMsg) {
         ui.post(() -> {
+            BrowserTab opener = source != null ? source : currentTab();
             if (incognito && !inIncognito) enterIncognito(false);
             boolean incog = incognito || inIncognito;
             BrowserTab t = new BrowserTab(this, incog);
+            t.opener = opener;
             t.pendingUrl = url == null ? "about:blank" : url;
             t.title = "about:blank".equals(t.pendingUrl) ? "New tab" : Urls.displayUrl(t.pendingUrl);
             List<BrowserTab> list = incog ? incogTabs : normalTabs;
@@ -2167,6 +2191,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         BrowserTab t = currentTab();
         if (t != null && t.canGoBack()) {
             t.goBack();
+            return;
+        }
+        if (t != null && t.opener != null && t.opener != t && space().contains(t.opener)) {
+            BrowserTab opener = t.opener;
+            lastBackPress = 0;
+            selectTab(opener);
             return;
         }
         long now = System.currentTimeMillis();
