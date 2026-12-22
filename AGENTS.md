@@ -58,7 +58,8 @@ separately because R8 can break reflection/bridge paths.
 - Cold start shows the home page with no tab panel open.
 - Tab panel is confined to the page area above the bottom chrome, has 24dp top corners and
   8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
-  outside/back/the tab button closes it; switching day/night recreates without reopening.
+  outside/back/the tab button closes it; closing a tab from the panel keeps the sheet open
+  while the active tab switches automatically; switching day/night recreates without reopening.
 - Bottom menu dims the whole screen by 20% black; its dismissable area closes on tap.
   Opening the menu has no first-frame flash at its final position before it slides up.
 - Navbar buttons use the rounded-rectangle (24dp radius) ripple rather than an oval.

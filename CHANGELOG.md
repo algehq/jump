@@ -24,6 +24,8 @@ versioning).
 - Going back from a tab that was opened from another tab (manually, via `target="_blank"`,
   `window.open`, or internal pages) closes that tab and returns to the originating tab
   instead of prompting to exit the browser when the new tab has no page history.
+- Closing a tab from the tab panel keeps the tab sheet open while the current tab switches
+  to the adjacent tab automatically.
 
 ## [0.9.0] — 2026-12-22
 

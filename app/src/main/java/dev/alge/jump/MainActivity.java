@@ -1160,9 +1160,13 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     public void selectTab(int index) {
+        selectTab(index, true);
+    }
+
+    private void selectTab(int index, boolean dismissPanel) {
         List<BrowserTab> list = space();
         if (index < 0 || index >= list.size()) return;
-        if (tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
+        if (dismissPanel && tabPanel != null && tabPanel.isShowing()) tabPanel.dismiss();
         if (findVisible) hideFindBar();
         attachTab(list.get(index), index);
     }
@@ -1174,6 +1178,10 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     }
 
     public void closeTab(int index) {
+        closeTab(index, false);
+    }
+
+    private void closeTab(int index, boolean keepTabPanel) {
         List<BrowserTab> list = space();
         if (index < 0 || index >= list.size()) return;
         BrowserTab t = list.remove(index);
@@ -1190,7 +1198,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         } else if (wasCurrent) {
             int ni = Math.min(index, list.size() - 1);
             currentTabHolder = null;
-            selectTab(ni);
+            selectTab(ni, !keepTabPanel);
         } else {
             currentTabHolderIndex = list.indexOf(currentTabHolder);
             updateChrome();
@@ -1594,7 +1602,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     @Override
     public void onClose(int index) {
-        closeTab(index);
+        closeTab(index, true);
         if (tabPanel.isShowing()) {
             if (space().isEmpty()) tabPanel.dismiss();
             else tabPanel.show(space(), Math.max(0, currentIndex()));

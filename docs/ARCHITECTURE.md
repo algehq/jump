@@ -123,7 +123,8 @@ chrome (its root has top/bottom margins, so it cannot draw over the nav bar):
 - Opening fades the panel/scrim and rises the panel 60dp in 160ms with a
   `PathInterpolator(0.2, 0, 0, 1)`; closing reverses it (scrim 180ms) and is clipped to the
   page area. The tab button toggles it; outside tap, back, selecting/creating a tab, opening
-  the menu or fullscreen dismisses it.
+  the menu or fullscreen dismisses it. Closing a tab from the panel uses `closeTab(index, true)`
+  so the sheet stays open and refreshes around the automatically selected adjacent tab.
 
 ### Search overlay
 

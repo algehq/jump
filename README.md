@@ -88,8 +88,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Day and night palettes with a restrained logo-derived orange accent (`#C43E18` light,
   `#E06B47` dark) applied to controls and selection only.
 - Original vector icon set drawn on a 96-unit grid.
-- Rounded dialogs, bottom sheets, and tab panel; circular toggle indicators; custom in-app
-  toast overlay.
+- Rounded dialogs, bottom sheets, and tab panel (stays open while closing tabs and switching
+  automatically); circular toggle indicators; custom in-app toast overlay.
 - Day mode keeps WebView `prefers-color-scheme` light even when the system is dark. Night
   mode uses WebView algorithmic darkening for light-only pages when the force-dark option
   is enabled.
