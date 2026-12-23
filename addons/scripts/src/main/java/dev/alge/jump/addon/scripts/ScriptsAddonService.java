@@ -12,10 +12,10 @@ public class ScriptsAddonService extends Service {
     public static final String HOST_PACKAGE = "dev.alge.jump";
 
     private static final String MANIFEST = "{\"schema\":1,\"id\":\"dev.alge.jump.addon.scripts\","
-            + "\"name\":\"Userscripts\",\"type\":\"service\",\"version\":\"1.0.2\",\"versionCode\":3,"
+            + "\"name\":\"Userscripts\",\"type\":\"service\",\"version\":\"1.0.3\",\"versionCode\":4,"
             + "\"apiVersion\":2,\"minJumpVersion\":\"0.12.0\",\"permissions\":[\"page.scripts\"],"
             + "\"settings_entry\":\"Scripts\",\"settings_sub\":\"Manage user scripts\","
-            + "\"ui_activity\":\".ScriptsActivity\","
+            + "\"ui_activity\":\".ScriptsActivity\",\"icon\":\"source\","
             + "\"description\":\"Run user scripts on matching pages.\"}";
 
     private static String sUiToken;

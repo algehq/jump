@@ -80,7 +80,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   call is bound to the add-on's token and declared permissions. Reference extension:
   `addons/sample-extension`.
 - Service add-ons are native APK modules with their own Android UI. Their manifest can
-  declare a `settings_entry`, adding a native row to Settings home, and expose their own
+  declare a `settings_entry` and optional built-in `icon`, adding a native row to Settings home, and expose their own
   native activity guarded by a single-use launch token from the bound service. Service
   add-ons can request
   `browser.control` and `page.scripts` (host page injection). `addons/mcp-server` is a

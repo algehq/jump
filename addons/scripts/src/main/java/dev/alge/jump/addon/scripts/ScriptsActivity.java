@@ -343,7 +343,7 @@ public class ScriptsActivity extends Activity {
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setPadding(dp(32), dp(64), dp(32), dp(32));
             ImageView icon = new ImageView(this);
-            icon.setImageResource(R.drawable.ic_code);
+            icon.setImageResource(R.drawable.ic_source);
             icon.setImageTintList(ColorStateList.valueOf(pal.hint));
             icon.setScaleType(ImageView.ScaleType.CENTER);
             empty.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
@@ -381,7 +381,7 @@ public class ScriptsActivity extends Activity {
         row.setOnClickListener(v -> openScript(s));
 
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_code);
+        icon.setImageResource(R.drawable.ic_source);
         icon.setImageTintList(ColorStateList.valueOf(pal.icon));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(24), dp(24));
         ilp.rightMargin = dp(22);

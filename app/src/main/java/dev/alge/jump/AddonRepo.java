@@ -33,6 +33,7 @@ public final class AddonRepo {
         public String description = "";
         public String source = "";
         public String repoUrl = "";
+        public String icon = "";
         public final List<String> permissions = new ArrayList<>();
         public final List<Version> versions = new ArrayList<>();
 
@@ -141,6 +142,8 @@ public final class AddonRepo {
             a.description = ao.optString("description", "");
             a.source = ao.optString("source", "");
             a.repoUrl = idx.repoUrl;
+            a.icon = ao.optString("icon", "").trim();
+            if (!a.icon.isEmpty() && !a.icon.matches("[A-Za-z0-9_-]{1,40}")) a.icon = "";
             readStrings(ao.optJSONArray("permissions"), a.permissions);
             JSONArray versions = ao.optJSONArray("versions");
             if (versions == null || versions.length() == 0) continue;

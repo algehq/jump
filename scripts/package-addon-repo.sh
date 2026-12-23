@@ -18,7 +18,7 @@ echo "Building add-on APKs..."
 ./gradlew --no-daemon -q :addons:mcp-server:assembleDebug :addons:scripts:assembleDebug
 
 cp "addons/mcp-server/build/outputs/apk/debug/mcp-server-debug.apk" "$OUT_ABS/mcp-server-1.0.0.apk"
-cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.2.apk"
+cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.3.apk"
 
 python3 - "$OUT_ABS" <<'PY'
 import hashlib
@@ -55,6 +55,7 @@ for ext_name in ["sample-extension"]:
         "name": manifest["name"],
         "type": "extension",
         "description": manifest.get("description", ""),
+        "icon": manifest.get("icon", ""),
         "source": f"https://github.com/mhs003/jump/tree/master/addons/{ext_name}",
         "permissions": manifest.get("permissions", []),
         "versions": [
@@ -73,26 +74,27 @@ for ext_name in ["sample-extension"]:
     })
     print(f"  {zip_name}: {size} bytes, sha256 {sha}")
 
-scripts_apk = out / "scripts-1.0.2.apk"
+scripts_apk = out / "scripts-1.0.3.apk"
 scripts_sha, scripts_size = meta(scripts_apk)
 addons.append({
     "id": "dev.alge.jump.addon.scripts",
     "name": "Userscripts",
     "type": "service",
     "description": "Run user scripts on matching pages.",
+    "icon": "source",
     "source": "https://github.com/mhs003/jump/tree/master/addons/scripts",
     "permissions": ["page.scripts"],
     "versions": [
         {
-            "version": "1.0.2",
-            "versionCode": 3,
+            "version": "1.0.3",
+            "versionCode": 4,
             "apiVersion": 2,
             "minJumpVersion": "0.12.0",
-            "url": base + "scripts-1.0.2.apk",
+            "url": base + "scripts-1.0.3.apk",
             "sha256": scripts_sha,
             "size": scripts_size,
             "permissions": ["page.scripts"],
-            "changelog": "Matched Jump theme, ripples and controls.",
+            "changelog": "Added add-on icon metadata.",
         }
     ],
 })
@@ -129,6 +131,6 @@ repo = {
 }
 (out / "repo.json").write_text(json.dumps(repo, indent=2) + "\n")
 print(f"Wrote {out / 'repo.json'}")
-print(f"  scripts-1.0.2.apk: {scripts_size} bytes, sha256 {scripts_sha}")
+print(f"  scripts-1.0.3.apk: {scripts_size} bytes, sha256 {scripts_sha}")
 print(f"  mcp-server-1.0.0.apk: {apk_size} bytes, sha256 {apk_sha}")
 PY

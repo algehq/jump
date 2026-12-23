@@ -3,6 +3,8 @@ package dev.alge.jump;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 
+import java.util.Locale;
+
 /**
  * Icon set. Every glyph is the original vector outline from the reference browser's
  * resources (96-unit grid, 5.923-unit round stroke), tinted with the active palette.
@@ -12,6 +14,83 @@ public final class Icons {
     }
 
     public static final int SEARCH = 1, SCAN = 2, GLOBE = 3, CLOSE = 4, PLUS = 5, MENU = 6, BACK = 7, FORWARD = 8, HOME = 9, DOTS = 10, SUN = 11, MOON = 12, STAR = 13, STAR_FILL = 14, STAR_ADD = 15, CLOCK = 16, DOWNLOAD = 17, DOWNLOAD_DONE = 18, INCOGNITO = 19, SHARE = 20, DESKTOP = 21, TOOLS = 22, SLIDERS = 23, SETTINGS = 24, FIND = 25, SAVE = 26, PAGE = 27, TRANSLATE = 28, CODE = 29, SOURCE = 30, FULLSCREEN = 31, IMAGE = 32, RESOURCE = 33, UA = 34, NETLOG = 35, MARK_AD = 36, RELOAD = 37, QR = 38, SITECONF = 39, SCRIPTS = 40, SHIELD = 41, SHIELD_CHECK = 42, SHIELD_OFF = 43, TEXT_SIZE = 44, ROTATE = 45, TRASH = 46, PRINT = 47, SPEAKER = 48, ADD_HOME = 49, CUSTOMIZE = 50, READER = 51, OPEN_WITH = 52, GAMEPAD = 53, AI = 54, FAVORITE = 55, HEART_FILL = 56, REPORT = 57, WRENCH = 58, PALETTE = 59, COLOR_PLACEHOLDER = 60, INFO = 61, CHEVRON_DOWN = 62, CHEVRON_RIGHT = 63, UP = 64, DOWN = 65, CHECK = 66, COPY = 67, EDIT = 68, EXTERNAL = 69, FOLDER = 70, BOOKMARK_FOLDER = 71, ADD_FOLDER = 72, LOCK = 73, EYE = 74, EYE_OFF = 75, POWER = 76, TAB = 77, SYNC = 78, MIC = 79, CAMERA = 80, BELL = 81, LIST = 82, PICTURE = 83, PLAY = 84, PAUSE = 85, STOP = 86, CLOCK_PLUS = 87, PLUS_CIRCLE = 88, MINUS_CIRCLE = 89, SORT = 90, LINK = 91, TEXT = 92, TUNE = 93, SEND = 94, SPEED = 95, HISTORY_CLEAR = 96, DOWNLOAD_ALL = 97, OPEN_TAB = 98, ARROW_LEFT = 99, SEARCH_LIGHT = 100, EXPAND = 101, COLLAPSE = 102, FILL_URL = 103;
+
+    /** Resolves a manifest icon name to a built-in icon id, or 0 when unknown. */
+    public static int byName(String name) {
+        if (name == null) return 0;
+        switch (name.trim().toLowerCase(Locale.ROOT)) {
+            case "search": return SEARCH;
+            case "scan": return SCAN;
+            case "globe": return GLOBE;
+            case "close": return CLOSE;
+            case "plus": return PLUS;
+            case "menu": return MENU;
+            case "back": return BACK;
+            case "forward": return FORWARD;
+            case "home": return HOME;
+            case "dots": return DOTS;
+            case "sun": return SUN;
+            case "moon": return MOON;
+            case "star": return STAR;
+            case "clock": return CLOCK;
+            case "download": return DOWNLOAD;
+            case "incognito": return INCOGNITO;
+            case "share": return SHARE;
+            case "desktop": return DESKTOP;
+            case "tools": return TOOLS;
+            case "sliders": return SLIDERS;
+            case "settings": return SETTINGS;
+            case "find": return FIND;
+            case "save": return SAVE;
+            case "page": return PAGE;
+            case "translate": return TRANSLATE;
+            case "code": return CODE;
+            case "scripts": return SCRIPTS;
+            case "source": return SOURCE;
+            case "image": return IMAGE;
+            case "resource": return RESOURCE;
+            case "netlog": return NETLOG;
+            case "reload": return RELOAD;
+            case "qr": return QR;
+            case "shield": return SHIELD;
+            case "text": return TEXT;
+            case "trash": return TRASH;
+            case "speaker": return SPEAKER;
+            case "customize": return CUSTOMIZE;
+            case "reader": return READER;
+            case "gamepad": return GAMEPAD;
+            case "ai": return AI;
+            case "favorite": return FAVORITE;
+            case "wrench": return WRENCH;
+            case "palette": return PALETTE;
+            case "info": return INFO;
+            case "copy": return COPY;
+            case "edit": return EDIT;
+            case "external": return EXTERNAL;
+            case "folder": return FOLDER;
+            case "lock": return LOCK;
+            case "eye": return EYE;
+            case "eye_off": return EYE_OFF;
+            case "power": return POWER;
+            case "tab": return TAB;
+            case "sync": return SYNC;
+            case "mic": return MIC;
+            case "camera": return CAMERA;
+            case "bell": return BELL;
+            case "list": return LIST;
+            case "picture": return PICTURE;
+            case "play": return PLAY;
+            case "pause": return PAUSE;
+            case "stop": return STOP;
+            case "link": return LINK;
+            case "send": return SEND;
+            case "speed": return SPEED;
+            case "open_tab": return OPEN_TAB;
+            case "sort": return SORT;
+            case "tune": return TUNE;
+            default: return 0;
+        }
+    }
 
     public static Drawable get(Context c, int id, int color) {
         return tint(c, id, color);

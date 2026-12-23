@@ -646,10 +646,12 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
             for (Data.Addon a : addonSettingsEntries()) {
                 AddonManifest am = AddonManager.parseManifest(a);
                 if (am == null || am.settingsEntry.isEmpty()) continue;
-                content.addView(row(Icons.SCRIPTS, am.settingsEntry, am.settingsSub.isEmpty() ? null : am.settingsSub,
+                int icon = Icons.byName(am.icon);
+                content.addView(row(icon == 0 ? Icons.SCRIPTS : icon, am.settingsEntry,
+                        am.settingsSub.isEmpty() ? null : am.settingsSub,
                         () -> openAddonSettings(a)));
             }
-            content.addView(row(Icons.SCRIPTS, "Add-ons", null, this::openAddons));
+            content.addView(row(Icons.TOOLS, "Add-ons", null, this::openAddons));
             content.addView(row(Icons.INFO, "About", null, () -> openPage("about", null, true)));
         };
         lastAddonSettingsSignature = addonSettingsSignature();
@@ -685,7 +687,8 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
                     if (am == null || am.settingsEntry.isEmpty()) continue;
                     if (am.settingsEntry.toLowerCase(Locale.ROOT).contains(q)) {
                         any = true;
-                        content.addView(row(Icons.SCRIPTS, am.settingsEntry,
+                        int icon = Icons.byName(am.icon);
+                        content.addView(row(icon == 0 ? Icons.SCRIPTS : icon, am.settingsEntry,
                                 am.settingsSub.isEmpty() ? a.name : am.settingsSub, () -> openAddonSettings(a)));
                     }
                 }
@@ -715,7 +718,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         for (Data.Addon a : addonSettingsEntries()) {
             AddonManifest am = AddonManager.parseManifest(a);
             if (am == null) continue;
-            sb.append(a.id).append(':').append(am.settingsEntry).append(':').append(am.settingsSub).append(';');
+            sb.append(a.id).append(':').append(am.settingsEntry).append(':').append(am.settingsSub).append(':').append(am.icon).append(';');
         }
         return sb.toString();
     }

@@ -30,6 +30,7 @@ public final class AddonManifest {
     public String settingsEntry = "";
     public String settingsSub = "";
     public String uiActivity = "";
+    public String icon = "";
     public String raw = "";
 
     public static final class ContentScript {
@@ -71,6 +72,8 @@ public final class AddonManifest {
         m.settingsSub = o.optString("settings_sub", "").trim();
         m.uiActivity = o.optString("ui_activity", "").trim();
         if (!m.uiActivity.isEmpty() && !m.uiActivity.matches("[A-Za-z0-9_.$]{1,200}")) m.uiActivity = "";
+        m.icon = o.optString("icon", "").trim();
+        if (!m.icon.isEmpty() && !m.icon.matches("[A-Za-z0-9_-]{1,40}")) m.icon = "";
         JSONArray scripts = o.optJSONArray("content_scripts");
         if (scripts != null) {
             for (int i = 0; i < scripts.length(); i++) {

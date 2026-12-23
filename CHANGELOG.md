@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.0] — 2026-12-23
+
+### Added
+- Add-on manifests accept an optional `icon` name (e.g. `code`, `tools`, `shield`,
+  `globe`, `folder`) used for Settings rows, Add-ons list cards and detail sheet headers.
+  The Userscripts add-on declares `source`, and the Add-ons Settings row uses `tools` so
+  the two entries no longer share the same icon. Userscripts add-on version 1.0.3.
+
 ## [0.13.3] — 2026-12-23
 
 ### Changed

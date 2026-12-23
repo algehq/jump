@@ -207,7 +207,8 @@ separately because R8 can break reflection/bridge paths.
   permissions are missing; add-on storage is isolated per add-on and cleared on uninstall.
   Install/update confirmation lists requested permissions.
 - Service add-ons provide their own native Android UI. A service manifest may declare
-  `settings_entry`/`settings_sub`, adding a native row to the Settings home page; the
+  `settings_entry`/`settings_sub`, adding a native row to the Settings home page with an
+  optional manifest `icon` built-in name; the
   installed detail sheet shows "Open add-on", and both launch the add-on's native activity
   (`ui_activity`) with a single-use token from `createUiToken()`. The `page.scripts`
   permission gates service-provided page script injection (`getPageScripts`).

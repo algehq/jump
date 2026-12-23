@@ -499,7 +499,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
         LinearLayout card = row();
         card.setOnClickListener(v -> openInstalledSheet(a));
-        ImageView icon = addonIcon(service ? Icons.WRENCH : Icons.SCRIPTS);
+        ImageView icon = addonIcon(iconId(AddonManager.parseManifest(a), service));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
         ilp.rightMargin = Ui.dp(this, 22);
         card.addView(icon, ilp);
@@ -631,7 +631,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
                 () -> confirmUninstall(a));
 
         Dialogs.build(this).sheet()
-                .header((service ? "Service" : "Extension") + " · v" + safe(a.version, "?"), service ? Icons.WRENCH : Icons.SCRIPTS)
+                .header((service ? "Service" : "Extension") + " · v" + safe(a.version, "?"), iconId(am, service))
                 .title(safe(a.name, a.id))
                 .message(detail.toString().trim())
                 .rows(rows, idx -> {
@@ -759,7 +759,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         boolean installedCurrent = inst != null && inst.installed && inst.versionCode >= latest.versionCode;
         LinearLayout card = row();
         card.setOnClickListener(v -> openStoreSheet(ad, latest, inst == null ? "" : inst.repoUrl));
-        ImageView icon = addonIcon(service ? Icons.WRENCH : Icons.SCRIPTS);
+        ImageView icon = addonIcon(storeIconId(ad, inst, service));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
         ilp.rightMargin = Ui.dp(this, 22);
         card.addView(icon, ilp);
@@ -870,7 +870,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         }
 
         Dialogs.build(this).sheet()
-                .header((service ? "Service" : "Extension") + " · v" + safe(latest.version, "?"), service ? Icons.WRENCH : Icons.SCRIPTS)
+                .header((service ? "Service" : "Extension") + " · v" + safe(latest.version, "?"), storeIconId(ad, inst, service))
                 .title(safe(ad.name, ad.id))
                 .message(detail.toString().trim())
                 .rows(rows, idx -> {
@@ -971,6 +971,20 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return row;
+    }
+
+    private int iconId(AddonManifest am, boolean service) {
+        int icon = am == null ? 0 : Icons.byName(am.icon);
+        return icon == 0 ? (service ? Icons.WRENCH : Icons.SCRIPTS) : icon;
+    }
+
+    private int storeIconId(AddonRepo.Addon ad, Data.Addon inst, boolean service) {
+        if (inst != null) {
+            int icon = Icons.byName(AddonManager.parseManifest(inst).icon);
+            if (icon != 0) return icon;
+        }
+        int icon = ad == null ? 0 : Icons.byName(ad.icon);
+        return icon == 0 ? (service ? Icons.WRENCH : Icons.SCRIPTS) : icon;
     }
 
     private ImageView addonIcon(int iconId) {

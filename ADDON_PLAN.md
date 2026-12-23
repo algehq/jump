@@ -102,12 +102,15 @@ Manifest JSON returned by `getManifest()`:
   "apiVersion": 1,
   "minJumpVersion": "0.11.0",
   "permissions": ["browser.control"],
+  "icon": "ai",
   "description": "Local MCP server that controls the browser."
 }
 ```
 
 A service add-on with native UI declares `settings_entry` (label shown as a Settings home
-row), optional `settings_sub`, and `ui_activity` (activity class name, e.g. `.ScriptsActivity`).
+row), optional `settings_sub`, optional `icon` (built-in icon name shown on the Settings
+row, Add-ons card and detail sheet, e.g. `code`, `tools`, `shield`, `globe`, `folder`),
+and `ui_activity` (activity class name, e.g. `.ScriptsActivity`).
 The host asks the bound service for a single-use `createUiToken()` and starts the exported
 activity with the token and night flag; the activity validates and consumes the token in the
 service process, so other apps cannot open it without a host-issued token. Service add-ons
@@ -231,6 +234,7 @@ Service add-on `id` must equal its Android package name.
   "apiVersion": 2,
   "minJumpVersion": "0.12.0",
   "description": "Adds a small page badge and info panel.",
+  "icon": "page",
   "permissions": [],
   "content_scripts": [
     {
@@ -243,7 +247,9 @@ Service add-on `id` must equal its Android package name.
 }
 ```
 
-Extension manifests describe content scripts/CSS and permissions only. Add-on UI must be
+Extension manifests may also declare an optional built-in `icon` name; otherwise the
+extension icon is used. Extension manifests describe content scripts/CSS and permissions
+only. Add-on UI must be
 provided by a native service add-on Activity, not an HTML page in a WebView.
 
 Validation:
@@ -303,7 +309,8 @@ signer, enabled state and permissions.
 1. **Sample extension** (`addons/sample-extension/`): adds a small floating page badge and
    a click-to-open info panel (title, URL, word count).
 2. **Userscripts** (`addons/scripts/`): native service APK (`dev.alge.jump.addon.scripts`)
-   with its own `ScriptsActivity` (no WebView). It declares `settings_entry: "Scripts"` so
+   with its own `ScriptsActivity` (no WebView). It declares `settings_entry: "Scripts"` and
+   `icon: "source"` so
    Settings home gets a native Scripts row, and exposes `getPageScripts(url)` for the
    `page.scripts` permission. The native UI provides:
    - Default userscript template for new scripts; native controls, ripples, switches and
