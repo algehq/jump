@@ -961,13 +961,14 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     /**
-     * Paints the system navigation bar with the app background where it intercepts taps
-     * (3-button navigation). Gesture navigation keeps a transparent bar so the page can
-     * draw behind it. Matches the reference browser, which never leaves the bar black.
+     * Keeps the system navigation bar transparent so the app's own background (and any
+     * overlay or dialog dim drawn over it) shows through, with the platform contrast scrim
+     * disabled. Painting an opaque colour here would leave the bar bright while overlays
+     * and dialogs dim the rest of the screen.
      */
     private void applyNavBarColor() {
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
-        getWindow().setNavigationBarColor(navBlockInset > 0 ? Theme.bg(this) : Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
     }
 
     /** Places the address bar / nav bar rows according to the toolbar UI mode and insets. */

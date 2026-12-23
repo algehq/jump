@@ -10,6 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -480,9 +481,19 @@ public final class Dialogs {
                 w.setGravity(Gravity.TOP | Gravity.START);
                 w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 w.setWindowAnimations(sheet ? R.style.Anim_Jump_Sheet : R.style.Anim_Jump_Dialog);
-                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                        | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                // The platform draws the status/navigation bars while a dialog is on top, and
+                // the window dim does not reach them. Paint them with the activity background
+                // already darkened by the same amount so they dim with the rest of the screen.
+                float dim = sheet ? 0.35f : 0.2f;
+                int barColor = Ui.blend(Theme.bg(act), Color.BLACK, dim);
+                w.setStatusBarColor(barColor);
+                w.setNavigationBarColor(barColor);
+                if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+                Ui.applySystemBarIcons(w, Theme.isNight(act));
                 WindowManager.LayoutParams lp = w.getAttributes();
-                lp.dimAmount = sheet ? 0.35f : 0.2f;
+                lp.dimAmount = dim;
                 w.setAttributes(lp);
             }
             d.setCanceledOnTouchOutside(false);

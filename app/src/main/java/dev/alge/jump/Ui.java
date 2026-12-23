@@ -187,8 +187,12 @@ public final class Ui {
     }
 
     public static void applySystemBarIcons(Activity a) {
-        Window w = a.getWindow();
-        boolean night = Theme.isNight(a);
+        applySystemBarIcons(a.getWindow(), Theme.isNight(a));
+    }
+
+    /** Applies bar icon contrast to any window (activities and dialog windows). */
+    public static void applySystemBarIcons(Window w, boolean night) {
+        if (w == null) return;
         if (Build.VERSION.SDK_INT >= 30) {
             try {
                 WindowInsetsController ctl = w.getInsetsController();

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.5] — 2026-12-23
+
+### Fixed
+- The status and navigation bars now dim together with the rest of the screen when the
+  search overlay, a bottom sheet or a dialog is open. A dialog window painted those strips
+  opaque because it lacked the system-bar background flag, which left them bright while
+  the content dimmed; they now use the dimmed app background with matching icon contrast.
+
 ## [0.14.4] — 2026-12-23
 
 ### Changed
