@@ -86,8 +86,8 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   `browser.control` and `page.scripts` (host page injection). `addons/mcp-server` is a
   reference MCP add-on that exposes a localhost-only Streamable HTTP MCP endpoint with
   bearer-token auth and browser tools; its detail sheet shows the endpoint and token.
-- Userscripts (`addons/scripts`) is the native script-manager service add-on: a Tampermonkey
-  style list and editor with a default template, live metadata hints, metadata/API help,
+- Userscripts (`addons/scripts`) is the native script-manager service add-on: a script
+  list and editor with a default template, live metadata hints, metadata/API help,
   match/exclude rules, enable switches, GM_* helpers and add-on-local storage. It adds a
   **Scripts** entry to Settings and can also be opened from Add-ons → Userscripts → Open
   add-on or the Scripts action in the browser menu (when enabled in Customize menu).
@@ -101,7 +101,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   counter, and a "Mark as ad" element picker.
 - Do Not Track / Global Privacy Control signals, WebRTC disable option, third-party cookie
   policy, and HTTPS certificate warnings.
-- User scripts are provided by the native Userscripts service add-on (Settings → Scripts) with Tampermonkey-style metadata, URL match patterns and GM_* helpers.
+- User scripts are provided by the native Userscripts service add-on (Settings → Scripts) with userscript metadata, URL match patterns and GM_* helpers.
 - Optional automatic resource sniffer with a floating Resources button when page or network
   media is detected; sniffed resources are saved per page and open in new tabs while the
   Resources page stays intact across reloads and restarts.

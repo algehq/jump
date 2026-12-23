@@ -9,28 +9,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Tampermonkey-style metadata block parser and URL matcher. */
+/** Userscript metadata block parser and URL matcher. */
 final class ScriptMeta {
     static final String DEFAULT_TEMPLATE = "// ==UserScript==\n"
-            + "// @name         New Userscript\n"
+            + "// @name         New script\n"
             + "// @namespace    https://jump.local/\n"
             + "// @version      0.1\n"
-            + "// @description  try to take over the world!\n"
-            + "// @author       You\n"
+            + "// @description  What this script does\n"
             + "// @match        *://*/*\n"
             + "// @run-at       document-end\n"
             + "// @grant        none\n"
             + "// ==/UserScript==\n\n"
             + "(function() {\n"
             + "    'use strict';\n\n"
-            + "    // Your code here...\n"
+            + "    // Your code here\n"
             + "})();\n";
     static final String DEFAULT_METADATA = "// ==UserScript==\n"
-            + "// @name         New Userscript\n"
+            + "// @name         New script\n"
             + "// @namespace    https://jump.local/\n"
             + "// @version      0.1\n"
-            + "// @description  try to take over the world!\n"
-            + "// @author       You\n"
+            + "// @description  What this script does\n"
             + "// @match        *://*/*\n"
             + "// @run-at       document-end\n"
             + "// @grant        none\n"

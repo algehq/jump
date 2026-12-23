@@ -3,7 +3,7 @@
 Native service add-on for Jump Browser. The APK provides its own Android UI (no WebView) and
 registers a **Scripts** entry in Jump's Settings home page.
 
-- `ScriptsActivity` renders the native list/editor: Tampermonkey template, line numbers,
+- `ScriptsActivity` renders the native list/editor: default userscript template, line numbers,
   live metadata hints, metadata/GM_* help, validation, enable switches, delete and an
   add-metadata-block flow.
 - `ScriptsAddonService` issues single-use UI tokens (`createUiToken`) for its exported

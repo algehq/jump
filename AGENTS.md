@@ -214,7 +214,7 @@ separately because R8 can break reflection/bridge paths.
 - Userscripts add-on (`addons/scripts`, native service APK) installs from the repo, appears
   as a **Scripts** entry in Settings home (and can be opened from the installed detail sheet
   and the browser menu's Scripts action when enabled in Customize menu). Its native activity
-  lists scripts with enable switches, creates new scripts from the Tampermonkey template,
+  lists scripts with enable switches, creates new scripts from the default userscript template,
   shows live metadata hints and the metadata/GM_* help dialog, prompts to add a default
   metadata block when missing, validates @match/@include rules, saves/edits/deletes scripts
   in its own app-private storage, and injects matching enabled scripts into http/https pages

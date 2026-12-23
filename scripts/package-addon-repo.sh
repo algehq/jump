@@ -18,7 +18,7 @@ echo "Building add-on APKs..."
 ./gradlew --no-daemon -q :addons:mcp-server:assembleDebug :addons:scripts:assembleDebug
 
 cp "addons/mcp-server/build/outputs/apk/debug/mcp-server-debug.apk" "$OUT_ABS/mcp-server-1.0.0.apk"
-cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.0.apk"
+cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.1.apk"
 
 python3 - "$OUT_ABS" <<'PY'
 import hashlib
@@ -73,26 +73,26 @@ for ext_name in ["sample-extension"]:
     })
     print(f"  {zip_name}: {size} bytes, sha256 {sha}")
 
-scripts_apk = out / "scripts-1.0.0.apk"
+scripts_apk = out / "scripts-1.0.1.apk"
 scripts_sha, scripts_size = meta(scripts_apk)
 addons.append({
     "id": "dev.alge.jump.addon.scripts",
     "name": "Userscripts",
     "type": "service",
-    "description": "Manage and run Tampermonkey-style user scripts on matching web pages.",
+    "description": "Run user scripts on matching pages.",
     "source": "https://github.com/mhs003/jump/tree/master/addons/scripts",
     "permissions": ["page.scripts"],
     "versions": [
         {
-            "version": "1.0.0",
-            "versionCode": 1,
+            "version": "1.0.1",
+            "versionCode": 2,
             "apiVersion": 2,
             "minJumpVersion": "0.12.0",
-            "url": base + "scripts-1.0.0.apk",
+            "url": base + "scripts-1.0.1.apk",
             "sha256": scripts_sha,
             "size": scripts_size,
             "permissions": ["page.scripts"],
-            "changelog": "Initial release",
+            "changelog": "Simplified interface.",
         }
     ],
 })
@@ -129,6 +129,6 @@ repo = {
 }
 (out / "repo.json").write_text(json.dumps(repo, indent=2) + "\n")
 print(f"Wrote {out / 'repo.json'}")
-print(f"  scripts-1.0.0.apk: {scripts_size} bytes, sha256 {scripts_sha}")
+print(f"  scripts-1.0.1.apk: {scripts_size} bytes, sha256 {scripts_sha}")
 print(f"  mcp-server-1.0.0.apk: {apk_size} bytes, sha256 {apk_sha}")
 PY

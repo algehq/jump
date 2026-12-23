@@ -254,15 +254,9 @@ public class ScriptsActivity extends Activity {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tlp.leftMargin = dp(2);
         header.addView(titles, tlp);
-        TextView add = textAction("NEW SCRIPT", pal.accent, this::newScript);
+        TextView add = textAction("New script", pal.accent, this::newScript);
         header.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         v.addView(header);
-        v.addView(divider());
-
-        TextView hint = text("Tampermonkey-style scripts run after page load on matching URLs. Tap a script to edit its metadata and code.", 12, pal.sub, false);
-        hint.setLineSpacing(dp(2), 1f);
-        hint.setPadding(dp(16), dp(8), dp(16), dp(10));
-        v.addView(hint);
         v.addView(divider());
 
         ScrollView sc = new ScrollView(this);
@@ -288,16 +282,11 @@ public class ScriptsActivity extends Activity {
             TextView face = text("¯\\_(ツ)_/¯", 24, pal.sub, false);
             face.setGravity(Gravity.CENTER);
             empty.addView(face);
-            TextView et = text("Empty", 15, pal.sub, false);
+            TextView et = text("No scripts", 15, pal.sub, false);
             et.setGravity(Gravity.CENTER);
             et.setPadding(0, dp(10), 0, 0);
             empty.addView(et);
-            TextView es = text("Create a Tampermonkey-style userscript to modify pages that match its @match rules.", 12, pal.sub, false);
-            es.setGravity(Gravity.CENTER);
-            es.setLineSpacing(dp(2), 1f);
-            es.setPadding(0, dp(8), 0, 0);
-            empty.addView(es);
-            TextView btn = textAction("NEW SCRIPT", pal.accent, this::newScript);
+            TextView btn = textAction("New script", pal.accent, this::newScript);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
             blp.topMargin = dp(14);
             empty.addView(btn, blp);
@@ -336,7 +325,7 @@ public class ScriptsActivity extends Activity {
         mid.addView(name);
         ScriptMeta meta = s.meta();
         String desc = s.description();
-        String metaText = meta == null ? "No metadata block" : ((desc.isEmpty() ? "" : desc + " • ") + "v" + s.version());
+        String metaText = meta == null ? "No metadata" : ((desc.isEmpty() ? "" : desc + " • ") + "v" + s.version());
         TextView mv = text(metaText, 12, pal.sub, false);
         mv.setSingleLine(true);
         mv.setEllipsize(TextUtils.TruncateAt.END);
@@ -389,7 +378,7 @@ public class ScriptsActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
-        ImageView back = iconView(R.drawable.ic_arrow_left, pal.icon, "Back to scripts");
+        ImageView back = iconView(R.drawable.ic_arrow_left, pal.icon, "Back");
         back.setOnClickListener(x -> showList());
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(48), dp(48));
         blp.leftMargin = dp(2);
@@ -406,10 +395,10 @@ public class ScriptsActivity extends Activity {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tlp.leftMargin = dp(2);
         header.addView(titles, tlp);
-        ImageView help = iconView(R.drawable.ic_info, pal.icon, "Userscript help");
+        ImageView help = iconView(R.drawable.ic_info, pal.icon, "Script help");
         help.setOnClickListener(x -> showHelp());
         header.addView(help, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        TextView save = textAction("SAVE", pal.accent, this::saveCurrent);
+        TextView save = textAction("Save", pal.accent, this::saveCurrent);
         header.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         v.addView(header);
         v.addView(divider());
@@ -421,7 +410,7 @@ public class ScriptsActivity extends Activity {
         metaBar = text("", 12, pal.sub, false);
         metaBar.setLineSpacing(dp(2), 1f);
         metaRow.addView(metaBar, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        addMetaBtn = textAction("ADD METADATA", pal.accent, this::addMetadataBlock);
+        addMetaBtn = textAction("Add metadata", pal.accent, this::addMetadataBlock);
         addMetaBtn.setVisibility(View.GONE);
         metaRow.addView(addMetaBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
         v.addView(metaRow);
@@ -512,7 +501,7 @@ public class ScriptsActivity extends Activity {
         footer.setPadding(dp(16), 0, dp(8), 0);
         statsView = text("", 12, pal.sub, false);
         footer.addView(statsView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        deleteBtn = textAction("DELETE", pal.red, this::deleteCurrent);
+        deleteBtn = textAction("Delete", pal.red, this::deleteCurrent);
         deleteBtn.setVisibility(isNew ? View.GONE : View.VISIBLE);
         footer.addView(deleteBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
         v.addView(footer);
@@ -536,20 +525,15 @@ public class ScriptsActivity extends Activity {
         gutter.scrollTo(0, codeEdit.getScrollY());
         ScriptMeta meta = ScriptMeta.parse(text);
         if (meta == null) {
-            metaBar.setText("No metadata block yet. Add // ==UserScript== ... // ==/UserScript== before saving.");
+            metaBar.setText("No metadata block");
             metaBar.setTextColor(pal.red);
             addMetaBtn.setVisibility(View.VISIBLE);
         } else {
             List<String> pos = meta.positives();
             String name = meta.name.isEmpty() ? "Unnamed script" : meta.name;
             String ver = meta.version.isEmpty() ? "0.1" : meta.version;
-            String summary = name + " • v" + ver + " • " + pos.size() + " match rule" + (pos.size() == 1 ? "" : "s");
-            if (pos.isEmpty()) {
-                summary = name + " • v" + ver + " • no @match or @include rule";
-                metaBar.setTextColor(pal.red);
-            } else {
-                metaBar.setTextColor(pal.sub);
-            }
+            String summary = name + " • v" + ver + " • " + (pos.isEmpty() ? "no rule" : pos.size() + (pos.size() == 1 ? " rule" : " rules"));
+            metaBar.setTextColor(pos.isEmpty() ? pal.red : pal.sub);
             metaBar.setText(summary);
             addMetaBtn.setVisibility(View.GONE);
         }
@@ -557,7 +541,7 @@ public class ScriptsActivity extends Activity {
             editorTitle.setText(meta != null && !meta.name.isEmpty() ? meta.name : (isNew ? "New script" : "Script"));
         }
         if (editorSub != null) {
-            editorSub.setText(meta != null && !meta.version.isEmpty() ? "v" + meta.version : (isNew ? "Tampermonkey-style userscript" : ""));
+            editorSub.setText(meta != null && !meta.version.isEmpty() ? "v" + meta.version : "");
         }
         if (statsView != null) {
             statsView.setText(lines + (lines == 1 ? " line" : " lines") + " · " + text.length() + " chars");
@@ -587,10 +571,10 @@ public class ScriptsActivity extends Activity {
         String text = codeEdit.getText().toString();
         ScriptMeta meta = ScriptMeta.parse(text);
         if (meta == null) {
-            showModal("Script invalid",
-                    "This script has no metadata block so it cannot be saved. Do you want to add a default metadata block to it?",
+            showModal("No metadata",
+                    "Add a default metadata block?",
                     new ModalBtn("Cancel", pal.sub, this::dismissModal),
-                    new ModalBtn("Add metadata block", pal.accent, () -> {
+                    new ModalBtn("Add", pal.accent, () -> {
                         dismissModal();
                         addMetadataBlock();
                         saveCurrent();
@@ -598,8 +582,8 @@ public class ScriptsActivity extends Activity {
             return;
         }
         if (meta.positives().isEmpty()) {
-            showModal("Missing match rule",
-                    "Add at least one @match or @include line to the metadata block so the script knows where to run.",
+            showModal("No match rule",
+                    "Add @match or @include to choose where this script runs.",
                     new ModalBtn("OK", pal.accent, this::dismissModal));
             return;
         }
@@ -628,7 +612,7 @@ public class ScriptsActivity extends Activity {
         if (current == null || isNew) return;
         final String id = current.id;
         final String name = current.displayName();
-        showModal("Delete script", "Delete \"" + name + "\"? This cannot be undone.",
+        showModal("Delete script", "Delete \"" + name + "\"?",
                 new ModalBtn("Cancel", pal.sub, this::dismissModal),
                 new ModalBtn("Delete", pal.red, () -> {
                     dismissModal();
@@ -647,35 +631,23 @@ public class ScriptsActivity extends Activity {
 
     private void showHelp() {
         String accent = String.format(Locale.US, "#%06X", pal.accent & 0xFFFFFF);
-        String html = "<p>Scripts are Tampermonkey-style userscripts. The metadata block at the top tells Jump where and how to run the script; the rest of the file is ordinary JavaScript.</p>"
-                + "<p><b><font color=\"" + accent + "\">Metadata block</font></b><br><tt>// ==UserScript==<br>"
-                + "// @name         My script<br>// @namespace    https://jump.local/<br>// @version      0.1<br>"
-                + "// @description  What the script does<br>// @author       You<br>// @match        *://*.example.com/*<br>"
-                + "// @run-at       document-end<br>// @grant        none<br>// ==/UserScript==</tt></p>"
-                + "<p><b><font color=\"" + accent + "\">Metadata keys</font></b></p>"
-                + "<p>• <b>@name</b> — display name of the userscript.<br>"
-                + "• <b>@namespace</b> — together with @name identifies the script.<br>"
-                + "• <b>@version</b> — version shown in the list.<br>"
-                + "• <b>@description</b> — short summary shown in the list.<br>"
-                + "• <b>@author</b> — author name.<br>"
-                + "• <b>@match / @include</b> — URL rules where the script runs. @match uses scheme://host/path with * wildcards; @include also accepts glob and /regex/ rules.<br>"
-                + "• <b>@exclude-match / @exclude</b> — URL rules where the script must not run.<br>"
-                + "• <b>@run-at</b> — document-end, document-idle or document-start; scripts are injected after page load in this version.<br>"
-                + "• <b>@grant</b> — GM_* APIs requested by the script (informational).<br>"
-                + "• <b>@noframes</b> — run only in the top-level page.<br>"
-                + "• <b>@require, @resource, @icon, @license, @homepageURL, @supportURL, @downloadURL, @updateURL</b> — parsed and available in GM_info.script.</p>"
-                + "<p><b><font color=\"" + accent + "\">Matching examples</font></b><br><tt>// @match        *://*/*<br>"
-                + "// @match        https://example.com/*<br>// @match        *://*.example.com/path/*<br>"
-                + "// @exclude-match *://*.example.com/private/*<br>// @include      https://example.org/*<br>"
-                + "// @exclude      /^https?:\\/\\/example\\.org\\/admin/</tt></p>"
-                + "<p>Use <tt>&lt;all_urls&gt;</tt> or <tt>*</tt> to match every http and https page. At least one @match or @include rule is required.</p>"
-                + "<p><b><font color=\"" + accent + "\">Supported GM_* APIs</font></b><br>GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_addStyle, GM_addElement, GM_setClipboard, GM_xmlhttpRequest, GM_download, GM_info and unsafeWindow. GM values use page-local storage and GM_xmlhttpRequest uses fetch.</p>"
-                + "<p><b><font color=\"" + accent + "\">Notes</font></b><br>• Scripts run only on http and https pages; internal jump:// pages are never modified.<br>"
-                + "• Use the switch in the list to enable or disable a script without editing it.<br>"
-                + "• Metadata is parsed on save. If a script has no metadata block, Jump offers to add the default block.<br>"
-                + "• The Userscripts add-on stores scripts in its own app-private storage and injects them through Jump's permission-checked add-on service.</p>";
+        String html = "<p><b><font color=\"" + accent + "\">Metadata</font></b><br><tt>// ==UserScript==<br>"
+                + "// @name         My script<br>// @version      0.1<br>"
+                + "// @match        *://*.example.com/*<br>// @run-at       document-end<br>"
+                + "// @grant        none<br>// ==/UserScript==</tt></p>"
+                + "<p><b><font color=\"" + accent + "\">Keys</font></b><br>"
+                + "• <b>@match / @include</b> — pages to run on<br>"
+                + "• <b>@exclude-match / @exclude</b> — pages to skip<br>"
+                + "• <b>@run-at</b> — document-start, document-end or document-idle (runs after page load)<br>"
+                + "• <b>@grant</b> — GM_* APIs to use</p>"
+                + "<p><b><font color=\"" + accent + "\">GM_* APIs</font></b><br>"
+                + "GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_addStyle, GM_addElement, "
+                + "GM_setClipboard, GM_xmlhttpRequest, GM_download, GM_info, unsafeWindow</p>"
+                + "<p><b><font color=\"" + accent + "\">Rules</font></b><br>"
+                + "Use <tt>&lt;all_urls&gt;</tt> or <tt>*</tt> to match all http/https pages. "
+                + "At least one @match or @include is required. Scripts never run on jump:// pages.</p>";
         Spanned sp = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY);
-        showModal("Userscript help", sp, new ModalBtn("Close", pal.accent, this::dismissModal));
+        showModal("Script help", sp, new ModalBtn("Close", pal.accent, this::dismissModal));
     }
 
     private void showModal(String title, CharSequence message, ModalBtn... buttons) {

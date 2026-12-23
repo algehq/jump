@@ -174,7 +174,7 @@ or a direct `repo.json` URL.
       "id": "dev.alge.jump.addon.scripts",
       "name": "Userscripts",
       "type": "service",
-      "description": "Manage and run Tampermonkey-style user scripts.",
+      "description": "Run user scripts on matching pages.",
       "source": "https://github.com/user/repo/tree/main/addons/scripts",
       "permissions": ["page.scripts"],
       "versions": [
@@ -306,7 +306,7 @@ signer, enabled state and permissions.
    with its own `ScriptsActivity` (no WebView). It declares `settings_entry: "Scripts"` so
    Settings home gets a native Scripts row, and exposes `getPageScripts(url)` for the
    `page.scripts` permission. The native UI provides:
-   - Default Tampermonkey template for new scripts.
+   - Default userscript template for new scripts.
    - Monospace editor with line numbers, Tab/Enter indentation, live metadata summary and
      missing-metadata warning with an Add metadata button.
    - Help dialog documenting metadata keys, matching examples and supported GM_* APIs.
@@ -371,7 +371,7 @@ signer, enabled state and permissions.
 - Install/update permission confirmation and permission descriptions.
 - Service add-on native UI via `ui_activity` + `createUiToken()` and `settings_entry` rows
   on the Settings home page; page injection API (`getPageScripts`) with `page.scripts`.
-- `addons/scripts/` Userscripts native service APK with Tampermonkey-style native editor,
+- `addons/scripts/` Userscripts native service APK with native script editor,
   app-private storage and GM_* helpers.
 - Built-in Settings Scripts page and core script storage/injection removed.
 - Add-on web UI (`options_page`/`AddonPageActivity`) rejected and removed.

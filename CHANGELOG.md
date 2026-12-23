@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.13.2] — 2026-12-23
+
+### Changed
+- Simplified the Userscripts add-on interface copy, removed third-party branding and
+  trimmed the default script template and help text. Userscripts add-on version 1.0.1.
+
 ## [0.13.1] — 2026-12-23
 
 ### Fixed
@@ -36,7 +42,7 @@ versioning).
 - Permission-checked add-on host bridge (`JumpAddonHost`) with per-add-on tokens, isolated
   storage, tabs, browser control, UI toasts, clipboard, preferences, HTTP requests and
   add-on file reading. Install/update dialogs list requested permissions before confirming.
-- Userscripts add-on (`addons/scripts`): Tampermonkey-style script list and editor with
+- Userscripts add-on (`addons/scripts`): script list and editor with
   default template, line numbers, live metadata hints, metadata/API help sheet, validation,
   enable switches, delete, match/exclude rules, GM_* helpers and storage.
 - Expanded browser-control commands for authorized service add-ons: `new_tab`,
