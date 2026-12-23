@@ -8,11 +8,18 @@ import android.view.View;
 /** Small animated pill switch (40x22dp) used in settings rows. */
 public final class SwitchView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final boolean neutral;
     private boolean checked;
     private float anim = 0f;
 
     public SwitchView(Context c) {
+        this(c, false);
+    }
+
+    /** Neutral variant uses the foreground colour for the on track (shadcn-style switch). */
+    public SwitchView(Context c, boolean neutral) {
         super(c);
+        this.neutral = neutral;
         setLayoutParams(new android.widget.LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 22)));
     }
 
@@ -55,15 +62,20 @@ public final class SwitchView extends View {
         float w = getWidth(), h = getHeight();
         float r = h / 2f;
         boolean night = Theme.isNight(getContext());
-        int offColor = night ? 0xFF4A4A4C : 0xFFC9C9C9;
-        int track = Ui.blend(offColor, Theme.accent(getContext()), anim);
+        int offColor = neutral
+                ? (night ? 0xFF3F3F46 : 0xFFD4D4D8)
+                : (night ? 0xFF4A4A4C : 0xFFC9C9C9);
+        int onColor = neutral ? Theme.text(getContext()) : Theme.accent(getContext());
+        int track = Ui.blend(offColor, onColor, anim);
         p.setStyle(Paint.Style.FILL);
         p.setColor(track);
         c.drawRoundRect(0, 0, w, h, r, r, p);
         float pad = h * 0.12f;
         float dr = r - pad;
         float cx = pad + dr + (w - 2 * (pad + dr)) * anim;
-        p.setColor(0xFFFFFFFF);
+        int thumb = 0xFFFFFFFF;
+        if (neutral && night) thumb = Ui.blend(0xFFFFFFFF, Theme.bg(getContext()), anim);
+        p.setColor(thumb);
         c.drawCircle(cx, h / 2f, dr, p);
     }
 }

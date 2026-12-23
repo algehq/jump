@@ -10,9 +10,10 @@ versioning).
 
 ### Added
 - Add-on platform foundation with a native Add-ons screen (Settings → Add-ons or
-  `jump://addons`): Installed and Store tabs, separate Extensions and Services lists,
-  provider-grouped store sections, detail sheets with endpoint/token copy actions, and
-  add GitHub or direct repository index URLs, refresh repositories, and
+  `jump://addons`) using a clean neutral, shadcn-inspired card and control style:
+  Installed and Store tabs, separate Extensions and Services lists, provider-grouped store
+  sections, detail sheets with endpoint/token copy actions, and add GitHub or direct
+  repository index URLs, refresh repositories, and
   install/update/enable/disable/uninstall add-ons.
 - Extension add-ons: ZIP packages with an `addon.json` manifest, content
   scripts and CSS injected into matching pages, SHA-256 verification and safe ZIP
