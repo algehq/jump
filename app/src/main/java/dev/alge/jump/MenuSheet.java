@@ -44,6 +44,8 @@ public final class MenuSheet {
     private final List<Integer> ids = new ArrayList<>();
     private final MenuActions.State state;
     private boolean showing;
+    private int padTop;
+    private int bottomInset = -1;
 
     public MenuSheet(Activity act, FrameLayout host, MenuActions.State state, Listener listener) {
         this.act = act;
@@ -68,7 +70,7 @@ public final class MenuSheet {
         sheet.setBackground(bg);
         sheet.setClickable(true);
 
-        int padTop = Ui.dp(act, 10);
+        padTop = Ui.dp(act, 10);
         sheet.setPadding(0, padTop, 0, 0);
 
         pager = new ViewPager2(act);
@@ -132,6 +134,14 @@ public final class MenuSheet {
 
     public View view() {
         return root;
+    }
+
+    /** Keeps the sheet's bottom row above a 3-button navigation bar. */
+    public void setBottomInset(int px) {
+        if (sheet == null) return;
+        if (bottomInset == px) return;
+        bottomInset = px;
+        sheet.setPadding(0, padTop, 0, Math.max(0, px));
     }
 
     public void show() {

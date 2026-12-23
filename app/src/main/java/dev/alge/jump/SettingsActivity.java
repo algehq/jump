@@ -49,6 +49,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
     private String currentId = "home";
     private String currentArg = null;
     private int statusBar = 0;
+    private int navBottom = 0;
     private boolean animating = false;
     private boolean finishing = false;
     private Object backToken;
@@ -103,6 +104,11 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         setContentView(container);
         container.setOnApplyWindowInsetsListener((v, insets) -> {
             statusBar = insets.getSystemWindowInsetTop();
+            int nb = Ui.navBlockInset(insets);
+            if (nb != navBottom) {
+                navBottom = nb;
+                if (pageRoot != null) pageRoot.setPadding(0, statusBar, 0, navBottom);
+            }
             return insets;
         });
         String start = getIntent().getStringExtra("page");
@@ -431,7 +437,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.bg(this));
         root.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.setPadding(0, statusBar, 0, 0);
+        root.setPadding(0, statusBar, 0, navBottom);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -591,7 +597,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.bg(this));
-        root.setPadding(0, statusBar, 0, 0);
+        root.setPadding(0, statusBar, 0, navBottom);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);

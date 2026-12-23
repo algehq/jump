@@ -153,7 +153,13 @@ theme. `CustomizeActivity` applies the same activity theme for its preview WebVi
 0 Sandwich (address top, nav bottom), 1 toolbar at top, 2 toolbar at bottom, 3 two-row
 toolbar. It also adjusts the WebView margins for status bar, navigation bar, IME and the
 bottom chrome, aligns the find bar, gives `TabPanel` the page-area top/bottom insets and
-gives `SearchOverlay` the status-bar and max(IME, navigation-bar) insets.
+gives `SearchOverlay` the status-bar and max(IME, navigation-bar) insets. Bottom-anchored
+rows, the page, the find bar and the Resources button are offset by the *tappable* part of
+the navigation bar (`WindowInsets.Type.tappableElement()`, exposed as `Ui.navBlockInset`),
+so 3-button navigation keeps the toolbar above the system buttons while gesture navigation
+keeps the edge-to-edge layout; `MenuSheet` gets the same bottom inset so its
+exit/collapse row stays reachable, and `SettingsActivity` pages, `CustomizeActivity` and
+`QrScanActivity` pad their bottom edge by the same inset.
 
 `applyTheme()` repaints the chrome/icons for the current palette. If the effective night
 mode changes while the activity is paused, `onResume()` recreates the activity so the WebView

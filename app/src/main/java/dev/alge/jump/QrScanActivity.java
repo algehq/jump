@@ -152,6 +152,15 @@ public class QrScanActivity extends ComponentActivity {
         tlp.bottomMargin = Ui.dp(this, 48);
         torchBtn.setOnClickListener(v -> toggleTorch());
         root.addView(torchBtn, tlp);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) torchBtn.getLayoutParams();
+            int mb = Ui.dp(QrScanActivity.this, 48) + Ui.navBlockInset(insets);
+            if (lp.bottomMargin != mb) {
+                lp.bottomMargin = mb;
+                torchBtn.setLayoutParams(lp);
+            }
+            return insets;
+        });
 
         setContentView(root);
         thread = new HandlerThread("jump-qr");

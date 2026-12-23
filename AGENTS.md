@@ -68,6 +68,11 @@ separately because R8 can break reflection/bridge paths.
 - Bottom menu dims the whole screen by 20% black; its dismissable area closes on tap.
   Opening the menu has no first-frame flash at its final position before it slides up.
 - Navbar buttons use the rounded-rectangle (24dp radius) ripple rather than an oval.
+- On phones with 3-button navigation the bottom toolbar sits above the system buttons
+  (rows are offset by the tappable navigation-bar inset, the page/find bar/Resources
+  button stay above the chrome, and the menu sheet, Settings pages, Customization tab
+  strip and QR torch stay reachable); gesture navigation phones keep the edge-to-edge
+  layout with the bar at the screen edge.
 - Top bar right action: scan on homepage, reload on other pages, stop-while-loading; tapping
   reload/stop works and the icon returns to reload/scan when done.
 - Searching from a non-home page: search panel matches the title bar (48dp row, 16sp text,

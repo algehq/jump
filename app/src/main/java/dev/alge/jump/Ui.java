@@ -208,6 +208,24 @@ public final class Ui {
         return id > 0 ? c.getResources().getDimensionPixelSize(id) : dp(c, 24);
     }
 
+    /**
+     * Bottom system-bar inset that intercepts taps: the navigation bar with 3-button
+     * navigation, zero with gesture navigation (which can be drawn behind).
+     */
+    public static int navBlockInset(WindowInsets insets) {
+        if (insets == null) return 0;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                android.graphics.Insets tap = insets.getInsets(WindowInsets.Type.tappableElement());
+                return Math.max(0, Math.min(bars.bottom, tap.bottom));
+            } catch (Throwable t) {
+                return 0;
+            }
+        }
+        return insets.getSystemWindowInsetBottom();
+    }
+
     public static int navBarHeight(Context c) {
         int id = c.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
         return id > 0 ? c.getResources().getDimensionPixelSize(id) : 0;

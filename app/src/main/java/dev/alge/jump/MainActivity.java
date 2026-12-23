@@ -116,6 +116,8 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     int statusBarInset = 0;
     int navInset = 0;
     int imeInset = 0;
+    /** Bottom navigation bar height that intercepts taps (0 on gesture navigation). */
+    int navBlockInset = 0;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private View customView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -939,10 +941,20 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             statusBarInset = i.top;
             navInset = i.bottom;
             imeInset = ime.bottom;
+            // Only the tappable part of the navigation bar (3-button navigation) forces the
+            // bottom chrome and the page above it; gesture navigation has no tappable region
+            // and keeps the edge-to-edge layout.
+            try {
+                android.graphics.Insets tap = insets.getInsets(WindowInsets.Type.tappableElement());
+                navBlockInset = Math.max(0, Math.min(navInset, tap.bottom));
+            } catch (Throwable t) {
+                navBlockInset = navInset;
+            }
         } else {
             statusBarInset = insets.getSystemWindowInsetTop();
             navInset = insets.getSystemWindowInsetBottom();
             imeInset = navInset;
+            navBlockInset = navInset;
         }
         layoutChrome();
     }
@@ -966,6 +978,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         boolean addressAtTop = mode != 2;
         int barH = Ui.dp(this, BAR_H);
         int sb = statusBarInset;
+        int nb = navBlockInset;
 
         int topChrome = 0, bottomChrome = 0;
         if (!fs) {
@@ -981,12 +994,12 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
                 topChrome = sb + barH;
                 FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) navBar.getLayoutParams();
                 nlp.gravity = Gravity.BOTTOM;
-                nlp.height = barH;
+                nlp.height = barH + nb;
                 nlp.topMargin = 0;
                 nlp.bottomMargin = 0;
-                navBar.setPadding(0, 0, 0, 0);
+                navBar.setPadding(0, 0, 0, nb);
                 navBar.setLayoutParams(nlp);
-                bottomChrome = barH;
+                bottomChrome = barH + nb;
             } else if (addressAtTop) {
                 topBar.setPadding(0, sb, 0, 0);
                 FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
@@ -1010,17 +1023,17 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
                 FrameLayout.LayoutParams nlp = (FrameLayout.LayoutParams) navBar.getLayoutParams();
                 nlp.gravity = Gravity.BOTTOM;
                 nlp.topMargin = 0;
-                nlp.height = barH;
-                navBar.setPadding(0, 0, 0, 0);
+                nlp.height = barH + nb;
+                navBar.setPadding(0, 0, 0, nb);
                 navBar.setLayoutParams(nlp);
                 FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) topBar.getLayoutParams();
                 tlp.gravity = Gravity.BOTTOM;
                 tlp.height = barH;
                 tlp.topMargin = 0;
-                tlp.bottomMargin = barH;
+                tlp.bottomMargin = barH + nb;
                 topBar.setPadding(0, 0, 0, 0);
                 topBar.setLayoutParams(tlp);
-                bottomChrome = barH * 2;
+                bottomChrome = barH * 2 + nb;
             }
             topBar.setVisibility(View.VISIBLE);
             navBar.setVisibility(View.VISIBLE);
@@ -1028,13 +1041,13 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             if (frac > 0f) {
                 if (mode == 0) {
                     topBar.setTranslationY(-(sb + barH) * frac);
-                    navBar.setTranslationY(barH * frac);
+                    navBar.setTranslationY((barH + nb) * frac);
                 } else if (mode == 1 || mode == 3) {
                     topBar.setTranslationY(-(sb + barH) * frac);
                     navBar.setTranslationY(-(sb + 2 * barH) * frac);
                 } else {
-                    topBar.setTranslationY((2 * barH) * frac);
-                    navBar.setTranslationY(barH * frac);
+                    topBar.setTranslationY((2 * barH + nb) * frac);
+                    navBar.setTranslationY((barH + nb) * frac);
                 }
                 boolean topHasStatus = topChrome > 0;
                 int topBars = topHasStatus ? Math.max(0, topChrome - sb) : 0;
@@ -1061,10 +1074,11 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             bottomChrome = 0;
         }
 
-        int ime = Math.max(0, imeInset - (fs ? 0 : 0));
+        int ime = Math.max(0, imeInset - nb);
+        int contentBottom = Math.max(bottomChrome, nb) + ime;
         FrameLayout.LayoutParams wlp = (FrameLayout.LayoutParams) webContainer.getLayoutParams();
         wlp.topMargin = topChrome;
-        wlp.bottomMargin = bottomChrome + ime;
+        wlp.bottomMargin = contentBottom;
         webContainer.setLayoutParams(wlp);
 
         FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) progressBar.getLayoutParams();
@@ -1075,19 +1089,22 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) findBar.getLayoutParams();
         flp.gravity = Gravity.BOTTOM;
         flp.height = barH;
-        flp.bottomMargin = bottomChrome + ime + Ui.dp(this, 0);
+        flp.bottomMargin = contentBottom;
         findBar.setLayoutParams(flp);
 
         if (sniffButton != null) {
             FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) sniffButton.getLayoutParams();
             slp.gravity = Gravity.BOTTOM | Gravity.END;
             slp.rightMargin = Ui.dp(this, 16);
-            slp.bottomMargin = bottomChrome + ime + Ui.dp(this, 16);
+            slp.bottomMargin = contentBottom + Ui.dp(this, 16);
             sniffButton.setLayoutParams(slp);
         }
 
         if (tabPanel != null) {
             tabPanel.setInsets(topChrome, bottomChrome);
+        }
+        if (menuSheet != null) {
+            menuSheet.setBottomInset(fs ? 0 : nb);
         }
         if (searchOverlay != null) {
             searchOverlay.setInsets(statusBarInset, Math.max(imeInset, navInset));

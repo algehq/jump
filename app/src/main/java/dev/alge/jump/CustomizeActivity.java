@@ -31,6 +31,7 @@ public class CustomizeActivity extends ComponentActivity {
     private WebView preview;
     private LinearLayout root;
     private int statusBar;
+    private int navBottom;
     private final String[] tabs = {"Logo", "Search bar", "Background", "Favorites", "Advanced"};
     private final TextView[] tabViews = new TextView[5];
     private int currentTab = 0;
@@ -92,7 +93,7 @@ public class CustomizeActivity extends ComponentActivity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.bg(this));
-        root.setPadding(0, statusBar, 0, 0);
+        root.setPadding(0, statusBar, 0, navBottom);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -185,11 +186,19 @@ public class CustomizeActivity extends ComponentActivity {
             strip.addView(tv);
         }
         root.addView(strip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 54)));
-        root.setPadding(0, statusBar, 0, 0);
+        root.setPadding(0, statusBar, 0, navBottom);
         SwipeBackFrame swipeRoot = new SwipeBackFrame(this);
         swipeRoot.addView(root, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         swipeRoot.setListener(swipeListener);
+        swipeRoot.setOnApplyWindowInsetsListener((v, insets) -> {
+            int nb = Ui.navBlockInset(insets);
+            if (nb != navBottom) {
+                navBottom = nb;
+                root.setPadding(0, statusBar, 0, navBottom);
+            }
+            return insets;
+        });
         setContentView(swipeRoot);
         updateTabs();
         reloadPreview();

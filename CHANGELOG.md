@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.3] — 2026-12-23
+
+### Fixed
+- The bottom toolbar no longer sits underneath the system navigation bar on phones that
+  use 3-button navigation. The address and navigation rows, the page, find bar and
+  Resources button are offset by the tappable part of the navigation bar, and the menu
+  sheet, Settings pages, Customization tab strip and QR torch button stay reachable above
+  it. Gesture-navigation phones keep the edge-to-edge layout.
+
 ## [0.14.2] — 2026-12-23
 
 ### Changed
