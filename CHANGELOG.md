@@ -9,14 +9,16 @@ versioning).
 ## [0.11.0] — 2026-12-22
 
 ### Added
-- Add-on platform foundation with an add-on store at `jump://addons` (also reachable from
-  Settings): add GitHub or direct repository index URLs, refresh repositories, and
+- Add-on platform foundation with a native Add-ons screen (Settings → Add-ons or
+  `jump://addons`): Installed and Store tabs, separate Extensions and Services lists,
+  provider-grouped store sections, detail sheets with endpoint/token copy actions, and
+  add GitHub or direct repository index URLs, refresh repositories, and
   install/update/enable/disable/uninstall add-ons.
 - Extension add-ons: ZIP packages with an `addon.json` manifest, content
   scripts and CSS injected into matching pages, SHA-256 verification and safe ZIP
   extraction.
 - Service add-ons: APK packages bound over AIDL, with signer pinning, a
-  `browser.control` permission and lifecycle state shown in the Add-ons page.
+  `browser.control` permission and lifecycle state shown in the Add-ons screen.
 - Sample browser extension (`addons/sample-extension`) that adds a small floating page
   badge with a page-info panel.
 - MCP Server service add-on (`addons/mcp-server`) that exposes a localhost-only Streamable
@@ -25,7 +27,7 @@ versioning).
 - `ADDON_PLAN.md` documenting the add-on architecture and repository format.
 
 ### Fixed
-- Enabling extension or service add-ons from the Add-ons page now persists instead of
+- Enabling extension or service add-ons from the Add-ons screen now persists instead of
   leaving them disabled.
 - Bound service add-ons stay responsive while Jump is open on OEM builds that freeze
   background processes.

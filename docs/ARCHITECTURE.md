@@ -80,11 +80,14 @@ manifest style; see `ADDON_PLAN.md` for the full spec.
   `click`, `type`, `eval`). The reference MCP add-on binds this service and serves a
   localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a per-start bearer token,
   exposing the same operations as MCP tools.
-- **Store/UI**: `InternalPages` renders `jump://addons` from cached repo indexes and the
-  `addons`/`addon_repos` tables; bridge actions (`addon-*` in `Features.onInternalAction`)
-  trigger native input/confirmation dialogs and `AddonManager` operations. The page
-  reloads through `AddonManager.Listener` when state changes. Network fetches happen only
-  on Add repository, Refresh, and Install actions.
+- **Store/UI**: `AddonsActivity` is a native screen opened from Settings -> Add-ons or
+  `jump://addons` (the browser internal page was removed). It has Installed and Store tabs:
+  Installed separates Extensions and Services in a segmented list with enable switches,
+  status lines and detail bottom sheets; Store groups add-ons by repository/provider and
+  offers install/update actions. Add repository / Remove repository / Refresh use native
+  `Dialogs.build` inputs/confirmations and `AddonManager`. The activity rebuilds through
+  `AddonManager.Listener` when state changes. Network fetches happen only on Add
+  repository, Refresh, and Install actions.
 
 ## Activity and chrome
 

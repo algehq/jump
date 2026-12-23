@@ -79,7 +79,7 @@ import java.util.concurrent.Executors;
  * the JS bridge used by generated pages.
  */
 public class MainActivity extends FragmentActivity implements BrowserTab.Host, MenuSheet.Listener,
-        TabPanel.Listener, SearchOverlay.Listener, Downloader.Listener, AddonManager.Listener {
+        TabPanel.Listener, SearchOverlay.Listener, Downloader.Listener {
 
     // ---- sizes (dp) ---------------------------------------------------------------------
     public static final int BAR_H = 48;
@@ -147,18 +147,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
 
-    private final Runnable refreshAddonsRunnable = () -> {
-        if (destroyed) return;
-        BrowserTab t = currentTab();
-        if (t != null && InternalPages.isPageUrl(t.url, "addons") && !t.loading) t.reload();
-    };
-
-    @Override
-    public void onAddonsChanged() {
-        ui.removeCallbacks(refreshAddonsRunnable);
-        ui.postDelayed(refreshAddonsRunnable, 120);
-    }
-
     private final Runnable flushBlockedRunnable = () -> {
         int n;
         synchronized (blockedLock) {
@@ -210,7 +198,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         buildUi();
         Downloader.get(this).setListener(this);
         Downloader.get(this).registerReceiver();
-        AddonManager.get(this).addListener(this);
         getOnBackPressedDispatcher().addCallback(this, backCallback);
 
         if (savedInstanceState != null && savedInstanceState.containsKey("tabs_normal")) {
@@ -351,8 +338,6 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             titlePopup = null;
         }
         Downloader.get(this).setListener(null);
-        AddonManager.get(this).removeListener(this);
-        ui.removeCallbacks(refreshAddonsRunnable);
         cancelToolbarAnimator();
         if (searchOverlay != null) searchOverlay.release();
         for (BrowserTab t : normalTabs) t.destroy();
@@ -454,6 +439,12 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
             Uri data = intent.getData();
             if (data == null) return false;
             String url = data.toString();
+            if (InternalPages.isPageUrl(url, "addons") || url.startsWith("jump://addons")
+                    || url.startsWith("v://addons")) {
+                if (normalTabs.isEmpty() && incogTabs.isEmpty()) newTab("about:home", false, true);
+                startAddons(this);
+                return true;
+            }
             if (url.startsWith("jump://search")) {
                 String q = data.getQueryParameter("q");
                 if (q != null) loadOrSearch(q, true);
@@ -2494,6 +2485,11 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
 
     public static void startCustomize(Activity a) {
         a.startActivity(new Intent(a, CustomizeActivity.class));
+        a.overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+    }
+
+    public static void startAddons(Activity a) {
+        a.startActivity(new Intent(a, AddonsActivity.class));
         a.overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
     }
 

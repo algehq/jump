@@ -185,13 +185,17 @@ separately because R8 can break reflection/bridge paths.
   (manual new tab, target=_blank/window.open, internal pages), back from the new tab with
   no page history closes the new tab and returns to the originating tab; otherwise
   double-back exits.
-- Settings -> Add-ons opens `jump://addons`; adding a `repo.json` repository lists add-ons;
-  install/update/enable/disable/uninstall work for extension and service add-ons.
+- Settings -> Add-ons and `jump://addons` open the native Add-ons screen (no WebView page):
+  Installed and Store tabs, Installed splits Extensions and Services in a segmented list
+  with switches/status lines and detail sheets, Store groups add-ons by repository/provider
+  and supports add/remove/refresh repository plus install/update/uninstall; detail sheets
+  copy service endpoint/token. Adding a `repo.json` repository lists add-ons.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
   pages, toggling it off stops injection on reload, and uninstalling removes its files.
 - MCP add-on (`addons/mcp-server`) installs through the store/Android installer, shows its
-  endpoint and token on the Add-ons page, rejects unauthenticated requests, and supports
-  MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling stops it.
+  endpoint and token in the service detail sheet, rejects unauthenticated requests, and
+  supports MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling
+  stops it.
 - Release APK installs, launches and bridge actions still work.
 
 ## Engineering constraints
@@ -247,8 +251,8 @@ separately because R8 can break reflection/bridge paths.
   consistent. Do not use platform `AlertDialog` or custom nested ScrollViews.
 - New internal pages: add a `serve()` case and handle bridge actions in `MainActivity`
   (`handleBridge`) and `InternalPages.handleSpecial`; use the shared `page()` stylesheet and
-  `HtmlIcons`. Add-on store actions go through `Features.onInternalAction` (`addon-*`
-  kinds) and `AddonManager`.
+  `HtmlIcons`. Add-on management lives in the native `AddonsActivity` (no WebView page);
+  use `AddonManager` and `Dialogs.build` for inputs, confirmations and detail sheets.
 - Add-on changes: update the extension manifest/repo parser (`AddonManifest`, `AddonRepo`),
   `AddonManager` lifecycle/security checks, `addon-api` AIDL contracts and the reference
   add-ons under `addons/` together; keep `scripts/package-addon-repo.sh` working.

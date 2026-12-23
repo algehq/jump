@@ -325,6 +325,10 @@ public final class BrowserTab {
 
     public void load(String target) {
         if (target == null || target.isEmpty()) target = "about:home";
+        if (InternalPages.isPageUrl(target, "addons")) {
+            host.onInternalAction(this, "jump://addons", null);
+            return;
+        }
         if ((target.startsWith("jump://") || target.startsWith("v://"))
                 && !target.equals("jump://home") && !target.equals("v://home")
                 && !InternalPages.isInternalUrl(target) && !InternalPages.handles(target)) {

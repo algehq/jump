@@ -195,18 +195,21 @@ Validation:
 
 ## Store and management UI
 
-- Settings -> **Add-ons** opens the internal page `jump://addons` (native confirmation
-  dialogs and clipboard actions via the existing bridge).
-- The page shows:
-  - Repositories with Add repository / Refresh / Remove.
-  - Available add-ons from cached repository indexes with Install / Update.
-  - Installed add-ons with type, version, enable/disable, state/details, Uninstall.
+- Settings -> **Add-ons** and `jump://addons` open the native `AddonsActivity` screen
+  (no WebView page).
+- The screen has Installed and Store tabs:
+  - **Installed** separates **Extensions** and **Services** in a segmented list with
+    enable/disable switches, status lines and native detail sheets (endpoint/token copy,
+    update, uninstall).
+  - **Store** groups available add-ons by repository/provider with Install/Update actions;
+    repositories can be added, refreshed and removed from native dialogs.
 - Store fetches happen only on user action (Add repository, Refresh, Install). No periodic
   or background polling.
 - Service add-on installation downloads and verifies the APK, then opens Android's package
-  installer. After returning, the Add-ons page reconciles installed packages, verifies the
-  signer, marks the add-on installed/enabled, and binds the service.
-- Extension installation extracts and registers the add-on, then reloads the page.
+  installer. After returning, the Add-ons screen reconciles installed packages, verifies
+  the signer, marks the add-on installed/enabled, and binds the service.
+- Extension installation extracts and registers the add-on; the installed list updates
+  through the `AddonManager` listener.
 
 ## v1: Simple browser extension + MCP server add-on
 
@@ -239,7 +242,7 @@ v1 implements the shared foundation plus these two concrete add-ons:
      - `browser_eval` (JavaScript expression)
    - Host `BrowserControlService` (AIDL `IJumpBrowserControl.execute(commandJson)`) protected
      by the `browser.control` permission and enabled add-on record.
-   - Host Add-ons page displays endpoint URL and token with Copy actions.
+   - Host Add-ons detail sheet displays endpoint URL and token with Copy actions.
    - MCP server binds loopback only and stays active while the add-on is enabled and Jump
      is running; disabling/unbinding stops the server.
 
@@ -273,7 +276,8 @@ Not in v1 (planned next):
   extension extraction, service APK install/reconcile, binding, extension injection).
 
 ### Phase 1 — Store UI (v1)
-- `jump://addons` internal page, Settings row, bridge actions.
+- Native `AddonsActivity` screen (Installed/Store tabs, Extensions/Services lists,
+  provider-grouped store), Settings row and `jump://addons` routing.
 - Repo add/refresh/remove, install/update/toggle/uninstall, service state display/copy.
 - `scripts/package-addon-repo.sh` to build a local repo from the sample extension and MCP
   add-on APK.

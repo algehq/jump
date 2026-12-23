@@ -62,12 +62,15 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Per-site controls for desktop mode, JavaScript, ad blocking, images, and cookies.
 - Internal pages are generated locally and addressed with `jump://` URLs:
   `jump://bookmarks`, `jump://history`, `jump://downloads`, `jump://saved`,
-  `jump://resources`, `jump://log`, `jump://source`, and `jump://addons`.
+  `jump://resources`, `jump://log`, and `jump://source`. `jump://addons` opens the native
+  Add-ons screen.
 
 ### Add-ons
 
-- Add-on store at `jump://addons` (also reachable from Settings -> Add-ons): add GitHub
-  repository URLs or direct `repo.json` index URLs, refresh repositories on demand, and
+- Native Add-ons screen (Settings -> Add-ons or `jump://addons`) with Installed and Store
+  tabs: Installed separates Extensions and Services lists with enable switches and detail
+  sheets, while Store groups add-ons by repository/provider. Add GitHub repository URLs or
+  direct `repo.json` index URLs, refresh repositories on demand, and
   install/update/enable/disable/uninstall add-ons. Repository and install network calls
   happen only on explicit user actions.
 - Extension add-ons are ZIP packages with an `addon.json` manifest, content scripts and CSS
@@ -76,8 +79,8 @@ Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - Service add-ons are APK packages bound over AIDL with signer pinning and declared
   permissions. `addons/mcp-server` is a reference MCP add-on that exposes a localhost-only
   Streamable HTTP MCP endpoint with bearer-token auth and browser tools (tabs, navigation,
-  page reading, click, type, evaluate). The Add-ons page shows the endpoint and token with
-  copy actions.
+  page reading, click, type, evaluate). The service add-on detail sheet shows the endpoint
+  and token with copy actions.
 - See [ADDON_PLAN.md](ADDON_PLAN.md) for the full architecture, repository format, security
   model and roadmap.
 

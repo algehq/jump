@@ -457,17 +457,7 @@ public class SettingsActivity extends FragmentActivity {
     }
 
     private void openAddons() {
-        MainActivity m = MainActivity.current();
-        if (m != null) {
-            finishSlide();
-            m.openInternalPage("jump://addons");
-            return;
-        }
-        Intent i = new Intent(this, MainActivity.class);
-        i.setAction(Intent.ACTION_VIEW);
-        i.setData(Uri.parse("jump://addons"));
-        startActivity(i);
-        finishSlide();
+        MainActivity.startAddons(this);
     }
 
     private void openFromSearch(String page, String label) {
