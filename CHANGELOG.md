@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.2] — 2026-12-23
+
+### Changed
+- Updated project repository links, About → GitHub and add-on repository metadata to
+  the new `algehq/jump` organization.
+
 ## [0.14.1] — 2026-12-23
 
 ### Fixed
@@ -490,6 +496,6 @@ Initial ground-up release of Jump Browser (`dev.alge.jump`), versioned independe
   body for long content, circular toggle indicators and accent text buttons.
 - Search overlay and internal pages use the monochrome palette without brand-coloured
   badges or tiles; favorite fallbacks use muted deterministic pastel colours.
-- About page links only to the project's GitHub (`github.com/mhs003`); third-party contact
+- About page links only to the project's GitHub (`github.com/algehq`); third-party contact
   rows removed and licenses updated.
 - Added `README.md`, `docs/ARCHITECTURE.md`, `AGENTS.md` and this changelog.

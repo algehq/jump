@@ -1028,7 +1028,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
             Dialogs.alert(this, "Debugging info", "App: Jump " + JumpApp.VERSION + " (dev.alge.jump)\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
                     + "\nWebView UA: " + ua + "\nPackage: " + getPackageName());
         }));
-        list.addView(row(0, "GitHub", "github.com/mhs003/jump", () -> openUrl("https://github.com/mhs003/jump")));
+        list.addView(row(0, "GitHub", "github.com/algehq/jump", () -> openUrl("https://github.com/algehq/jump")));
         list.addView(row(0, "Terms of use", null, () -> Dialogs.alert(this, "Terms of use", "Jump is a web browser. You are responsible for the content you access and for complying with the laws that apply to you. The software is provided as-is, without warranty of any kind.")));
         list.addView(row(0, "Privacy policy", null, () -> Dialogs.alert(this, "Privacy policy", "Jump does not collect analytics or telemetry. Browsing history, bookmarks, downloads and settings stay on this device. Network requests are made only to the sites you visit, your chosen search engine, and the translation service when you explicitly use Translate.")));
         list.addView(row(0, "Open source licenses", null, () -> Dialogs.alert(this, "Open source licenses", "Jump Browser is licensed under the GNU General Public License v3.0 or later (see LICENSE in the source repository).\n\nAndroidX Core, Activity, RecyclerView, ViewPager2 and WebKit (Apache License 2.0).\nZXing core (Apache License 2.0).\n\nJump's browser engine is the system Android WebView.")));

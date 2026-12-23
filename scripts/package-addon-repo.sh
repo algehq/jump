@@ -56,7 +56,7 @@ for ext_name in ["sample-extension"]:
         "type": "extension",
         "description": manifest.get("description", ""),
         "icon": manifest.get("icon", ""),
-        "source": f"https://github.com/mhs003/jump/tree/master/addons/{ext_name}",
+        "source": f"https://github.com/algehq/jump/tree/master/addons/{ext_name}",
         "permissions": manifest.get("permissions", []),
         "versions": [
             {
@@ -82,7 +82,7 @@ addons.append({
     "type": "service",
     "description": "Run user scripts on matching pages.",
     "icon": "source",
-    "source": "https://github.com/mhs003/jump/tree/master/addons/scripts",
+    "source": "https://github.com/algehq/jump/tree/master/addons/scripts",
     "permissions": ["page.scripts"],
     "versions": [
         {
@@ -106,7 +106,7 @@ addons.append({
     "name": "MCP Server",
     "type": "service",
     "description": "Localhost MCP server that lets an AI agent control Jump Browser.",
-    "source": "https://github.com/mhs003/jump/tree/master/addons/mcp-server",
+    "source": "https://github.com/algehq/jump/tree/master/addons/mcp-server",
     "permissions": ["browser.control"],
     "versions": [
         {
@@ -126,7 +126,7 @@ addons.append({
 repo = {
     "schema": 1,
     "name": "Jump Add-ons",
-    "homepage": "https://github.com/mhs003/jump",
+    "homepage": "https://github.com/algehq/jump",
     "addons": addons,
 }
 (out / "repo.json").write_text(json.dumps(repo, indent=2) + "\n")

@@ -7,8 +7,8 @@
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 700 KB" src="https://img.shields.io/badge/APK-%3C%20700%20KB-E63B12?style=flat-square">
     <img alt="Version 0.13.0" src="https://img.shields.io/badge/version-0.13.0-111214?style=flat-square">
-    <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
-    <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
+    <img alt="CI" src="https://github.com/algehq/jump/actions/workflows/ci.yml/badge.svg?branch=master">
+    <img alt="Release" src="https://github.com/algehq/jump/actions/workflows/release.yml/badge.svg">
   </p>
 </div>
 
