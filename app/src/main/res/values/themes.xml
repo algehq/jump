@@ -30,6 +30,16 @@
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 
+    <style name="Theme.Jump.Translucent" parent="@style/Theme.Jump">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Jump.Light.Translucent" parent="@style/Theme.Jump.Light">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
     <style name="Anim.Jump.Dialog" parent="@android:style/Animation.Dialog">
         <item name="android:windowEnterAnimation">@anim/dialog_in</item>
         <item name="android:windowExitAnimation">@anim/dialog_out</item>

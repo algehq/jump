@@ -44,12 +44,14 @@ import java.util.function.IntConsumer;
 
 /** Settings: category home with search + all sub pages with slide transitions. */
 public class SettingsActivity extends FragmentActivity {
-    private FrameLayout container;
+    private SwipeBackFrame container;
     private LinearLayout pageRoot;
     private String currentId = "home";
     private String currentArg = null;
     private int statusBar = 0;
     private boolean animating = false;
+    private Object backToken;
+    private android.app.Activity belowActivity;
 
     private Prefs p;
 
@@ -83,13 +85,15 @@ public class SettingsActivity extends FragmentActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        Theme.applyActivityTheme(this);
+        Theme.applyTranslucentActivityTheme(this);
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
+        Theme.makeWindowTranslucent(this);
         p = Prefs.get(this);
+        belowActivity = PageTransitions.takeBelow();
         statusBar = Ui.statusBarHeight(this);
-        container = new FrameLayout(this);
-        container.setBackgroundColor(Theme.bg(this));
+        container = new SwipeBackFrame(this);
+        container.setListener(swipeListener);
         setContentView(container);
         container.setOnApplyWindowInsetsListener((v, insets) -> {
             statusBar = insets.getSystemWindowInsetTop();
@@ -103,17 +107,179 @@ public class SettingsActivity extends FragmentActivity {
         } else {
             openPage("home", null, false);
         }
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (!goBack()) finishSlide();
-            }
-        });
+        if (Build.VERSION.SDK_INT < 34) {
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    if (!goBack()) finishSlide();
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT >= 34 && backToken == null) {
+            backToken = BackSwipe.register(this, new BackSwipe.Target() {
+                @Override
+                public boolean canSwipeBack() {
+                    return swipeListener.canSwipeBack();
+                }
+
+                @Override
+                public void onSwipeStart() {
+                    swipeListener.onSwipeBackStart();
+                }
+
+                @Override
+                public void onSwipeProgress(float progress) {
+                    swipeListener.onSwipeBackProgress(progress);
+                }
+
+                @Override
+                public void onSwipeCancel() {
+                    swipeListener.onSwipeBackCancel();
+                }
+
+                @Override
+                public void onSwipeComplete() {
+                    swipeListener.onSwipeBackComplete();
+                }
+
+                @Override
+                public void onBack() {
+                    if (!goBack()) finishSlide();
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (backToken != null) {
+            BackSwipe.unregister(this, backToken);
+            backToken = null;
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (backToken != null) {
+            BackSwipe.unregister(this, backToken);
+            backToken = null;
+        }
+        super.onDestroy();
     }
 
     public void finishSlide() {
+        PageTransitions.animateBelow(belowActivity, 1f, 220);
         finish();
-        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
+        overridePendingTransition(R.anim.stay, R.anim.slide_out_right);
+    }
+
+    private final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
+        @Override
+        public boolean canSwipeBack() {
+            return !animating && pageRoot != null;
+        }
+
+        @Override
+        public void onSwipeBackStart() {
+            animating = true;
+            if (pageRoot != null) pageRoot.animate().cancel();
+            View below = belowView();
+            if (below != null) below.animate().cancel();
+            if (stack.size() <= 1) PageTransitions.cancelBelowAnimation(belowActivity);
+        }
+
+        @Override
+        public void onSwipeBackProgress(float progress) {
+            if (pageRoot == null) return;
+            int w = Ui.screenWidth(SettingsActivity.this);
+            pageRoot.setTranslationX(progress * w);
+            if (stack.size() > 1) {
+                View below = belowView();
+                if (below != null) {
+                    below.setTranslationX(-0.3f * w * (1f - progress));
+                    below.setAlpha(0.6f + 0.4f * progress);
+                }
+            } else {
+                PageTransitions.setBelow(belowActivity, progress);
+            }
+        }
+
+        @Override
+        public void onSwipeBackCancel() {
+            final int w = Ui.screenWidth(SettingsActivity.this);
+            final View top = pageRoot;
+            if (top == null) {
+                animating = false;
+                return;
+            }
+            top.animate().translationX(0f).setDuration(180)
+                    .setInterpolator(new DecelerateInterpolator(1.4f))
+                    .withEndAction(() -> animating = false).start();
+            if (stack.size() > 1) {
+                final View below = belowView();
+                if (below != null) {
+                    below.animate().translationX(-0.3f * w).alpha(0.6f).setDuration(180)
+                            .setInterpolator(new DecelerateInterpolator(1.4f)).start();
+                }
+            } else {
+                PageTransitions.animateBelow(belowActivity, 0f, 180);
+            }
+        }
+
+        @Override
+        public void onSwipeBackComplete() {
+            final int w = Ui.screenWidth(SettingsActivity.this);
+            final View top = pageRoot;
+            if (top == null) {
+                animating = false;
+                return;
+            }
+            if (stack.size() > 1) {
+                final View below = belowView();
+                if (below != null) {
+                    top.animate().translationX(w).setDuration(180)
+                            .setInterpolator(new AccelerateInterpolator(1.3f))
+                            .withEndAction(() -> {
+                                container.removeView(top);
+                                pageRoot = (LinearLayout) below;
+                                below.setTranslationX(0f);
+                                below.setAlpha(1f);
+                                stack.remove(stack.size() - 1);
+                                currentId = stack.isEmpty() ? "home" : stack.get(stack.size() - 1);
+                                currentArg = null;
+                                updateContainerBackground();
+                                animating = false;
+                            }).start();
+                    below.animate().translationX(0f).alpha(1f).setDuration(180)
+                            .setInterpolator(new DecelerateInterpolator(1.4f)).start();
+                    return;
+                }
+            }
+            PageTransitions.animateBelow(belowActivity, 1f, 180);
+            top.animate().translationX(w).setDuration(180)
+                    .setInterpolator(new AccelerateInterpolator(1.3f))
+                    .withEndAction(() -> {
+                        animating = false;
+                        finish();
+                        overridePendingTransition(0, 0);
+                    }).start();
+        }
+    };
+
+    private View belowView() {
+        if (container == null || container.getChildCount() < 2) return null;
+        return container.getChildAt(container.getChildCount() - 2);
+    }
+
+    private void updateContainerBackground() {
+        if (container == null) return;
+        container.setBackgroundColor(stack.size() > 1 ? Theme.bg(this) : 0x00000000);
     }
 
     private final List<String> stack = new ArrayList<>();
@@ -136,12 +302,15 @@ public class SettingsActivity extends FragmentActivity {
             currentArg = arg;
             stack.clear();
             stack.add(id);
+            updateContainerBackground();
+            animating = false;
             return;
         }
         final View old = pageRoot;
         currentId = id;
         currentArg = arg;
         stack.add(id);
+        updateContainerBackground();
         pageRoot = page;
         container.addView(page);
         int w = Ui.screenWidth(this);
@@ -154,6 +323,7 @@ public class SettingsActivity extends FragmentActivity {
 
     private void popPage() {
         if (stack.size() <= 1) return;
+        animating = true;
         int w = Ui.screenWidth(this);
         if (container.getChildCount() < 2) {
             stack.remove(stack.size() - 1);
@@ -169,6 +339,8 @@ public class SettingsActivity extends FragmentActivity {
                     .withEndAction(() -> {
                         container.removeAllViews();
                         container.addView(pageRoot);
+                        updateContainerBackground();
+                        animating = false;
                     }).start();
             return;
         }
@@ -181,6 +353,8 @@ public class SettingsActivity extends FragmentActivity {
                     pageRoot = (LinearLayout) container.getChildAt(container.getChildCount() - 1);
                     below.setAlpha(1f);
                     below.setTranslationX(0);
+                    updateContainerBackground();
+                    animating = false;
                 }).start();
         stack.remove(stack.size() - 1);
         currentId = stack.isEmpty() ? "home" : stack.get(stack.size() - 1);
@@ -193,6 +367,8 @@ public class SettingsActivity extends FragmentActivity {
         container.removeAllViews();
         container.addView(fresh);
         pageRoot = fresh;
+        updateContainerBackground();
+        animating = false;
     }
 
     // ---- page scaffold ------------------------------------------------------------------

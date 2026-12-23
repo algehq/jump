@@ -9,6 +9,11 @@ versioning).
 ## [0.11.0] — 2026-12-23
 
 ### Added
+- Interactive swipe-right back gesture from anywhere on the screen on Settings pages,
+  Customization, Add-ons and dialogs/sheets: the page or dialog follows the finger,
+  reveals the previous page or browser behind it with the same shift-and-fade depth
+  transition as nested Settings pages, snaps back when released early, and completes the
+  back navigation when dragged past the threshold.
 - Add-on platform foundation with a native Add-ons screen (Settings → Add-ons or
   `jump://addons`) matching Jump's flat Via-style lists: Installed and Store tabs,
   separate Extensions and Services lists, provider-grouped store sections, detail sheets

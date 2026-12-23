@@ -10,6 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -18,6 +19,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -412,40 +415,117 @@ public final class Dialogs {
                 panel.addView(btns, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
 
-            FrameLayout root = new FrameLayout(act);
+            final SwipeBackFrame root = new SwipeBackFrame(act);
+            root.setSwipeDistance(Ui.screenWidth(act));
             if (sheet) {
                 FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
                 root.addView(panel, plp);
             } else {
-                FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+                int sw = Ui.screenWidth(act), sh = Ui.screenHeight(act);
+                int dialogWidth = Math.min(sw, sh) - Ui.dp(act, 72);
+                if (sw > sh) dialogWidth = Math.min(dialogWidth, Ui.dp(act, 300));
+                dialogWidth = Math.max(dialogWidth, Ui.dp(act, 220));
+                FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
                 root.addView(panel, plp);
             }
+            final boolean[] dismissing = {false};
+            final boolean[] animating = {false};
+            final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
+                @Override
+                public boolean canSwipeBack() {
+                    return d.isShowing() && !dismissing[0] && !animating[0];
+                }
+
+                @Override
+                public void onSwipeBackStart() {
+                    panel.animate().cancel();
+                }
+
+                @Override
+                public void onSwipeBackProgress(float progress) {
+                    panel.setTranslationX(progress * Ui.screenWidth(act));
+                }
+
+                @Override
+                public void onSwipeBackCancel() {
+                    animating[0] = true;
+                    panel.animate().translationX(0f).setDuration(180)
+                            .setInterpolator(new DecelerateInterpolator())
+                            .withEndAction(() -> animating[0] = false).start();
+                }
+
+                @Override
+                public void onSwipeBackComplete() {
+                    animating[0] = true;
+                    dismissing[0] = true;
+                    panel.animate().translationX(Ui.screenWidth(act)).setDuration(160)
+                            .setInterpolator(new AccelerateInterpolator(1.3f))
+                            .withEndAction(() -> {
+                                animating[0] = false;
+                                d.dismiss();
+                            }).start();
+                }
+            };
+            root.setListener(swipeListener);
+            root.setOnClickListener(v -> {
+                if (cancelable && !dismissing[0] && !animating[0]) d.cancel();
+            });
 
             d.setContentView(root);
             Window w = d.getWindow();
             if (w != null) {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                if (sheet) {
-                    w.setGravity(Gravity.BOTTOM);
-                    w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    w.setWindowAnimations(R.style.Anim_Jump_Sheet);
-                } else {
-                    w.setGravity(Gravity.CENTER);
-                    int sw = Ui.screenWidth(act), sh = Ui.screenHeight(act);
-                    int width = Math.min(sw, sh) - Ui.dp(act, 72);
-                    if (sw > sh) width = Math.min(width, Ui.dp(act, 300));
-                    width = Math.max(width, Ui.dp(act, 220));
-                    w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    w.setWindowAnimations(R.style.Anim_Jump_Dialog);
-                }
+                w.setGravity(Gravity.TOP | Gravity.START);
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                w.setWindowAnimations(sheet ? R.style.Anim_Jump_Sheet : R.style.Anim_Jump_Dialog);
                 w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 WindowManager.LayoutParams lp = w.getAttributes();
                 lp.dimAmount = sheet ? 0.35f : 0.2f;
                 w.setAttributes(lp);
             }
-            d.setCanceledOnTouchOutside(cancelable);
+            d.setCanceledOnTouchOutside(false);
             d.setCancelable(cancelable);
             d.show();
+            if (Build.VERSION.SDK_INT >= 34) {
+                final Object[] backToken = new Object[1];
+                backToken[0] = BackSwipe.register(d, new BackSwipe.Target() {
+                    @Override
+                    public boolean canSwipeBack() {
+                        return swipeListener.canSwipeBack();
+                    }
+
+                    @Override
+                    public void onSwipeStart() {
+                        swipeListener.onSwipeBackStart();
+                    }
+
+                    @Override
+                    public void onSwipeProgress(float progress) {
+                        swipeListener.onSwipeBackProgress(progress);
+                    }
+
+                    @Override
+                    public void onSwipeCancel() {
+                        swipeListener.onSwipeBackCancel();
+                    }
+
+                    @Override
+                    public void onSwipeComplete() {
+                        swipeListener.onSwipeBackComplete();
+                    }
+
+                    @Override
+                    public void onBack() {
+                        if (cancelable) d.cancel();
+                    }
+                });
+                d.setOnDismissListener(dialog -> {
+                    if (backToken[0] != null) {
+                        BackSwipe.unregister(d, backToken[0]);
+                        backToken[0] = null;
+                    }
+                });
+            }
             if (editRef[0] != null) {
                 editRef[0].requestFocus();
                 if (w != null) w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);

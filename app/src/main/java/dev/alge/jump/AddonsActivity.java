@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -13,6 +14,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -49,9 +52,13 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     private boolean firstResume = true;
     private boolean refreshing;
     private boolean addingRepo;
+    private boolean swipeAnimating;
+    private Object backToken;
+    private android.app.Activity belowActivity;
     private final Set<String> busy = new HashSet<>();
     private final int[] scrollPositions = new int[2];
 
+    private SwipeBackFrame swipeRoot;
     private LinearLayout root;
     private ScrollView scrollView;
     private LinearLayout content;
@@ -93,11 +100,13 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        Theme.applyActivityTheme(this);
+        Theme.applyTranslucentActivityTheme(this);
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
+        Theme.makeWindowTranslucent(this);
         mgr = AddonManager.get(this);
         data = Data.get(this);
+        belowActivity = PageTransitions.takeBelow();
         statusBar = Ui.statusBarHeight(this);
         if (savedInstanceState != null) {
             currentTab = savedInstanceState.getInt("tab", TAB_INSTALLED);
@@ -107,12 +116,14 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         }
         buildLayout();
         mgr.addListener(this);
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                finishSlide();
-            }
-        });
+        if (Build.VERSION.SDK_INT < 34) {
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    finishSlide();
+                }
+            });
+        }
     }
 
     @Override
@@ -128,6 +139,39 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     @Override
     protected void onResume() {
         super.onResume();
+        if (Build.VERSION.SDK_INT >= 34 && backToken == null) {
+            backToken = BackSwipe.register(this, new BackSwipe.Target() {
+                @Override
+                public boolean canSwipeBack() {
+                    return swipeListener.canSwipeBack();
+                }
+
+                @Override
+                public void onSwipeStart() {
+                    swipeListener.onSwipeBackStart();
+                }
+
+                @Override
+                public void onSwipeProgress(float progress) {
+                    swipeListener.onSwipeBackProgress(progress);
+                }
+
+                @Override
+                public void onSwipeCancel() {
+                    swipeListener.onSwipeBackCancel();
+                }
+
+                @Override
+                public void onSwipeComplete() {
+                    swipeListener.onSwipeBackComplete();
+                }
+
+                @Override
+                public void onBack() {
+                    finishSlide();
+                }
+            });
+        }
         resumed = true;
         mgr.startServiceHeartbeat();
         mgr.reconcileServices();
@@ -141,6 +185,10 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
 
     @Override
     protected void onPause() {
+        if (backToken != null) {
+            BackSwipe.unregister(this, backToken);
+            backToken = null;
+        }
         resumed = false;
         mgr.stopServiceHeartbeat();
         super.onPause();
@@ -148,6 +196,10 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
 
     @Override
     protected void onDestroy() {
+        if (backToken != null) {
+            BackSwipe.unregister(this, backToken);
+            backToken = null;
+        }
         mgr.removeListener(this);
         super.onDestroy();
     }
@@ -160,9 +212,50 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     }
 
     private void finishSlide() {
+        PageTransitions.animateBelow(belowActivity, 1f, 220);
         finish();
-        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
+        overridePendingTransition(R.anim.stay, R.anim.slide_out_right);
     }
+
+    private final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
+        @Override
+        public boolean canSwipeBack() {
+            return !swipeAnimating && root != null;
+        }
+
+        @Override
+        public void onSwipeBackStart() {
+            swipeAnimating = true;
+            root.animate().cancel();
+            PageTransitions.cancelBelowAnimation(belowActivity);
+        }
+
+        @Override
+        public void onSwipeBackProgress(float progress) {
+            root.setTranslationX(progress * Ui.screenWidth(AddonsActivity.this));
+            PageTransitions.setBelow(belowActivity, progress);
+        }
+
+        @Override
+        public void onSwipeBackCancel() {
+            root.animate().translationX(0f).setDuration(180)
+                    .setInterpolator(new DecelerateInterpolator(1.4f))
+                    .withEndAction(() -> swipeAnimating = false).start();
+            PageTransitions.animateBelow(belowActivity, 0f, 180);
+        }
+
+        @Override
+        public void onSwipeBackComplete() {
+            root.animate().translationX(Ui.screenWidth(AddonsActivity.this)).setDuration(180)
+                    .setInterpolator(new AccelerateInterpolator(1.3f))
+                    .withEndAction(() -> {
+                        swipeAnimating = false;
+                        finish();
+                        overridePendingTransition(0, 0);
+                    }).start();
+            PageTransitions.animateBelow(belowActivity, 1f, 180);
+        }
+    };
 
     // ---- layout -------------------------------------------------------------------------
 
@@ -232,7 +325,11 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         scrollView.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scrollView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(root);
+        swipeRoot = new SwipeBackFrame(this);
+        swipeRoot.setListener(swipeListener);
+        swipeRoot.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(swipeRoot);
         updateChrome(false);
     }
 

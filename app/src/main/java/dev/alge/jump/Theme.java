@@ -26,6 +26,18 @@ public final class Theme {
         a.setTheme(night ? R.style.Theme_Jump : R.style.Theme_Jump_Light);
     }
 
+    /** Translucent window so a swipe-back gesture can reveal the previous activity behind. */
+    public static void applyTranslucentActivityTheme(android.app.Activity a) {
+        boolean night = isNight(a);
+        a.setTheme(night ? R.style.Theme_Jump_Translucent : R.style.Theme_Jump_Light_Translucent);
+    }
+
+    public static void makeWindowTranslucent(android.app.Activity a) {
+        if (a.getWindow() == null) return;
+        a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        a.getWindow().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+    }
+
     public static int bg(Context c) {
         return isNight(c) ? 0xFF121212 : 0xFFFFFFFF;
     }

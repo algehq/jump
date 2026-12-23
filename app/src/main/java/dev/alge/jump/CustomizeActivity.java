@@ -2,12 +2,15 @@ package dev.alge.jump;
 
 import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -26,19 +29,65 @@ import java.util.List;
 public class CustomizeActivity extends FragmentActivity {
     private Prefs p;
     private WebView preview;
+    private LinearLayout root;
     private int statusBar;
     private final String[] tabs = {"Logo", "Search bar", "Background", "Favorites", "Advanced"};
     private final TextView[] tabViews = new TextView[5];
     private int currentTab = 0;
+    private boolean swipeAnimating;
+    private Object backToken;
+    private android.app.Activity belowActivity;
+
+    private final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
+        @Override
+        public boolean canSwipeBack() {
+            return !swipeAnimating && root != null;
+        }
+
+        @Override
+        public void onSwipeBackStart() {
+            swipeAnimating = true;
+            root.animate().cancel();
+            PageTransitions.cancelBelowAnimation(belowActivity);
+        }
+
+        @Override
+        public void onSwipeBackProgress(float progress) {
+            root.setTranslationX(progress * Ui.screenWidth(CustomizeActivity.this));
+            PageTransitions.setBelow(belowActivity, progress);
+        }
+
+        @Override
+        public void onSwipeBackCancel() {
+            root.animate().translationX(0f).setDuration(180)
+                    .setInterpolator(new DecelerateInterpolator(1.4f))
+                    .withEndAction(() -> swipeAnimating = false).start();
+            PageTransitions.animateBelow(belowActivity, 0f, 180);
+        }
+
+        @Override
+        public void onSwipeBackComplete() {
+            root.animate().translationX(Ui.screenWidth(CustomizeActivity.this)).setDuration(180)
+                    .setInterpolator(new AccelerateInterpolator(1.3f))
+                    .withEndAction(() -> {
+                        swipeAnimating = false;
+                        finish();
+                        overridePendingTransition(0, 0);
+                    }).start();
+            PageTransitions.animateBelow(belowActivity, 1f, 180);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        Theme.applyActivityTheme(this);
+        Theme.applyTranslucentActivityTheme(this);
         super.onCreate(savedInstanceState);
         Ui.edgeToEdge(this);
+        Theme.makeWindowTranslucent(this);
         p = Prefs.get(this);
+        belowActivity = PageTransitions.takeBelow();
         statusBar = Ui.statusBarHeight(this);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.bg(this));
         root.setPadding(0, statusBar, 0, 0);
@@ -135,20 +184,27 @@ public class CustomizeActivity extends FragmentActivity {
         }
         root.addView(strip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 54)));
         root.setPadding(0, statusBar, 0, 0);
-        setContentView(root);
+        SwipeBackFrame swipeRoot = new SwipeBackFrame(this);
+        swipeRoot.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        swipeRoot.setListener(swipeListener);
+        setContentView(swipeRoot);
         updateTabs();
         reloadPreview();
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                finishSlide();
-            }
-        });
+        if (Build.VERSION.SDK_INT < 34) {
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    finishSlide();
+                }
+            });
+        }
     }
 
     private void finishSlide() {
+        PageTransitions.animateBelow(belowActivity, 1f, 220);
         finish();
-        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
+        overridePendingTransition(R.anim.stay, R.anim.slide_out_right);
     }
 
     private void updateTabs() {
@@ -358,6 +414,10 @@ public class CustomizeActivity extends FragmentActivity {
 
     @Override
     protected void onPause() {
+        if (backToken != null) {
+            BackSwipe.unregister(this, backToken);
+            backToken = null;
+        }
         super.onPause();
         if (preview != null) preview.onPause();
     }
@@ -365,11 +425,48 @@ public class CustomizeActivity extends FragmentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Build.VERSION.SDK_INT >= 34 && backToken == null) {
+            backToken = BackSwipe.register(this, new BackSwipe.Target() {
+                @Override
+                public boolean canSwipeBack() {
+                    return swipeListener.canSwipeBack();
+                }
+
+                @Override
+                public void onSwipeStart() {
+                    swipeListener.onSwipeBackStart();
+                }
+
+                @Override
+                public void onSwipeProgress(float progress) {
+                    swipeListener.onSwipeBackProgress(progress);
+                }
+
+                @Override
+                public void onSwipeCancel() {
+                    swipeListener.onSwipeBackCancel();
+                }
+
+                @Override
+                public void onSwipeComplete() {
+                    swipeListener.onSwipeBackComplete();
+                }
+
+                @Override
+                public void onBack() {
+                    finishSlide();
+                }
+            });
+        }
         if (preview != null) preview.onResume();
     }
 
     @Override
     protected void onDestroy() {
+        if (backToken != null) {
+            BackSwipe.unregister(this, backToken);
+            backToken = null;
+        }
         if (preview != null) {
             preview.destroy();
             preview = null;
