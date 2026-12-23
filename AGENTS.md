@@ -185,11 +185,13 @@ separately because R8 can break reflection/bridge paths.
   (manual new tab, target=_blank/window.open, internal pages), back from the new tab with
   no page history closes the new tab and returns to the originating tab; otherwise
   double-back exits.
-- Settings -> Add-ons and `jump://addons` open the native Add-ons screen (no WebView page):
-  Installed and Store tabs, Installed splits Extensions and Services in a segmented list
-  with switches/status lines and detail sheets, Store groups add-ons by repository/provider
-  and supports add/remove/refresh repository plus install/update/uninstall; detail sheets
-  copy service endpoint/token. Adding a `repo.json` repository lists add-ons.
+- Settings -> Add-ons and `jump://addons` open the native Add-ons screen (no WebView page)
+  using Jump's flat Via-style lists (no card boxes; header/rows/detail sheets match Settings):
+  Installed and Store tabs, Installed splits Extensions and Services with accent text
+  filters, switches/status lines and detail sheets, Store groups add-ons by
+  repository/provider and supports add/remove/refresh repository plus
+  install/update/uninstall; detail sheets copy service endpoint/token. Adding a `repo.json`
+  repository lists add-ons.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
   pages, toggling it off stops injection on reload, and uninstalling removes its files.
 - MCP add-on (`addons/mcp-server`) installs through the store/Android installer, shows its
