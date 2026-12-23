@@ -65,6 +65,18 @@ final class PageTransitions {
         child.setAlpha(BELOW_ALPHA + (1f - BELOW_ALPHA) * p);
     }
 
+    /** Restores the launching activity when a child page disappears without its slide-out. */
+    static void resetBelow(Activity below) {
+        if (below == null) return;
+        View child = mainChild(below);
+        if (child != null) {
+            child.animate().cancel();
+            child.setTranslationX(0f);
+            child.setAlpha(1f);
+        }
+        removeBackdrop(below);
+    }
+
     static void animateBelow(Activity below, float progress, long duration) {
         if (below == null) return;
         ensureBackdrop(below);

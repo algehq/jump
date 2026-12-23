@@ -227,6 +227,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        PageTransitions.resetBelow(this);
         handleIntent(intent, true);
     }
 
@@ -273,6 +274,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     @Override
     protected void onResume() {
         super.onResume();
+        PageTransitions.resetBelow(this);
         AddonManager.get(this).reconcileServices();
         AddonManager.get(this).startServiceHeartbeat();
         Features.applyOrientation(this, Prefs.get(this).orientation());

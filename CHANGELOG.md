@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.13.1] — 2026-12-23
+
+### Fixed
+- Opening a link in the browser while Settings, Customization or Add-ons is open no
+  longer leaves the browser page shifted left with a blank strip on the right; the
+  previous-page transition state resets whenever the browser is resumed directly.
+
 ## [0.13.0] — 2026-12-23
 
 ### Changed
