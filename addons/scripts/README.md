@@ -5,7 +5,7 @@ registers a **Scripts** entry in Jump's Settings home page.
 
 - `ScriptsActivity` renders the native list/editor: default userscript template, line numbers,
   live metadata hints, metadata/GM_* help, validation, enable switches, delete and an
-  add-metadata-block flow.
+  add-metadata-block flow. Its controls and day/night styling match Jump's native screens.
 - `ScriptsAddonService` issues single-use UI tokens (`createUiToken`) for its exported
   `ScriptsActivity` (`ui_activity`) and injects matching enabled scripts through
   `getPageScripts(url)` for the `page.scripts` permission.

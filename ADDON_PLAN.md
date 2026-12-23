@@ -306,7 +306,8 @@ signer, enabled state and permissions.
    with its own `ScriptsActivity` (no WebView). It declares `settings_entry: "Scripts"` so
    Settings home gets a native Scripts row, and exposes `getPageScripts(url)` for the
    `page.scripts` permission. The native UI provides:
-   - Default userscript template for new scripts.
+   - Default userscript template for new scripts; native controls, ripples, switches and
+     dialogs match Jump's theme and metrics.
    - Monospace editor with line numbers, Tab/Enter indentation, live metadata summary and
      missing-metadata warning with an Add metadata button.
    - Help dialog documenting metadata keys, matching examples and supported GM_* APIs.

@@ -217,8 +217,10 @@ separately because R8 can break reflection/bridge paths.
   lists scripts with enable switches, creates new scripts from the default userscript template,
   shows live metadata hints and the metadata/GM_* help dialog, prompts to add a default
   metadata block when missing, validates @match/@include rules, saves/edits/deletes scripts
-  in its own app-private storage, and injects matching enabled scripts into http/https pages
-  (GM_* helpers work; disabling a script stops injection on reload).
+  in its own app-private storage, and injects matching enabled scripts into http/https pages.
+  Its native UI follows Jump's theme tokens, 48dp header/row metrics, circular/rounded
+  ripples, 40×22dp switches and 24dp dialogs with the same animations; GM_* helpers work
+  and disabling a script stops injection on reload.
 - MCP add-on (`addons/mcp-server`) installs through the store/Android installer, shows its
   endpoint and token in the service detail sheet, rejects unauthenticated requests, and
   supports MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling

@@ -18,7 +18,7 @@ echo "Building add-on APKs..."
 ./gradlew --no-daemon -q :addons:mcp-server:assembleDebug :addons:scripts:assembleDebug
 
 cp "addons/mcp-server/build/outputs/apk/debug/mcp-server-debug.apk" "$OUT_ABS/mcp-server-1.0.0.apk"
-cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.1.apk"
+cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.2.apk"
 
 python3 - "$OUT_ABS" <<'PY'
 import hashlib
@@ -73,7 +73,7 @@ for ext_name in ["sample-extension"]:
     })
     print(f"  {zip_name}: {size} bytes, sha256 {sha}")
 
-scripts_apk = out / "scripts-1.0.1.apk"
+scripts_apk = out / "scripts-1.0.2.apk"
 scripts_sha, scripts_size = meta(scripts_apk)
 addons.append({
     "id": "dev.alge.jump.addon.scripts",
@@ -84,15 +84,15 @@ addons.append({
     "permissions": ["page.scripts"],
     "versions": [
         {
-            "version": "1.0.1",
-            "versionCode": 2,
+            "version": "1.0.2",
+            "versionCode": 3,
             "apiVersion": 2,
             "minJumpVersion": "0.12.0",
-            "url": base + "scripts-1.0.1.apk",
+            "url": base + "scripts-1.0.2.apk",
             "sha256": scripts_sha,
             "size": scripts_size,
             "permissions": ["page.scripts"],
-            "changelog": "Simplified interface.",
+            "changelog": "Matched Jump theme, ripples and controls.",
         }
     ],
 })
@@ -129,6 +129,6 @@ repo = {
 }
 (out / "repo.json").write_text(json.dumps(repo, indent=2) + "\n")
 print(f"Wrote {out / 'repo.json'}")
-print(f"  scripts-1.0.1.apk: {scripts_size} bytes, sha256 {scripts_sha}")
+print(f"  scripts-1.0.2.apk: {scripts_size} bytes, sha256 {scripts_sha}")
 print(f"  mcp-server-1.0.0.apk: {apk_size} bytes, sha256 {apk_sha}")
 PY

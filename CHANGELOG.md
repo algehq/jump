@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.13.3] — 2026-12-23
+
+### Changed
+- Matched the Userscripts add-on UI to Jump's theme and controls: rounded-rectangle and
+  circular ripples, 44dp pill actions, 24dp dialogs with Jump's animation and button
+  metrics, 40×22dp animated switches, app-style empty state and list rows, and day/night
+  window styling. Userscripts add-on version 1.0.2.
+
 ## [0.13.2] — 2026-12-23
 
 ### Changed
