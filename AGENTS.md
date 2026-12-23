@@ -17,10 +17,12 @@ This file is for future contributors and AI agents working on the Jump Browser r
 
 ## Environment
 
-- Working directory: `/home/void/JumpBrowser`
-- Build vars: `ANDROID_HOME=$HOME/.local/android/sdk`,
-  `GRADLE_USER_HOME=$HOME/.local/android/gradle-home`
-- Device: `adb -s 192.168.68.102:5555`
+- Working directory: the repository root.
+- Build vars: `ANDROID_HOME` and `GRADLE_USER_HOME`; `build.sh` defaults them to
+  `$HOME/.local/android/sdk` and `$HOME/.local/android/gradle-home`.
+- Device: there is no default address. Pass it when running, either
+  `./build.sh --serial HOST:PORT` or `ANDROID_SERIAL=HOST:PORT` for raw `adb` commands.
+  With exactly one device attached, `adb` picks it automatically.
 - JDK: 17 source/target (system JDK is newer; Gradle handles compilation).
 - `Log.d` is suppressed on the test device — use `Log.e`/`Log.w` for diagnostics.
 - `.re/` contains research material, pulled reference files, reverse-engineering
@@ -31,8 +33,9 @@ This file is for future contributors and AI agents working on the Jump Browser r
 ## Build, install, test
 
 ```bash
-# Debug build + install + launch + screenshot + crash check
-./build.sh
+# Debug build + install + launch + screenshot + crash check (address required)
+./build.sh --serial HOST:PORT
+ANDROID_SERIAL=HOST:PORT ./build.sh
 
 # Debug build only
 ./build.sh --no-install
@@ -50,9 +53,10 @@ ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/grad
 Useful device helpers (from `.re/live`):
 
 ```bash
-adb -s 192.168.68.102:5555 install -r Jump-debug.apk
-adb -s 192.168.68.102:5555 shell pm clear dev.alge.jump   # fresh prefs
-adb -s 192.168.68.102:5555 logcat -d -b crash -t 60
+export ANDROID_SERIAL=HOST:PORT
+adb -s "$ANDROID_SERIAL" install -r Jump-debug.apk
+adb -s "$ANDROID_SERIAL" shell pm clear dev.alge.jump   # fresh prefs
+adb -s "$ANDROID_SERIAL" logcat -d -b crash -t 60
 ```
 
 Always verify UI changes on the device with screenshots/UI dumps, and verify release builds
