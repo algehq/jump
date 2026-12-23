@@ -192,7 +192,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         tabIndicator = new View(this);
         tabIndicator.setBackground(Ui.round(Theme.accent(this), Ui.dp(this, 1)));
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(
-                Math.max(1, Ui.screenWidth(this) / 2), Ui.dp(this, 3), Gravity.BOTTOM);
+                Math.max(1, Ui.screenWidth(this) / 2), Ui.dp(this, 2), Gravity.BOTTOM);
         tabsWrap.addView(tabIndicator, ilp);
         root.addView(tabsWrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 46)));
         root.addView(Ui.line(this, Theme.divider(this), 1));
@@ -225,7 +225,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
 
     private void applyContentPadding() {
         if (content == null) return;
-        content.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 28) + navBottom);
+        content.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 32) + navBottom);
     }
 
     private ImageView actionIcon(int icon, String desc, View.OnClickListener l) {
@@ -361,7 +361,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         card.setOnClickListener(v -> openInstalledSheet(a));
         ImageView icon = addonIcon(service ? Icons.WRENCH : Icons.SCRIPTS);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
-        ilp.rightMargin = Ui.dp(this, 20);
+        ilp.rightMargin = Ui.dp(this, 22);
         card.addView(icon, ilp);
 
         LinearLayout mid = new LinearLayout(this);
@@ -369,7 +369,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         card.addView(mid, mlp);
 
-        TextView name = Ui.text(this, safe(a.name, a.id), 15.5f, Theme.text(this));
+        TextView name = Ui.text(this, safe(a.name, a.id), 14.5f, Theme.text(this));
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         mid.addView(name);
@@ -378,15 +378,15 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         mid.addView(meta);
         String desc = descriptionOf(a);
         if (!desc.isEmpty()) {
-            TextView dv = Ui.text(this, desc, 12.5f, Theme.subText(this));
+            TextView dv = Ui.text(this, desc, 12, Theme.subText(this));
             dv.setMaxLines(2);
             dv.setEllipsize(TextUtils.TruncateAt.END);
-            dv.setLineSpacing(Ui.dp(this, 1.5f), 1f);
-            dv.setPadding(0, Ui.dp(this, 5), 0, 0);
+            dv.setLineSpacing(Ui.dp(this, 2), 1f);
+            dv.setPadding(0, Ui.dp(this, 4), 0, 0);
             mid.addView(dv);
         }
         TextView st = Ui.text(this, status.label, 12, status.error ? Theme.red() : status.color);
-        st.setPadding(0, Ui.dp(this, 7), 0, 0);
+        st.setPadding(0, Ui.dp(this, 6), 0, 0);
         st.setSingleLine(true);
         st.setEllipsize(TextUtils.TruncateAt.END);
         mid.addView(st);
@@ -539,9 +539,10 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         row.addView(iv, ilp);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.text(this, title, 15.5f, Theme.text(this)));
-        TextView sv = Ui.text(this, sub, 12.5f, Theme.subText(this));
+        texts.addView(Ui.text(this, title, 14.5f, Theme.text(this)));
+        TextView sv = Ui.text(this, sub, 12, Theme.subText(this));
         sv.setPadding(0, Ui.dp(this, 3), 0, 0);
+        sv.setLineSpacing(Ui.dp(this, 2), 1f);
         texts.addView(sv);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.setOnClickListener(v -> action.run());
@@ -556,7 +557,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         head.setPadding(Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 4));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        TextView tv = Ui.text(this, name, 13.5f, Theme.text(this));
+        TextView tv = Ui.text(this, name, 14, Theme.text(this));
         medium(tv);
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
@@ -569,7 +570,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         texts.addView(sub);
         head.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ImageView remove = new ImageView(this);
-        remove.setImageDrawable(Icons.get(this, Icons.TRASH, Theme.hint(this)));
+        remove.setImageDrawable(Icons.get(this, Icons.TRASH, Theme.subText(this)));
         remove.setScaleType(ImageView.ScaleType.CENTER);
         remove.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
         remove.setContentDescription("Remove repository");
@@ -588,7 +589,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         card.setOnClickListener(v -> openStoreSheet(ad, latest, inst == null ? "" : inst.repoUrl));
         ImageView icon = addonIcon(service ? Icons.WRENCH : Icons.SCRIPTS);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
-        ilp.rightMargin = Ui.dp(this, 20);
+        ilp.rightMargin = Ui.dp(this, 22);
         card.addView(icon, ilp);
 
         LinearLayout mid = new LinearLayout(this);
@@ -596,7 +597,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         card.addView(mid, mlp);
 
-        TextView name = Ui.text(this, safe(ad.name, ad.id), 15.5f, Theme.text(this));
+        TextView name = Ui.text(this, safe(ad.name, ad.id), 14.5f, Theme.text(this));
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         mid.addView(name);
@@ -606,11 +607,11 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         meta.setPadding(0, Ui.dp(this, 3), 0, 0);
         mid.addView(meta);
         if (ad.description != null && !ad.description.trim().isEmpty()) {
-            TextView dv = Ui.text(this, ad.description.trim(), 12.5f, Theme.subText(this));
+            TextView dv = Ui.text(this, ad.description.trim(), 12, Theme.subText(this));
             dv.setMaxLines(2);
             dv.setEllipsize(TextUtils.TruncateAt.END);
-            dv.setLineSpacing(Ui.dp(this, 1.5f), 1f);
-            dv.setPadding(0, Ui.dp(this, 5), 0, 0);
+            dv.setLineSpacing(Ui.dp(this, 2), 1f);
+            dv.setPadding(0, Ui.dp(this, 4), 0, 0);
             mid.addView(dv);
         }
 
@@ -631,7 +632,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
             ImageView check = new ImageView(this);
             check.setImageDrawable(Icons.get(this, Icons.CHECK, Theme.accent(this)));
             tag.addView(check, new LinearLayout.LayoutParams(Ui.dp(this, 16), Ui.dp(this, 16)));
-            TextView tv = Ui.text(this, "Installed", 12.5f, Theme.subText(this));
+            TextView tv = Ui.text(this, "Installed", 12, Theme.subText(this));
             LinearLayout.LayoutParams tvlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tvlp.leftMargin = Ui.dp(this, 5);
             tag.addView(tv, tvlp);
@@ -755,7 +756,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setClickable(true);
         row.setFocusable(true);
-        row.setMinimumHeight(Ui.dp(this, 64));
+        row.setMinimumHeight(Ui.dp(this, 60));
         row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
         row.setBackground(Ui.rippleRect(this, Theme.ripple(this)));
         row.setLayoutParams(new LinearLayout.LayoutParams(
@@ -779,13 +780,13 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         iv.setImageDrawable(Icons.get(this, iconId, Theme.hint(this)));
         iv.setScaleType(ImageView.ScaleType.CENTER);
         box.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        TextView tv = Ui.text(this, title, 15.5f, Theme.text(this));
+        TextView tv = Ui.text(this, title, 14.5f, Theme.text(this));
         medium(tv);
         tv.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.topMargin = Ui.dp(this, 16);
         box.addView(tv, tlp);
-        TextView sv = Ui.text(this, sub, 12.5f, Theme.subText(this));
+        TextView sv = Ui.text(this, sub, 12, Theme.subText(this));
         sv.setGravity(Gravity.CENTER);
         sv.setLineSpacing(Ui.dp(this, 2), 1f);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -801,12 +802,12 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     }
 
     private TextView pillButton(String text, boolean filled, Runnable action) {
-        TextView tv = Ui.text(this, text, 13.5f, Theme.accent(this));
+        TextView tv = Ui.text(this, text, 13, Theme.accent(this));
         medium(tv);
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
-        tv.setMinHeight(Ui.dp(this, 40));
-        tv.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        tv.setMinHeight(Ui.dp(this, 44));
+        tv.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
         tv.setBackground(Ui.rippleRound(this, Theme.ripple(this), Ui.dp(this, 12)));
         tv.setOnClickListener(v -> action.run());
         return tv;
@@ -840,8 +841,8 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         if (service && !a.installed) {
             return new Status("Finish installing in Android", Theme.subText(this));
         }
-        if (!a.enabled) return new Status("Disabled", Theme.hint(this));
-        if (!service) return new Status("Enabled", Theme.accent(this));
+        if (!a.enabled) return new Status("Disabled", Theme.subText(this));
+        if (!service) return new Status("Enabled", Theme.subText(this));
         if (si != null && si.error != null && !si.error.isEmpty() && !si.running) {
             return new Status("Error: " + si.error, Theme.red(), true);
         }
@@ -851,7 +852,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
                 String host = Uri.parse(si.url).getAuthority();
                 if (host != null && !host.isEmpty()) label += " · " + host;
             }
-            return new Status(label, Theme.accent(this));
+            return new Status(label, Theme.subText(this));
         }
         return new Status("Starting…", Theme.subText(this));
     }

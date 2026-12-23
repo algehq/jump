@@ -6,14 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
-## [0.11.0] — 2026-12-22
+## [0.11.0] — 2026-12-23
 
 ### Added
 - Add-on platform foundation with a native Add-ons screen (Settings → Add-ons or
   `jump://addons`) matching Jump's flat Via-style lists: Installed and Store tabs,
   separate Extensions and Services lists, provider-grouped store sections, detail sheets
   with endpoint/token copy actions, and add GitHub or direct repository index URLs,
-  refresh repositories, and install/update/enable/disable/uninstall add-ons.
+  refresh repositories, and install/update/enable/disable/uninstall add-ons. Rows and
+  typography follow the Settings list metrics, with restrained neutral status lines.
 - Extension add-ons: ZIP packages with an `addon.json` manifest, content
   scripts and CSS injected into matching pages, SHA-256 verification and safe ZIP
   extraction.
