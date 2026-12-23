@@ -32,6 +32,12 @@ versioning).
   leaving them disabled.
 - Bound service add-ons stay responsive while Jump is open on OEM builds that freeze
   background processes.
+- Add-ons refresh and repository actions show progress, failed repository entries keep
+  their URL for retry, lists keep their scroll position without jumping, extension
+  switches animate in place, pending service installs can be checked or removed,
+  service add-on uninstall opens Android's uninstaller reliably, and
+  cancelled/uninstalled service packages reconcile cleanly instead of leaving stale
+  records.
 
 ## [0.10.0] — 2026-12-22
 

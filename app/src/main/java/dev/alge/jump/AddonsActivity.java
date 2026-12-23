@@ -12,6 +12,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -45,6 +46,9 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     private int currentTab = TAB_INSTALLED;
     private int installedKind = KIND_EXTENSION;
     private boolean resumed;
+    private boolean firstResume = true;
+    private boolean refreshing;
+    private boolean addingRepo;
     private final Set<String> busy = new HashSet<>();
     private final int[] scrollPositions = new int[2];
 
@@ -98,10 +102,11 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         if (savedInstanceState != null) {
             currentTab = savedInstanceState.getInt("tab", TAB_INSTALLED);
             installedKind = savedInstanceState.getInt("kind", KIND_EXTENSION);
+            scrollPositions[TAB_INSTALLED] = savedInstanceState.getInt("scroll_installed", 0);
+            scrollPositions[TAB_STORE] = savedInstanceState.getInt("scroll_store", 0);
         }
         buildLayout();
         mgr.addListener(this);
-        render();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -113,8 +118,11 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (scrollView != null) scrollPositions[currentTab] = scrollView.getScrollY();
         outState.putInt("tab", currentTab);
         outState.putInt("kind", installedKind);
+        outState.putInt("scroll_installed", scrollPositions[TAB_INSTALLED]);
+        outState.putInt("scroll_store", scrollPositions[TAB_STORE]);
     }
 
     @Override
@@ -123,7 +131,12 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         resumed = true;
         mgr.startServiceHeartbeat();
         mgr.reconcileServices();
-        renderPreservingScroll();
+        if (firstResume) {
+            firstResume = false;
+            renderAndRestoreScroll(scrollPositions[currentTab]);
+        } else {
+            renderPreservingScroll();
+        }
     }
 
     @Override
@@ -297,9 +310,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         scrollPositions[currentTab] = scrollView.getScrollY();
         currentTab = tab;
         updateChrome(true);
-        render();
-        int targetY = scrollPositions[currentTab];
-        scrollView.post(() -> scrollView.scrollTo(0, targetY));
+        renderAndRestoreScroll(scrollPositions[currentTab]);
     }
 
     private void switchInstalledKind(int kind) {
@@ -307,8 +318,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         installedKind = kind;
         scrollPositions[TAB_INSTALLED] = 0;
         updateSubTabs();
-        render();
-        scrollView.post(() -> scrollView.scrollTo(0, 0));
+        renderAndRestoreScroll(0);
     }
 
     private void render() {
@@ -328,11 +338,22 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     }
 
     private void renderPreservingScroll() {
-        int y = scrollView.getScrollY();
+        renderAndRestoreScroll(scrollView.getScrollY());
+    }
+
+    private void renderAndRestoreScroll(final int y) {
         render();
-        scrollView.post(() -> {
-            int max = Math.max(0, content.getHeight() - scrollView.getHeight());
-            scrollView.scrollTo(0, Math.min(y, max));
+        scrollView.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                ViewTreeObserver obs = scrollView.getViewTreeObserver();
+                if (obs.isAlive()) obs.removeOnPreDrawListener(this);
+                if (scrollView.isAttachedToWindow()) {
+                    int max = Math.max(0, content.getHeight() - scrollView.getHeight());
+                    scrollView.scrollTo(0, Math.max(0, Math.min(y, max)));
+                }
+                return true;
+            }
         });
     }
 
@@ -396,11 +417,17 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
                 mgr.reconcileServices();
                 renderPreservingScroll();
             });
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 40));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 44));
             clp.leftMargin = Ui.dp(this, 4);
             card.addView(check, clp);
         } else {
-            FrameLayout wrap = switchControl(a.enabled, a.name, () -> mgr.setEnabled(a.id, !a.enabled));
+            FrameLayout wrap = switchControl(a.enabled, a.name, () -> {
+                boolean next = !a.enabled;
+                a.enabled = next;
+                mgr.setEnabled(a.id, next);
+                st.setText(next ? "Enabled" : "Disabled");
+                st.setTextColor(Theme.subText(this));
+            });
             LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
             wlp.leftMargin = Ui.dp(this, 4);
             card.addView(wrap, wlp);
@@ -463,8 +490,12 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
             });
         }
         if (a.installed) {
+            final boolean serviceType = service;
             addRow(rows, actions, Icons.POWER, a.enabled ? "Disable" : "Enable", null, 0,
-                    () -> mgr.setEnabled(a.id, !a.enabled));
+                    () -> {
+                        mgr.setEnabled(a.id, !a.enabled);
+                        if (!serviceType) renderPreservingScroll();
+                    });
         }
         AddonRepo.Addon store = findStoreAddon(a.id);
         AddonRepo.Version latest = store == null ? null : store.latest();
@@ -498,8 +529,12 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     // ---- store tab ----------------------------------------------------------------------
 
     private void renderStore() {
-        content.addView(actionRow(Icons.PLUS, "Add repository", "GitHub repo or repo.json URL", this::showAddRepoDialog));
-        content.addView(actionRow(Icons.RELOAD, "Refresh repositories", "Update cached add-on lists", this::doRefresh));
+        content.addView(actionRow(Icons.PLUS, "Add repository",
+                addingRepo ? "Adding repository…" : "GitHub repo or repo.json URL",
+                addingRepo, this::showAddRepoDialog));
+        content.addView(actionRow(Icons.RELOAD, "Refresh repositories",
+                refreshing ? "Refreshing repositories…" : "Update cached add-on lists",
+                refreshing, this::doRefresh));
         List<Data.AddonRepo> repos = data.addonRepos();
         if (repos.isEmpty()) {
             content.addView(emptyState(Icons.FOLDER, "No repositories yet",
@@ -525,7 +560,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         }
     }
 
-    private View actionRow(int iconId, String title, String sub, Runnable action) {
+    private View actionRow(int iconId, String title, String sub, boolean busyNow, Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -545,7 +580,16 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
         sv.setLineSpacing(Ui.dp(this, 2), 1f);
         texts.addView(sv);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.setOnClickListener(v -> action.run());
+        if (busyNow) {
+            ProgressBar pb = new ProgressBar(this);
+            pb.setIndeterminate(true);
+            pb.setIndeterminateTintList(ColorStateList.valueOf(Theme.accent(this)));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18));
+            plp.leftMargin = Ui.dp(this, 8);
+            row.addView(pb, plp);
+        } else if (action != null) {
+            row.setOnClickListener(v -> action.run());
+        }
         return row;
     }
 
@@ -682,8 +726,15 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
                     "v" + safe(latest.version, "?") + (latest.size > 0 ? " · " + InternalPages.formatSize(latest.size) : ""), 0,
                     () -> startInstall(repoUrl, ad.id));
         }
-        if (inst != null && inst.installed) {
-            addRow(rows, actions, Icons.INFO, "Manage installed", "Enable, disable or uninstall", 0,
+        if (inst != null && !inst.installed) {
+            addRow(rows, actions, Icons.RELOAD, "Check installation", "Finish installing in Android, then check again", 0, () -> {
+                mgr.reconcileServices();
+                renderPreservingScroll();
+            });
+        }
+        if (inst != null) {
+            addRow(rows, actions, Icons.INFO, "Manage add-on",
+                    inst.installed ? "Enable, disable or uninstall" : "Check install state or remove record", 0,
                     () -> openInstalledSheet(inst));
         }
         if (ad.source != null && !ad.source.trim().isEmpty()) {
@@ -709,15 +760,28 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     }
 
     private void showAddRepoDialog() {
+        showAddRepoDialog("");
+    }
+
+    private void showAddRepoDialog(String initial) {
+        if (addingRepo) return;
         Dialogs.build(this).title("Add repository")
-                .input("GitHub repo or repo.json URL", "", false, text -> {
+                .input("GitHub repo or repo.json URL", initial == null ? "" : initial, false, text -> {
                     String url = text == null ? "" : text.trim();
                     if (url.isEmpty()) {
                         Ui.toast(this, "Repository URL is empty");
+                        showAddRepoDialog("");
                         return;
                     }
+                    if (addingRepo) return;
+                    addingRepo = true;
+                    renderPreservingScroll();
                     mgr.addRepo(url, (ok, msg) -> {
-                        if (!ok) Ui.toast(this, msg);
+                        addingRepo = false;
+                        if (!ok) {
+                            Ui.toast(this, msg);
+                            showAddRepoDialog(url);
+                        }
                         renderPreservingScroll();
                     });
                 })
@@ -725,12 +789,16 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     }
 
     private void doRefresh() {
+        if (refreshing) return;
         mgr.reconcileServices();
         if (data.addonRepos().isEmpty()) {
-            renderPreservingScroll();
+            Ui.toast(this, "No repositories to refresh");
             return;
         }
+        refreshing = true;
+        renderPreservingScroll();
         mgr.refreshRepos((ok, msg) -> {
+            refreshing = false;
             if (!ok) Ui.toast(this, msg);
             renderPreservingScroll();
         });
@@ -839,7 +907,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     private Status statusOf(Data.Addon a, ServiceInfo si) {
         boolean service = AddonManifest.TYPE_SERVICE.equals(a.type);
         if (service && !a.installed) {
-            return new Status("Finish installing in Android", Theme.subText(this));
+            return new Status("Install pending", Theme.subText(this));
         }
         if (!a.enabled) return new Status("Disabled", Theme.subText(this));
         if (!service) return new Status("Enabled", Theme.subText(this));

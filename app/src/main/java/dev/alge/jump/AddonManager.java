@@ -61,6 +61,7 @@ public final class AddonManager {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newCachedThreadPool();
     private final Map<String, Bound> services = new ConcurrentHashMap<>();
+    private final Map<String, String> serviceErrors = new ConcurrentHashMap<>();
     private final List<Listener> listeners = new ArrayList<>();
     private boolean heartbeatActive;
     private static final long HEARTBEAT_MS = 2000;
@@ -429,17 +430,19 @@ public final class AddonManager {
         Data.Addon a = data.addonById(id);
         if (a == null) return;
         if (AddonManifest.TYPE_SERVICE.equals(a.type)) {
+            serviceErrors.remove(id);
             data.setAddonEnabled(id, enabled);
             if (enabled) {
                 Data.Addon fresh = data.addonById(id);
                 if (fresh != null && fresh.installed) bindServiceAddon(fresh);
             } else {
-                unbindServiceAddon(id);
+                unbindServiceAddonNow(id);
             }
+            notifyChanged();
         } else {
             data.setAddonEnabled(id, enabled);
+            // Extension rows update in place (so the switch animates without a full list rebuild).
         }
-        notifyChanged();
     }
 
     public void uninstall(String id, Callback cb) {
@@ -456,19 +459,21 @@ public final class AddonManager {
             notifyChanged();
             return;
         }
-        unbindServiceAddon(id);
-        data.deleteAddon(id);
+        unbindServiceAddonNow(id);
         String pkg = a.packageName;
         if (pkg != null && !pkg.isEmpty() && installedPackage(pkg) != null) {
             try {
                 Intent i = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg));
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 ctx.startActivity(i);
+                // Keep the record until Android reports the package gone (or the user cancels).
                 callback(cb, true, "Uninstall requested");
             } catch (Throwable t) {
+                data.deleteAddon(id);
                 callback(cb, true, "Removed add-on record");
             }
         } else {
+            data.deleteAddon(id);
             callback(cb, true, "Uninstalled " + a.name);
         }
         notifyChanged();
@@ -482,11 +487,11 @@ public final class AddonManager {
                 if (!AddonManifest.TYPE_SERVICE.equals(a.type)) continue;
                 PackageInfo pi = installedPackage(a.packageName);
                 if (pi == null) {
-                    if (a.installed || a.enabled) {
-                        data.setAddonInstalled(a.id, false, false, null);
-                        unbindServiceAddonNow(a.id);
-                        changed = true;
-                    }
+                    // Package disappeared (uninstalled externally, or installer was cancelled).
+                    unbindServiceAddonNow(a.id);
+                    data.deleteAddon(a.id);
+                    serviceErrors.remove(a.id);
+                    changed = true;
                     continue;
                 }
                 String signer = signerFingerprint(pi);
@@ -494,16 +499,19 @@ public final class AddonManager {
                     if (a.enabled) {
                         data.setAddonEnabled(a.id, false);
                         unbindServiceAddonNow(a.id);
+                        serviceErrors.put(a.id, "Signature mismatch");
                         changed = true;
                     }
                     continue;
                 }
                 if (!a.installed) {
                     data.setAddonInstalled(a.id, true, true, signer);
+                    serviceErrors.remove(a.id);
                     changed = true;
                     Data.Addon fresh = data.addonById(a.id);
                     if (fresh != null) bindServiceAddon(fresh);
                 } else if (a.enabled) {
+                    serviceErrors.remove(a.id);
                     bindServiceAddon(a);
                 }
             }
@@ -524,7 +532,12 @@ public final class AddonManager {
             if (a == null || !AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled) return;
             if (a.packageName == null || a.packageName.isEmpty()) return;
             if (services.containsKey(a.id)) return;
-            if (!isPackageTrusted(a)) return;
+            if (!isPackageTrusted(a)) {
+                serviceErrors.put(a.id, "Signature mismatch");
+                notifyChanged();
+                return;
+            }
+            serviceErrors.remove(a.id);
             Bound b = new Bound(a.id, a.packageName);
             b.conn = new ServiceConnection() {
                 @Override
@@ -532,6 +545,7 @@ public final class AddonManager {
                     b.svc = IJumpAddonService.Stub.asInterface(binder);
                     b.connected = b.svc != null;
                     b.error = "";
+                    serviceErrors.remove(b.id);
                     try {
                         if (b.svc != null) {
                             String mf = b.svc.getManifest();
@@ -547,6 +561,7 @@ public final class AddonManager {
                         }
                     } catch (Throwable t) {
                         b.error = msg(t);
+                        serviceErrors.put(b.id, b.error);
                     }
                     notifyChanged();
                 }
@@ -557,6 +572,7 @@ public final class AddonManager {
                     b.svc = null;
                     b.state = "";
                     services.remove(b.id, b);
+                    serviceErrors.put(b.id, "Service disconnected");
                     notifyChanged();
                 }
 
@@ -566,6 +582,7 @@ public final class AddonManager {
                     b.svc = null;
                     b.state = "";
                     services.remove(b.id, b);
+                    serviceErrors.put(b.id, "Service disconnected");
                     notifyChanged();
                 }
             };
@@ -593,6 +610,7 @@ public final class AddonManager {
                 if (!ok) {
                     services.remove(a.id, b);
                     b.error = "Unable to bind service";
+                    serviceErrors.put(a.id, b.error);
                     notifyChanged();
                 } else {
                     main.postDelayed(() -> {
@@ -602,6 +620,9 @@ public final class AddonManager {
                             } catch (Throwable ignored) {
                             }
                             services.remove(a.id, b);
+                            b.error = "Service did not start";
+                            serviceErrors.put(a.id, b.error);
+                            notifyChanged();
                         }
                     }, 2500);
                 }
@@ -659,6 +680,7 @@ public final class AddonManager {
     }
 
     private void unbindServiceAddonNow(String id) {
+        serviceErrors.remove(id);
         Bound b = services.remove(id);
         if (b == null) return;
         try {
@@ -669,7 +691,6 @@ public final class AddonManager {
             if (b.conn != null) ctx.unbindService(b.conn);
         } catch (Throwable ignored) {
         }
-        notifyChanged();
     }
 
     public String serviceState(String id) {
@@ -689,6 +710,8 @@ public final class AddonManager {
     }
 
     public String serviceError(String id) {
+        String err = serviceErrors.get(id);
+        if (err != null && !err.isEmpty()) return err;
         Bound b = services.get(id);
         return b == null ? "" : (b.error == null ? "" : b.error);
     }
