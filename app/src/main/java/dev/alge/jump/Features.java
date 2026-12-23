@@ -139,9 +139,17 @@ public final class Features {
             case 26:
                 if (tab != null) SiteSheets.showSiteInfo(a, tab);
                 break;
-            case 27:
-                MainActivity.startSettings(a, "scripts");
+            case 27: {
+                Data.Addon scriptAddon = AddonManager.get(a).addon(AddonManager.SCRIPTS_ADDON_ID);
+                if (scriptAddon != null && scriptAddon.installed && scriptAddon.enabled) {
+                    MainActivity.startAddonPage(a, scriptAddon.id);
+                } else {
+                    Ui.toast(a, scriptAddon != null && scriptAddon.installed
+                            ? "Enable Userscripts in Add-ons" : "Install Userscripts from Add-ons");
+                    MainActivity.startAddons(a);
+                }
                 break;
+            }
             case 28:
                 if (tab != null) SiteSheets.showAdBlock(a, tab);
                 break;

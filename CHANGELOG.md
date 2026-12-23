@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.12.0] — 2026-12-23
+
+### Added
+- Add-on API v2: extension add-ons can declare an `options_page` HTML/JS UI opened in a
+  native Add-on page activity with swipe-back, local asset serving and blocked external
+  subresources.
+- Permission-checked add-on host bridge (`JumpAddonHost`) with per-add-on tokens, isolated
+  storage, tabs, browser control, UI toasts, clipboard, preferences, HTTP requests and
+  add-on file reading. Install/update dialogs list requested permissions before confirming.
+- Userscripts add-on (`addons/scripts`): Tampermonkey-style script list and editor with
+  default template, line numbers, live metadata hints, metadata/API help sheet, validation,
+  enable switches, delete, match/exclude rules, GM_* helpers and storage.
+- Expanded browser-control commands for authorized service add-ons: `new_tab`,
+  `close_tab`, `activate_tab`, `open_settings`, `open_addons` and `open_internal`.
+
+### Changed
+- User scripts moved out of the core browser into the Userscripts add-on; the Settings
+  Scripts page and built-in script storage/injection were removed. The browser menu's
+  Scripts action (when enabled in Customize menu) opens the add-on page (or Add-ons when
+  it is not installed).
+- Data schema v6 adds per-add-on storage; uninstalling an extension clears its storage.
+
 ## [0.11.2] — 2026-12-23
 
 ### Changed

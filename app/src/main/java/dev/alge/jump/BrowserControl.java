@@ -87,22 +87,97 @@ public final class BrowserControl {
             }
             case "open_url":
             case "navigate": {
-                String url = cmd.optString("url", "").trim();
+                String url = normalizeUrl(cmd.optString("url", "").trim());
                 if (url.isEmpty()) {
                     done.accept(error("Missing url"));
                     return;
                 }
-                if (!url.startsWith("http://") && !url.startsWith("https://")
-                        && !url.startsWith("about:") && !url.startsWith("jump://")) {
-                    url = "https://" + url;
+                BrowserTab target = tab;
+                if (cmd.has("index")) {
+                    List<BrowserTab> tabs = a.space();
+                    int idx = cmd.optInt("index", -1);
+                    if (idx >= 0 && idx < tabs.size()) target = tabs.get(idx);
                 }
-                boolean newTab = cmd.optBoolean("newTab", false) || tab == null;
+                boolean newTab = "open_url".equals(name) && (cmd.optBoolean("newTab", false) || target == null);
                 if (newTab) a.newTab(url, a.inIncognito, true);
-                else tab.load(url);
+                else if (target != null) target.load(url);
                 JSONObject res = ok();
                 try {
                     res.put("url", url);
                     res.put("newTab", newTab);
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
+                return;
+            }
+            case "new_tab": {
+                String url = normalizeUrl(cmd.optString("url", "about:home").trim());
+                if (url.isEmpty()) url = "about:home";
+                boolean background = cmd.optBoolean("background", false);
+                boolean incognito = cmd.optBoolean("incognito", a.inIncognito);
+                BrowserTab t = a.newTab(url, incognito, !background);
+                JSONObject res = ok();
+                try {
+                    res.put("url", url);
+                    res.put("index", a.space().indexOf(t));
+                    res.put("background", background);
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
+                return;
+            }
+            case "close_tab": {
+                int idx = cmd.has("index") ? cmd.optInt("index", -1) : a.currentIndex();
+                if (idx < 0 || idx >= a.space().size()) {
+                    done.accept(error("Invalid tab index"));
+                    return;
+                }
+                a.closeTab(idx);
+                JSONObject res = ok();
+                try {
+                    res.put("closed", idx);
+                    res.put("activeIndex", a.currentIndex());
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
+                return;
+            }
+            case "activate_tab": {
+                int idx = cmd.optInt("index", -1);
+                if (idx < 0 || idx >= a.space().size()) {
+                    done.accept(error("Invalid tab index"));
+                    return;
+                }
+                a.selectTab(idx);
+                JSONObject res = ok();
+                try {
+                    res.put("activeIndex", idx);
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
+                return;
+            }
+            case "open_settings": {
+                String page = cmd.optString("page", "");
+                MainActivity.startSettings(a, page.isEmpty() ? null : page);
+                done.accept(ok().toString());
+                return;
+            }
+            case "open_addons": {
+                MainActivity.startAddons(a);
+                done.accept(ok().toString());
+                return;
+            }
+            case "open_internal": {
+                String url = cmd.optString("url", "").trim();
+                if (!url.startsWith("jump://")) {
+                    done.accept(error("Internal URL must start with jump://"));
+                    return;
+                }
+                a.openInternalPage(url);
+                JSONObject res = ok();
+                try {
+                    res.put("url", url);
                 } catch (Throwable ignored) {
                 }
                 done.accept(res.toString());
@@ -251,6 +326,15 @@ public final class BrowserControl {
             default:
                 done.accept(error("Unknown command: " + name));
         }
+    }
+
+    private static String normalizeUrl(String url) {
+        if (url == null || url.isEmpty()) return "";
+        if (!url.startsWith("http://") && !url.startsWith("https://")
+                && !url.startsWith("about:") && !url.startsWith("jump://")) {
+            url = "https://" + url;
+        }
+        return url;
     }
 
     private static JSONObject ok() {

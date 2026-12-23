@@ -58,7 +58,7 @@ public class SettingsActivity extends ComponentActivity {
 
     private static final String[][] INDEX = {
             {"General", "general", ""}, {"Customization", "customization", ""}, {"Privacy", "privacy", ""},
-            {"Advanced", "advanced", ""}, {"Scripts", "scripts", ""}, {"Add-ons", "addons", ""}, {"About", "about", ""},
+            {"Advanced", "advanced", ""}, {"Add-ons", "addons", ""}, {"About", "about", ""},
             {"User-agent", "general", "General"}, {"Clear data", "general", "General"},
             {"Clear data on exit", "general", "General"},
             {"Ad blocking", "adblock", "General"}, {"Site configuration", "sites", "General"},
@@ -75,8 +75,8 @@ public class SettingsActivity extends ComponentActivity {
             {"Disable Custom Tabs", "advanced", "Advanced"},
             {"Skip redirect page when third-party apps open links via Custom Tabs", "advanced", "Advanced"},
             {"Ignore SSL certificate warnings", "advanced", "Advanced"},
-            {"New script", "scripts", "Scripts"}, {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
-            {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"}, {"Scripts", "scripts", "Scripts"},
+            {"Debugging info", "about", "About"}, {"Terms of use", "about", "About"},
+            {"Privacy policy", "about", "About"}, {"Open source licenses", "about", "About"},
             {"Toolbar UI mode", "toolbars", "General"}, {"Auto-hide toolbars", "toolbars", "Toolbars settings"}, {"Text size", "reader", "General"},
             {"Search engine", "general", "General"}, {"Long-press actions", "longpress", "General"},
             {"Long-press back", "longpress", "General"}, {"Long-press forward", "longpress", "General"},
@@ -537,8 +537,6 @@ public class SettingsActivity extends ComponentActivity {
                 return buildPrivacy();
             case "advanced":
                 return buildAdvanced();
-            case "scripts":
-                return buildScripts();
             case "about":
                 return buildAbout();
             case "adblock":
@@ -619,7 +617,6 @@ public class SettingsActivity extends ComponentActivity {
             content.addView(row(Icons.PALETTE, "Customization", null, () -> MainActivity.startCustomize(this)));
             content.addView(row(Icons.SHIELD_CHECK, "Privacy", null, () -> openPage("privacy", null, true)));
             content.addView(row(Icons.SLIDERS, "Advanced", null, () -> openPage("advanced", null, true)));
-            content.addView(row(Icons.SOURCE, "Scripts", null, () -> openPage("scripts", null, true)));
             content.addView(row(Icons.SCRIPTS, "Add-ons", null, this::openAddons));
             content.addView(row(Icons.INFO, "About", null, () -> openPage("about", null, true)));
         };
@@ -925,163 +922,6 @@ public class SettingsActivity extends ComponentActivity {
         c.addView(toggleRow("Skip redirect page when third-party apps open links via Custom Tabs", null, p::skipRedirect, v -> p.setSkipRedirect(v)));
         c.addView(toggleRow("Ignore SSL certificate warnings", "Be careful, ignoring ssl certificate warnings may make connection to website insecure", p::ignoreSsl, v -> p.setIgnoreSsl(v)));
         return scaffold("Advanced", scroll(c));
-    }
-
-    // ---- scripts ------------------------------------------------------------------------
-    private LinearLayout buildScripts() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Theme.bg(this));
-        root.setPadding(0, statusBar, 0, 0);
-
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 56)));
-        ImageView back = new ImageView(this);
-        back.setImageDrawable(Icons.get(this, Icons.ARROW_LEFT, Theme.icon(this), 24));
-        back.setScaleType(ImageView.ScaleType.CENTER);
-        back.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
-        back.setOnClickListener(v -> {
-            if (!goBack()) finishSlide();
-        });
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
-        blp.leftMargin = Ui.dp(this, 2);
-        header.addView(back, blp);
-        TextView tv = Ui.text(this, "Scripts", 18, Theme.text(this), true);
-        header.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView add = Ui.text(this, "NEW SCRIPT", 13, Theme.accent(this), true);
-        add.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
-        add.setOnClickListener(v -> editScript(null));
-        header.addView(add);
-        root.addView(header);
-        root.addView(Ui.line(this, Theme.divider(this), 1));
-
-        ScrollView sc = new ScrollView(this);
-        sc.setVerticalScrollBarEnabled(false);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        List<Data.Script> scripts = Data.get(this).scripts();
-        if (scripts.isEmpty()) {
-            LinearLayout empty = new LinearLayout(this);
-            empty.setOrientation(LinearLayout.VERTICAL);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, Ui.dp(this, 180), 0, 0);
-            TextView face = Ui.text(this, "¯\\_(ツ)_/¯", 24, Theme.subText(this));
-            face.setGravity(Gravity.CENTER);
-            empty.addView(face);
-            TextView e = Ui.text(this, "Empty", 15, Theme.subText(this));
-            e.setGravity(Gravity.CENTER);
-            e.setPadding(0, Ui.dp(this, 8), 0, 0);
-            empty.addView(e);
-            content.addView(empty);
-        } else {
-            for (Data.Script s : scripts) {
-                content.addView(row(0, s.name, (s.description == null || s.description.isEmpty() ? "" : s.description + " • ") + "v" + s.version, () -> editScript(s)));
-            }
-        }
-        sc.addView(content);
-        root.addView(sc, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        return root;
-    }
-
-    private void editScript(Data.Script existing) {
-        Data.Script s = existing != null ? existing : new Data.Script();
-        openScriptEditor(s, existing == null);
-    }
-
-    private EditText field(String hint, String value) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setText(value == null ? "" : value);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        e.setTextColor(Theme.text(this));
-        e.setHintTextColor(Theme.subText(this));
-        e.setBackground(Ui.round(Theme.fieldBg(this), Ui.dp(this, 10)));
-        e.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Ui.dp(this, 8);
-        e.setLayoutParams(lp);
-        return e;
-    }
-
-    private void openScriptEditor(Data.Script s, boolean isNew) {
-        LinearLayout c = column();
-        c.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 32));
-        EditText name = field("Name", s.name);
-        EditText desc = field("Description", s.description);
-        EditText matches = field("Matches (e.g. *://*.example.com/*)", s.matches);
-        EditText version = field("Version", s.version);
-        EditText code = field("Code (JavaScript)", s.code);
-        code.setSingleLine(false);
-        code.setMinLines(10);
-        code.setGravity(Gravity.TOP | Gravity.START);
-        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        code.setTypeface(Typeface.MONOSPACE);
-        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        c.addView(name);
-        c.addView(desc);
-        c.addView(matches);
-        c.addView(version);
-        c.addView(code);
-        LinearLayout btns = new LinearLayout(this);
-        btns.setOrientation(LinearLayout.HORIZONTAL);
-        btns.setPadding(0, Ui.dp(this, 18), 0, 0);
-        TextView save = pillButton("SAVE", Theme.accent(this), true);
-        save.setOnClickListener(v -> {
-            s.name = name.getText().toString().trim().isEmpty() ? "New script" : name.getText().toString().trim();
-            s.description = desc.getText().toString();
-            s.matches = matches.getText().toString();
-            s.version = version.getText().toString();
-            s.code = code.getText().toString();
-            Data.get(this).saveScript(s);
-            popPage();
-            rebuild();
-        });
-        btns.addView(save);
-        if (!isNew) {
-            TextView del = pillButton("DELETE", Theme.red(), false);
-            del.setOnClickListener(v -> {
-                Data.get(this).deleteScript(s.id);
-                popPage();
-                rebuild();
-            });
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dlp.leftMargin = Ui.dp(this, 10);
-            btns.addView(del, dlp);
-        }
-        c.addView(btns);
-        pushCustom("Script", c);
-    }
-
-    private void pushCustom(String title, View content) {
-        final View old = pageRoot;
-        LinearLayout page = scaffold(title, scroll((LinearLayout) content));
-        pageRoot = page;
-        currentId = "script_edit";
-        stack.add("script_edit");
-        container.addView(page);
-        int w = Ui.screenWidth(this);
-        page.setTranslationX(w);
-        page.animate().translationX(0).setDuration(220).setInterpolator(new DecelerateInterpolator(1.4f)).start();
-        old.animate().translationX(-w * 0.3f).alpha(0.6f).setDuration(220).setInterpolator(new DecelerateInterpolator(1.4f)).start();
-    }
-
-    private TextView pillButton(String text, int color, boolean filled) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tv.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        tv.setPadding(Ui.dp(this, 18), Ui.dp(this, 11), Ui.dp(this, 18), Ui.dp(this, 11));
-        if (filled) {
-            tv.setTextColor(0xFFFFFFFF);
-            tv.setBackground(Ui.rippleRound(this, 0x33FFFFFF, Ui.dp(this, 14)));
-            tv.setBackground(Ui.rippleWithContent(Ui.round(color, Ui.dp(this, 14)), 0x33FFFFFF, Ui.dp(this, 14)));
-        } else {
-            tv.setTextColor(color);
-            tv.setBackground(Ui.rippleRound(this, Theme.ripple(this), Ui.dp(this, 14)));
-        }
-        return tv;
     }
 
     // ---- about --------------------------------------------------------------------------

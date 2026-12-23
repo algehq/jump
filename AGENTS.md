@@ -200,10 +200,25 @@ separately because R8 can break reflection/bridge paths.
   repository lists add-ons.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
   pages, toggling it off stops injection on reload, and uninstalling removes its files.
+- Extension add-ons with an `options_page` show an "Open add-on" row in the installed detail
+  sheet; the add-on page opens in the native `AddonPageActivity` with back/title/reload,
+  swipe-right back, local-only asset serving and blocked external subresources. The
+  `JumpAddonHost` bridge rejects missing/wrong tokens, disabled/uninstalled add-ons and
+  methods whose manifest permissions are missing; add-on storage is isolated per add-on and
+  cleared on uninstall. Install/update confirmation lists requested permissions.
+- Userscripts add-on (`addons/scripts`) installs from the repo, opens its page from the
+  detail sheet and the browser menu's Scripts action when enabled in Customize menu (or
+  opens Add-ons when not installed),
+  lists scripts with enable switches, creates new scripts from the Tampermonkey template,
+  shows live metadata hints and the metadata/GM_* help sheet, prompts to add a default
+  metadata block when missing, validates @match/@include rules, saves/edits/deletes scripts
+  in add-on storage, and injects matching enabled scripts into http/https pages (GM_* helpers
+  work; disabling a script stops injection on reload).
 - MCP add-on (`addons/mcp-server`) installs through the store/Android installer, shows its
   endpoint and token in the service detail sheet, rejects unauthenticated requests, and
   supports MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling
-  stops it.
+  stops it. Authorized service add-ons can use the expanded browser-control commands
+  (`new_tab`, `close_tab`, `activate_tab`, `open_settings`, `open_addons`, `open_internal`).
 - Release APK installs, launches and bridge actions still work.
 
 ## Engineering constraints
@@ -217,14 +232,19 @@ separately because R8 can break reflection/bridge paths.
   WebKit) + system WebView + ZXing core (QR reader only). Do not introduce Kotlin, Compose,
   bundled engines or native libraries without a strong reason. Keep R8 keep rules narrow;
   avoid broad package-wide keeps and unused AndroidX modules.
-- **Add-ons:** extension add-ons are ZIPs with `addon.json` (content scripts/CSS,
-  SHA-256 verified, safe ZIP extraction) stored under app-private files; service add-ons are
-  separate APK modules bound via the `addon-api` AIDL interfaces (`IJumpAddonService`,
-  `IJumpBrowserControl`). Host code must keep add-on code out of the APK size budget and
-  require explicit user action for repo/install network calls. Service add-ons validate the
+- **Add-ons:** extension add-ons are ZIPs with `addon.json` (content scripts/CSS, optional
+  `options_page`, SHA-256 verified, safe ZIP extraction) stored under app-private files;
+  service add-ons are separate APK modules bound via the `addon-api` AIDL interfaces
+  (`IJumpAddonService`, `IJumpBrowserControl`). Host code must keep add-on code out of the
+  APK size budget and require explicit user action for repo/install network calls.
+  Security is mandatory: every extension bridge call must validate the installed/enabled
+  add-on, per-add-on token and manifest permissions (`storage`, `ui`, `clipboard`, `tabs`,
+  `browser.control`, `settings`, `network`); add-on pages may only load local add-on files
+  and must block external subresources; storage is isolated per add-on and cleared on
+  uninstall; install/update confirmations list permissions. Service add-ons validate the
   `dev.alge.jump` caller; `BrowserControlService` authorizes only enabled service add-ons
   with `browser.control`. MCP add-on binds loopback only with bearer-token auth. Keep
-  `ADDON_PLAN.md` in sync when changing manifest/repo/API formats.
+  `ADDON_PLAN.md` in sync when changing manifest/repo/API formats or permissions.
 - **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 22dp toolbar/search icon
   content (48dp touch target with 13dp padding, 24dp touch icons elsewhere), 24dp
   dialog/sheet radius and 96-unit vector icon grid. Icons live as `ic_*.xml` vector drawables
@@ -264,8 +284,10 @@ separately because R8 can break reflection/bridge paths.
   `HtmlIcons`. Add-on management lives in the native `AddonsActivity` (no WebView page);
   use `AddonManager` and `Dialogs.build` for inputs, confirmations and detail sheets.
 - Add-on changes: update the extension manifest/repo parser (`AddonManifest`, `AddonRepo`),
-  `AddonManager` lifecycle/security checks, `addon-api` AIDL contracts and the reference
-  add-ons under `addons/` together; keep `scripts/package-addon-repo.sh` working.
+  `AddonManager` lifecycle/security checks, `AddonBridge` permissions/token checks,
+  `AddonPageActivity` local page serving, `addon-api` AIDL contracts and the reference
+  add-ons under `addons/` together; keep `scripts/package-addon-repo.sh` working. User
+  scripts live in the Userscripts add-on, not in `SettingsActivity` or `BrowserTab`.
 - Keep `@JavascriptInterface` methods and manifest entry points covered by
   `app/proguard-rules.pro` keep rules.
 - Use `Ui.dp/sp` helpers; respect insets via `applyInsets`/`applyWindowInsets` listeners.

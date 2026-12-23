@@ -18,6 +18,7 @@
 -keep class dev.alge.jump.SettingsActivity { *; }
 -keep class dev.alge.jump.CustomizeActivity { *; }
 -keep class dev.alge.jump.AddonsActivity { *; }
+-keep class dev.alge.jump.AddonPageActivity { *; }
 -keep class dev.alge.jump.QrScanActivity { *; }
 
 # Add-on AIDL interfaces and browser-control service entry point.

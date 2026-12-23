@@ -378,15 +378,6 @@ public final class Prefs {
         sp.edit().putInt("adblockedtimes", total).putLong("adblockedbytes", saved).apply();
     }
 
-    // ---- Scripts ------------------------------------------------------------------------
-    public boolean scriptsEnabled() {
-        return getBool("scripts_enabled", true);
-    }
-
-    public void setScriptsEnabled(boolean v) {
-        putBool("scripts_enabled", v);
-    }
-
     // ---- Reader -------------------------------------------------------------------------
     public int readerTextSize() {
         return getInt("readertextsize", 17);

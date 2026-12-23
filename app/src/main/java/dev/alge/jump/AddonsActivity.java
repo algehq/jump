@@ -580,7 +580,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         String desc = descriptionOf(a);
         if (!desc.isEmpty()) detail.append(desc).append("\n\n");
         detail.append("ID: ").append(a.id).append('\n');
-        detail.append("Permissions: ").append(perms).append('\n');
+        detail.append("Permissions:\n").append(permissionsDetail(AddonManager.permissionsOf(a.permissions))).append('\n');
         detail.append("Status: ").append(status.label).append('\n');
         if (service && si.running) {
             if (!si.url.isEmpty()) detail.append("Endpoint: ").append(si.url).append('\n');
@@ -592,6 +592,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
         List<Dialogs.Row> rows = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        if (!service && a.enabled && !optionsPageOf(a).isEmpty()) {
+            addRow(rows, actions, Icons.EXTERNAL, "Open add-on", "Open its page", 0, () -> openAddonPage(a));
+        }
         if (service && si.running) {
             if (!si.url.isEmpty()) {
                 addRow(rows, actions, Icons.COPY, "Copy endpoint", si.url, 0,
@@ -634,6 +637,20 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
                     if (idx >= 0 && idx < actions.size()) content.post(actions.get(idx));
                 })
                 .show();
+    }
+
+    private String optionsPageOf(Data.Addon a) {
+        if (a == null || a.manifest == null || a.manifest.isEmpty()) return "";
+        try {
+            return AddonManifest.parse(a.manifest).optionsPage;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private void openAddonPage(Data.Addon a) {
+        if (a == null) return;
+        MainActivity.startAddonPage(this, a.id);
     }
 
     private void confirmUninstall(Data.Addon a) {
@@ -830,8 +847,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         }
         if (!provider.isEmpty()) detail.append("Repository: ").append(provider).append('\n');
         detail.append("Version: ").append(safe(latest.version, "?")).append('\n');
-        detail.append("Permissions: ").append(latest.permissions.isEmpty() ? "No special permissions"
-                : AddonManager.joinPermissions(latest.permissions).replace(",", ", ")).append('\n');
+        detail.append("Permissions:\n").append(permissionsDetail(latest.permissions)).append('\n');
         if (latest.size > 0) detail.append("Size: ").append(InternalPages.formatSize(latest.size)).append('\n');
         if (latest.changelog != null && !latest.changelog.trim().isEmpty()) {
             detail.append('\n').append(latest.changelog.trim());
@@ -925,6 +941,20 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
     private void startInstall(String repoUrl, String addonId) {
         if (repoUrl == null || repoUrl.isEmpty() || addonId == null || addonId.isEmpty()) return;
+        if (busy.contains(addonId)) return;
+        AddonRepo.Addon store = findStoreAddon(addonId);
+        AddonRepo.Version latest = store == null ? null : store.latest();
+        Data.Addon existing = mgr.addon(addonId);
+        boolean update = existing != null && existing.installed;
+        String name = store == null ? addonId : safe(store.name, addonId);
+        String message = "This add-on requests:\n\n"
+                + permissionsDetail(latest == null ? null : latest.permissions)
+                + "\n\n" + (update ? "Update " : "Install ") + name + "?";
+        Dialogs.confirm(this, update ? "Update add-on" : "Install add-on", message, update ? "Update" : "Install",
+                () -> doStartInstall(repoUrl, addonId));
+    }
+
+    private void doStartInstall(String repoUrl, String addonId) {
         if (busy.contains(addonId)) return;
         busy.add(addonId);
         renderPreservingScroll();
@@ -1065,6 +1095,30 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         AddonRepo.Addon store = findStoreAddon(a.id);
         if (store != null && store.description != null) return store.description.trim();
         return "";
+    }
+
+    private static String permissionsDetail(java.util.List<String> perms) {
+        if (perms == null || perms.isEmpty()) return "No special permissions";
+        StringBuilder sb = new StringBuilder();
+        for (String p : perms) {
+            if (p == null || p.trim().isEmpty()) continue;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append("• ").append(p.trim()).append(" — ").append(permissionDescription(p.trim()));
+        }
+        return sb.length() == 0 ? "No special permissions" : sb.toString();
+    }
+
+    private static String permissionDescription(String p) {
+        switch (p) {
+            case "storage": return "Store add-on data on this device";
+            case "ui": return "Show in-app toasts and add-on UI";
+            case "clipboard": return "Read and write the clipboard";
+            case "tabs": return "List, open, close and switch tabs";
+            case "browser.control": return "Read and control browser tabs and pages";
+            case "settings": return "Read and change browser preferences";
+            case "network": return "Make network requests";
+            default: return "Add-on capability";
+        }
     }
 
     private static String permsOf(Data.Addon a) {

@@ -12,7 +12,7 @@ import java.util.Locale;
 /** Parsed add-on manifest shared by extension ZIPs and service add-ons. */
 public final class AddonManifest {
     public static final int SCHEMA = 1;
-    public static final int API_VERSION = 1;
+    public static final int API_VERSION = 2;
     public static final String TYPE_EXTENSION = "extension";
     public static final String TYPE_SERVICE = "service";
 
@@ -27,6 +27,7 @@ public final class AddonManifest {
     public String minJumpVersion = "";
     public final List<String> permissions = new ArrayList<>();
     public final List<ContentScript> contentScripts = new ArrayList<>();
+    public String optionsPage = "";
     public String raw = "";
 
     public static final class ContentScript {
@@ -63,6 +64,13 @@ public final class AddonManifest {
                 String p = perms.optString(i, "").trim();
                 if (!p.isEmpty() && !m.permissions.contains(p)) m.permissions.add(p);
             }
+        }
+        String page = o.optString("options_page", "").trim();
+        if (page.isEmpty()) page = o.optString("ui_page", "").trim();
+        if (page.isEmpty()) page = o.optString("page", "").trim();
+        if (!page.isEmpty()) {
+            validateRelativePath(page);
+            m.optionsPage = page;
         }
         JSONArray scripts = o.optJSONArray("content_scripts");
         if (scripts != null) {

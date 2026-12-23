@@ -4,14 +4,16 @@
 
 Give Jump Browser a lightweight add-on platform that stays within the project constraints:
 
-- Host release APK stays under 1 MB.
+- Host release APK stays under 700 KB.
 - Java 17, AndroidX primitives, system WebView, ZXing only.
 - No telemetry, accounts, ads, or background network calls.
 - User-triggered store refresh and explicit installs only.
 - GPL-3.0-or-later host, with add-ons able to live in separate repositories/processes.
+- Security and explicit permissions are first-class: add-ons get powerful capabilities only
+  through a token-bound, permission-checked host bridge and visible install-time consent.
 
-Add-ons should support both browser-side extensions (content scripts/CSS/actions) and
-native Android services (VPN, proxy, Tor, MCP server, and other OS integrations).
+Add-ons support both browser-side extensions (content scripts/CSS/options UI) and native
+Android services (VPN, proxy, Tor, MCP server, and other OS integrations).
 
 ## Architecture
 
@@ -19,24 +21,53 @@ native Android services (VPN, proxy, Tor, MCP server, and other OS integrations)
 
 #### 1. Extension add-ons (ZIP, no APK install)
 
-A ZIP containing `addon.json`, JavaScript, CSS, and optional assets. Installed and updated
-inside Jump without Android's package installer.
+A ZIP containing `addon.json`, JavaScript, CSS, optional HTML/UI assets and optional
+images. Installed and updated inside Jump without Android's package installer.
 
-v1 capabilities:
+v2 capabilities:
 
 - Content scripts and CSS injected into matching `http`/`https` pages.
 - Match patterns: `<all_urls>`, `*://*/*`, `http(s)://host/path`, `*.example.com`.
-- `run_at` is parsed; v1 executes scripts when the page finishes loading (`document_end`).
-- Per-add-on enable/disable and uninstall.
+- `run_at` is parsed; scripts execute when the page finishes loading.
+- Optional `options_page` HTML page rendered in a native Add-on page activity with a native
+  back/title bar, swipe-back navigation and the add-on host bridge.
+- Permission-checked host bridge (`JumpAddonHost`) available to content scripts and the
+  options page: per-add-on storage, tabs, browser control, UI toasts, clipboard,
+  preferences, HTTP requests and add-on file reading.
+- Per-add-on enable/disable and uninstall; uninstalling an extension clears its storage.
 - Installed from a repository index; SHA-256 verified before extraction.
+- Install/update confirmation lists requested permissions before downloading.
 
-Future capabilities:
+Extension permissions:
 
-- Background pages / message bridge and host-mediated `fetch` with declared domains.
-- Request block/redirect rules wired into `BrowserTab.shouldInterceptRequest`.
-- Toolbar/menu actions and settings schema.
-- Isolated-world execution where WebView support allows it; main-world injection otherwise
-  with a narrow, permission-checked host bridge.
+| Permission | Grants |
+|------------|--------|
+| `storage` | Per-add-on key/value storage (`storage.get/set/remove/clear/keys`) |
+| `ui` | In-app toast and add-on page close (`ui.toast/close`) |
+| `clipboard` | Read/write the system clipboard |
+| `tabs` | List, create, close, activate, navigate and reload tabs |
+| `browser.control` | Read page content, evaluate JS, click, type and open pages/settings/internal pages |
+| `settings` | Read and change `jump_prefs` browser preferences |
+| `network` | Host HTTP requests (`http.fetch`) with timeouts and a 2 MB response cap |
+
+Security rules for extension add-ons:
+
+- Every bridge call passes the add-on id and a per-add-on token derived from Jump's runtime
+  secret; the host rejects unknown, disabled, uninstalled or mismatched add-ons.
+- Every bridge method checks the manifest permissions stored at install time; denied calls
+  return an error.
+- Content scripts receive the API as a closure-scoped `jumpAddon` argument rather than a
+  page-visible global.
+- Add-on pages are served only from the add-on's own extracted directory via
+  `https://jump-addon.local/...`; path traversal is rejected, file/content access is
+  disabled, mixed content is blocked, and external subresources are denied. External links
+  open in Jump's browser instead of inside the add-on page.
+- Add-on storage is keyed by add-on id; uninstalling clears it. Add-on files are read-only
+  via `addon.readFile` with path validation.
+- Network access is explicit (`network` permission) and only on add-on action; service
+  add-ons and extension add-ons never phone home on their own.
+- Session restore keys (`last_session`, `last_incognito`) are blocked from the `prefs`
+  bridge methods even with `settings` permission.
 
 #### 2. Service add-ons (Android APK, separate process)
 
@@ -85,9 +116,30 @@ The host:
 - Calls `start()` when enabled and `stop()`/unbinds when disabled.
 - Displays `getState()` (for MCP: endpoint URL and bearer token).
 - Authorizes `browser.control` only for enabled service add-ons whose manifest requests it.
+- Validates callers against the recorded package, enabled state, signer and permission.
 
 Service add-ons validate that callers are the Jump package (`dev.alge.jump`). Host services
 validate callers against installed/enabled add-on records.
+
+#### Browser control API (`IJumpBrowserControl.execute`)
+
+Authorized service add-ons with `browser.control` can execute JSON commands on the main
+thread. Extension add-ons with `browser.control`/`tabs` reach the same engine through the
+host bridge.
+
+- `list_tabs`
+- `open_url` / `navigate`
+- `new_tab` (url, background, incognito)
+- `close_tab` (optional index)
+- `activate_tab` (index)
+- `back` / `forward` / `reload`
+- `get_page` (text, optional HTML)
+- `click` (selector or visible text)
+- `type` (selector, text, optional submit)
+- `eval` (JavaScript expression)
+- `open_settings` (optional page)
+- `open_addons`
+- `open_internal` (`jump://` URL)
 
 #### Rejected alternatives
 
@@ -96,6 +148,8 @@ validate callers against installed/enabled add-on records.
 - **In-process DEX loading**: arbitrary code in the browser process, Android dynamic-code
   restrictions, weak security boundary.
 - **JS-only WebExtensions**: cannot implement VPN/proxy/Tor/MCP servers or native services.
+- **Unrestricted page bridge**: page scripts must never be able to call host actions
+  without the add-on token and declared permissions.
 
 ## Manifest and repository format
 
@@ -112,22 +166,22 @@ or a direct `repo.json` URL.
   "homepage": "https://github.com/user/repo",
   "addons": [
     {
-      "id": "com.example.extension",
-      "name": "Example Extension",
+      "id": "dev.alge.jump.addon.scripts",
+      "name": "Userscripts",
       "type": "extension",
-      "description": "Adds a page badge.",
-      "source": "https://github.com/user/example-extension",
-      "permissions": [],
+      "description": "Manage and run Tampermonkey-style user scripts.",
+      "source": "https://github.com/user/repo/tree/main/addons/scripts",
+      "permissions": ["storage", "ui", "clipboard", "network"],
       "versions": [
         {
           "version": "1.0.0",
           "versionCode": 1,
-          "apiVersion": 1,
-          "minJumpVersion": "0.11.0",
-          "url": "https://github.com/user/repo/releases/download/v1.0.0/example-1.0.0.zip",
+          "apiVersion": 2,
+          "minJumpVersion": "0.12.0",
+          "url": "https://github.com/user/repo/releases/download/v1.0.0/scripts-1.0.0.zip",
           "sha256": "<64 hex chars>",
           "size": 1234,
-          "permissions": [],
+          "permissions": ["storage", "ui", "clipboard", "network"],
           "changelog": "Initial release"
         }
       ]
@@ -164,34 +218,58 @@ Service add-on `id` must equal its Android package name.
 ```json
 {
   "schema": 1,
-  "id": "dev.alge.sample.pagebadge",
-  "name": "Simple Extension",
+  "id": "dev.alge.jump.addon.scripts",
+  "name": "Userscripts",
   "type": "extension",
   "version": "1.0.0",
   "versionCode": 1,
-  "apiVersion": 1,
-  "minJumpVersion": "0.11.0",
-  "description": "Adds a small page badge and info panel.",
-  "permissions": [],
+  "apiVersion": 2,
+  "minJumpVersion": "0.12.0",
+  "description": "Manage and run Tampermonkey-style user scripts on matching pages.",
+  "permissions": ["storage", "ui", "clipboard", "network"],
+  "options_page": "ui.html",
   "content_scripts": [
     {
       "matches": ["*://*/*"],
       "run_at": "document_end",
-      "js": ["content.js"],
-      "css": ["content.css"]
+      "js": ["common.js", "inject.js"]
     }
   ]
 }
 ```
+
+`options_page` (also accepted as `ui_page` or `page`) is an optional HTML entry point
+served from the add-on directory. Relative JS/CSS assets in that page load from the same
+directory; external subresources are blocked.
 
 Validation:
 
 - `id` matches `[A-Za-z0-9._-]+`.
 - ZIP entries cannot be absolute or contain `..`.
 - Limits: max 500 files, max 10 MB total uncompressed, max 5 MB per file.
-- Every referenced content script/CSS file must exist.
+- Every referenced content script/CSS/options page file must exist.
 - Download must match the repo index `sha256`.
-- Extension updates replace the extracted directory only after verification succeeds.
+- Extension updates replace the extracted directory only after verification succeeds;
+  add-on storage survives updates.
+
+## Host bridge API (extension add-ons)
+
+Content scripts and add-on pages receive a `jumpAddon` API object backed by the Java
+`JumpAddonHost.invoke(addonId, token, method, paramsJson)` interface.
+
+- `app.info()` — id, name, version, Jump version, night flag and theme colors.
+- `storage.get/set/getJSON/setJSON/remove/clear/keys` — isolated per-add-on storage.
+- `addon.readFile(path)` — read a file from the add-on's own directory.
+- `ui.toast(message)` / `ui.close()` — in-app feedback and close the add-on page.
+- `clipboard.write(text)` / `clipboard.read()`.
+- `tabs.list/active/create/close/activate/navigate/reload/back/forward`.
+- `browser.open/navigate/getPage/eval/click/type/back/forward/reload/openSettings/openInternal`.
+- `prefs.get/set/remove` — raw `jump_prefs` values with type preservation.
+- `http.request({url, method, headers, body})` — HTTP(S) request with timeout and size cap.
+
+Methods throw on denied permissions or host errors so add-on code can handle them with
+try/catch. Each add-on page has a native top bar, reload action, swipe-right back and
+blocked external subresources.
 
 ## Store and management UI
 
@@ -200,9 +278,11 @@ Validation:
 - The screen has Installed and Store tabs:
   - **Installed** separates **Extensions** and **Services** in a segmented list with
     enable/disable switches, status lines and native detail sheets (endpoint/token copy,
-    update, uninstall).
+    update, uninstall, Open add-on for extensions with an options page).
   - **Store** groups available add-ons by repository/provider with Install/Update actions;
     repositories can be added, refreshed and removed from native dialogs.
+- Install/update opens a native confirmation listing requested permissions before
+  downloading.
 - Store fetches happen only on user action (Add repository, Refresh, Install). No periodic
   or background polling.
 - Service add-on installation downloads and verifies the APK, then opens Android's package
@@ -211,60 +291,47 @@ Validation:
 - Extension installation extracts and registers the add-on; the installed list updates
   through the `AddonManager` listener.
 
-## v1: Simple browser extension + MCP server add-on
+## Reference add-ons
 
-v1 implements the shared foundation plus these two concrete add-ons:
-
-1. **Extension add-on support**
-   - ZIP install/verify/extract.
-   - Content script/CSS injection on matching pages.
-   - Enable/disable/uninstall.
-   - Sample extension under `addons/sample-extension/`: adds a small floating page badge and
-     a click-to-open info panel (title, URL, word count).
-
-2. **MCP server add-on**
-   - Separate APK module under `addons/mcp-server/` (`dev.alge.jump.addon.mcp`).
-   - Bound service with AIDL manifest/start/stop/state.
-   - Optional no-UI `InitActivity` in the addon package; the host starts it before binding
-     to work around OEM auto-start limits on freshly installed packages.
-   - While Jump is in the foreground, the host polls bound service add-on state over local
-     Binder so OEM power managers do not freeze the add-on process.
-   - Localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with bearer-token auth.
-   - Tools:
-     - `browser_list_tabs`
-     - `browser_open_url`
-     - `browser_back`
-     - `browser_forward`
-     - `browser_reload`
-     - `browser_get_page` (URL, title, text, optional HTML)
-     - `browser_click` (CSS selector or visible text)
-     - `browser_type` (CSS selector, text, optional submit)
-     - `browser_eval` (JavaScript expression)
-   - Host `BrowserControlService` (AIDL `IJumpBrowserControl.execute(commandJson)`) protected
-     by the `browser.control` permission and enabled add-on record.
-   - Host Add-ons detail sheet displays endpoint URL and token with Copy actions.
-   - MCP server binds loopback only and stays active while the add-on is enabled and Jump
-     is running; disabling/unbinding stops the server.
-
-Not in v1 (planned next):
-
-- Proxy/VPN/Tor add-ons and WebView `ProxyController` routing / fail-closed downloads.
-- Extension background pages, host `fetch`, storage/settings UI, request blocking.
-- Repo/add-on cryptographic signatures (v1 uses HTTPS + SHA-256 + APK signer pinning).
-- Remote repository auto-update checks.
+1. **Sample extension** (`addons/sample-extension/`): adds a small floating page badge and
+   a click-to-open info panel (title, URL, word count).
+2. **Userscripts** (`addons/scripts/`): extension with `options_page` (`ui.html`) and
+   content scripts (`common.js`, `inject.js`). Provides a Via/Tampermonkey-style script
+   list and editor:
+   - Default Tampermonkey template for new scripts.
+   - Monospace editor with line numbers, Tab/Enter indentation, live metadata summary and
+     missing-metadata warning with an Add metadata button.
+   - Help sheet documenting metadata keys, matching examples and supported GM_* APIs.
+   - Save validation (metadata block required; offers to add default block; requires at
+     least one @match/@include), enable switches, delete confirmation.
+   - `@name`, `@namespace`, `@version`, `@description`, `@author`, `@match`, `@include`,
+     `@exclude-match`, `@exclude`, `@noframes`, `@run-at`, `@grant`, `@require`,
+     `@resource`, `@icon`, `@license`, `@homepageURL`, `@supportURL`, `@downloadURL`,
+     `@updateURL`.
+   - GM_* helpers: `GM_getValue/setValue/deleteValue/listValues`, `GM_addStyle`,
+     `GM_addElement`, `GM_setClipboard`, `GM_xmlhttpRequest`, `GM_download`, `GM_info`,
+     `unsafeWindow`.
+3. **MCP server** (`addons/mcp-server/`): separate APK module
+   (`dev.alge.jump.addon.mcp`), bound service with AIDL manifest/start/stop/state,
+   localhost-only Streamable HTTP MCP endpoint with bearer-token auth and browser control
+   tools. Host `AddonsActivity` displays endpoint/token with copy actions.
 
 ## Security and privacy rules
 
 - No telemetry; store/network requests only from explicit user actions.
 - Repo downloads require SHA-256 verification; service APK signer fingerprints are recorded
   on first install and must match on update/bind.
-- Add-on service validates caller package is `dev.alge.jump`.
+- Add-on bridge calls are bound to installed, enabled add-ons and per-add-on tokens;
+  manifest permissions are checked on every call.
+- Add-on pages can only load local add-on files; external subresources are blocked.
+- Add-on storage is isolated per add-on and cleared on uninstall.
+- Service add-on validates caller package is `dev.alge.jump`.
 - Host `BrowserControlService` checks caller UID/package against an enabled service add-on
   with `browser.control` permission.
 - MCP binds `127.0.0.1` only and requires `Authorization: Bearer <token>`; token is generated
   per add-on start and shown only in the Add-ons page.
 - Extension files stay in app-private storage; no native code.
-- Uninstall stops/unbinds service add-ons and removes extracted extension files.
+- Uninstall stops/unbinds service add-ons and removes extracted extension files and storage.
 
 ## Implementation phases
 
@@ -279,28 +346,42 @@ Not in v1 (planned next):
 - Native `AddonsActivity` screen (Installed/Store tabs, Extensions/Services lists,
   provider-grouped store), Settings row and `jump://addons` routing.
 - Repo add/refresh/remove, install/update/toggle/uninstall, service state display/copy.
-- `scripts/package-addon-repo.sh` to build a local repo from the sample extension and MCP
-  add-on APK.
+- `scripts/package-addon-repo.sh` to build a local repo from reference extensions and the
+  MCP add-on APK.
 
 ### Phase 2 — Reference add-ons (v1)
 - `addons/sample-extension/`.
 - `addons/mcp-server/` with loopback MCP server and host control binding.
 - Host `BrowserControlService` and browser command execution.
 
-### Phase 3 — Next
+### Phase 3 — Add-on API v2 and Userscripts add-on (v2, 0.12.0)
+- Extension `options_page` UI with native `AddonPageActivity` shell.
+- Token-bound, permission-checked `AddonBridge` host API and add-on storage (schema v6).
+- Expanded browser-control commands for service add-ons.
+- Install/update permission confirmation and permission descriptions.
+- `addons/scripts/` Userscripts extension with Via/Tampermonkey-style editor and GM_* APIs.
+- Built-in Settings Scripts page and core script storage/injection removed.
+
+### Phase 4 — Next
 - Proxy/VPN/Tor service add-on support, `ProxyController` and network routing/fail-closed.
-- Extension background APIs, request rules, actions/settings.
-- Repository/add-on signatures and update checks.
+- Extension background pages/events and request blocking rules.
+- Repository/add-on cryptographic signatures and optional update checks.
+- Service add-on UI activity launch capability.
 
 ## Verification checklist
 
-- Debug and release builds pass; release APK stays under 1 MB.
-- `jump://addons` opens from Settings; repo add/refresh lists add-ons.
+- Debug and release builds pass; release APK stays under 700 KB.
+- `jump://addons` opens from Settings; repo add/refresh lists add-ons; install confirmation
+  shows requested permissions.
 - Sample extension installs, injects badge/panel on matching pages, toggles off and
   uninstalls cleanly.
+- Userscripts add-on installs, opens its add-on page from the detail sheet and browser menu
+  Scripts action (when enabled in Customize menu), creates/edits/saves/deletes scripts, shows metadata help, and injects
+  matching enabled scripts into pages; disabling a script stops injection; GM_* helpers work.
+- Extension bridge rejects missing/wrong tokens and missing permissions; add-on page blocks
+  external subresources; storage is isolated per add-on and cleared on uninstall.
 - MCP add-on installs via store/installer, binds/starts, shows endpoint/token.
 - MCP `initialize`, `tools/list`, `tools/call` work over loopback with token; calls without
-  token fail.
-- Browser control tools navigate/read/click/type/evaluate and back/reload work.
+  token fail; new browser-control commands work for authorized service add-ons.
 - Disabling/uninstalling MCP add-on stops the server and unauthorized callers are rejected.
 - Crash buffer clean; working tree clean.

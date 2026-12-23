@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 700 KB" src="https://img.shields.io/badge/APK-%3C%20700%20KB-E63B12?style=flat-square">
-    <img alt="Version 0.11.2" src="https://img.shields.io/badge/version-0.11.2-111214?style=flat-square">
+    <img alt="Version 0.12.0" src="https://img.shields.io/badge/version-0.12.0-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -28,7 +28,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 - **Native UI.** Tabs, toolbars, dialogs, sheets, and settings are native views. Internal
   pages are generated locally and rendered by the same WebView.
 - **On-device data.** Preferences live in `SharedPreferences`, structured data in SQLite,
-  and bookmarks, history, downloads, saved pages, filters, and scripts stay on the device.
+  and bookmarks, history, downloads, saved pages, filters, and add-on data stay on the device.
 - **Consistent UI.** One palette, one icon family, predictable motion, and matched day/night
   chrome.
 
@@ -75,7 +75,17 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   happen only on explicit user actions.
 - Extension add-ons are ZIP packages with an `addon.json` manifest, content scripts and CSS
   injected into matching pages; downloads are SHA-256 verified and ZIP extraction is
-  path/size limited. A reference extension lives in `addons/sample-extension`.
+  path/size limited. Extension add-ons can also declare an `options_page` HTML/JS UI opened
+  in a native add-on page with swipe-back and a permission-checked host bridge (storage,
+  tabs, browser control, UI toasts, clipboard, preferences, HTTP and add-on files). Every
+  bridge call is bound to the add-on's token and declared permissions; install/update dialogs
+  show the permissions before confirmation. Reference extensions live in
+  `addons/sample-extension` and `addons/scripts`.
+- Userscripts (`addons/scripts`) is the reference script-manager extension: a Tampermonkey
+  style list and editor with a default template, live metadata hints, metadata/API help,
+  match/exclude rules, enable switches, GM_* helpers and isolated storage. It opens from
+  Add-ons → Userscripts → Open add-on or the Scripts action in the browser menu (when
+  enabled in Customize menu).
 - Service add-ons are APK packages bound over AIDL with signer pinning and declared
   permissions. `addons/mcp-server` is a reference MCP add-on that exposes a localhost-only
   Streamable HTTP MCP endpoint with bearer-token auth and browser tools (tabs, navigation,
@@ -91,7 +101,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   counter, and a "Mark as ad" element picker.
 - Do Not Track / Global Privacy Control signals, WebRTC disable option, third-party cookie
   policy, and HTTPS certificate warnings.
-- User scripts with URL match patterns.
+- User scripts are provided by the Userscripts add-on with Tampermonkey-style metadata, URL match patterns and GM_* helpers.
 - Optional automatic resource sniffer with a floating Resources button when page or network
   media is detected; sniffed resources are saved per page and open in new tabs while the
   Resources page stays intact across reloads and restarts.
@@ -119,7 +129,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.11.0` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.12.0` — see [CHANGELOG.md](CHANGELOG.md) |
 | License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
@@ -142,7 +152,7 @@ ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/grad
   ./gradlew --no-daemon :app:assembleRelease
 ```
 
-To build a local add-on repository containing the sample extension and MCP add-on APK:
+To build a local add-on repository containing the reference extensions and MCP add-on APK:
 
 ```bash
 scripts/package-addon-repo.sh

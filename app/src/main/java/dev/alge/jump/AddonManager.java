@@ -46,6 +46,7 @@ public final class AddonManager {
     public static final String ACTION_BROWSER_CONTROL = "dev.alge.jump.action.BROWSER_CONTROL";
     public static final String PERM_BROWSER_CONTROL = "browser.control";
     public static final String HOST_PACKAGE = "dev.alge.jump";
+    public static final String SCRIPTS_ADDON_ID = "dev.alge.jump.addon.scripts";
 
     public interface Callback {
         void done(boolean ok, String message);
@@ -247,11 +248,13 @@ public final class AddonManager {
             String manifestJson = readFile(mf);
             AddonManifest m = AddonManifest.parse(manifestJson);
             if (!AddonManifest.TYPE_EXTENSION.equals(m.type)) throw new IllegalArgumentException("Not an extension add-on");
+            if (m.apiVersion > AddonManifest.API_VERSION) throw new IllegalArgumentException("Add-on requires a newer Jump API");
             if (!addon.id.equals(m.id)) throw new IllegalArgumentException("Manifest id does not match repository id");
             for (AddonManifest.ContentScript cs : m.contentScripts) {
                 for (String p : cs.js) requireInside(tmpDir, p);
                 for (String p : cs.css) requireInside(tmpDir, p);
             }
+            if (!m.optionsPage.isEmpty()) requireInside(tmpDir, m.optionsPage);
             File finalDir = new File(addonsDir, safe);
             deleteRecursive(finalDir);
             if (!tmpDir.renameTo(finalDir)) throw new IOException("Unable to install add-on files");
@@ -454,6 +457,7 @@ public final class AddonManager {
         if (AddonManifest.TYPE_EXTENSION.equals(a.type)) {
             File dir = a.path != null && !a.path.isEmpty() ? new File(a.path) : new File(new File(ctx.getFilesDir(), "addons"), safeName(id));
             deleteRecursive(dir);
+            data.addonStorageClear(id);
             data.deleteAddon(id);
             callback(cb, true, "Uninstalled " + a.name);
             notifyChanged();
@@ -816,12 +820,19 @@ public final class AddonManager {
                     } catch (Throwable ignored) {
                     }
                 }
+                StringBuilder js = new StringBuilder();
                 for (String p : cs.js) {
                     try {
-                        String js = readFile(new File(dir, p));
-                        if (!js.isEmpty()) tab.injectAddonJs(js);
+                        String code = readFile(new File(dir, p));
+                        if (!code.isEmpty()) {
+                            if (js.length() > 0) js.append("\n;\n");
+                            js.append(code);
+                        }
                     } catch (Throwable ignored) {
                     }
+                }
+                if (js.length() > 0) {
+                    tab.injectAddonScript(AddonBridge.wrapContentScript(ctx, a.id, js.toString()));
                 }
             }
         }
@@ -853,6 +864,36 @@ public final class AddonManager {
             if (!t.isEmpty()) out.add(t);
         }
         return out;
+    }
+
+    /** Per-add-on host bridge token embedded in injected content scripts and add-on pages. */
+    public static String bridgeToken(Context c, String addonId) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest((JumpApp.bridgeSecret(c) + ":" + addonId).getBytes(StandardCharsets.UTF_8));
+            return hex(digest);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    public static File addonDir(Context c, Data.Addon a) {
+        if (a == null) return null;
+        File base = new File(c.getApplicationContext().getFilesDir(), "addons");
+        return a.path != null && !a.path.isEmpty() ? new File(a.path) : new File(base, safeName(a.id));
+    }
+
+    public static String readAddonText(Context c, Data.Addon a, String relative) throws Exception {
+        File dir = addonDir(c, a);
+        if (dir == null || !dir.isDirectory()) throw new IllegalArgumentException("Add-on files are missing");
+        AddonManifest.validateRelativePath(relative);
+        File f = new File(dir, relative);
+        String root = dir.getCanonicalPath();
+        if (!f.getCanonicalPath().startsWith(root + File.separator)) {
+            throw new IllegalArgumentException("Unsafe add-on file path");
+        }
+        if (!f.isFile()) throw new IllegalArgumentException("Add-on file not found");
+        return readFile(f);
     }
 
     private static String safeName(String id) {

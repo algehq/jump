@@ -29,7 +29,7 @@ public final class Data {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "jump.db", null, 5);
+            super(c, "jump.db", null, 6);
         }
 
         @Override
@@ -37,12 +37,12 @@ public final class Data {
             db.execSQL("CREATE TABLE bookmarks(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, fav INTEGER DEFAULT 0, folder TEXT DEFAULT '', created INTEGER, position INTEGER DEFAULT 0)");
             db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, url TEXT, time INTEGER, visit INTEGER DEFAULT 1)");
             db.execSQL("CREATE TABLE downloads(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, path TEXT, title TEXT, mime TEXT, total INTEGER DEFAULT 0, done INTEGER DEFAULT 0, status INTEGER DEFAULT 0, time INTEGER, dmid INTEGER DEFAULT -1)");
-            db.execSQL("CREATE TABLE scripts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, namespace TEXT, description TEXT, version TEXT, code TEXT, enabled INTEGER DEFAULT 1, run_at TEXT DEFAULT 'document-end', matches TEXT, created INTEGER)");
             db.execSQL("CREATE TABLE site_rules(site TEXT PRIMARY KEY, flags INTEGER DEFAULT 0)");
             db.execSQL("CREATE TABLE site_ua(site TEXT PRIMARY KEY, ua TEXT)");
             createPasswordsTable(db);
             createSniffedTable(db);
             createAddonTables(db);
+            createAddonStorageTable(db);
             createIndexes(db);
         }
 
@@ -51,6 +51,7 @@ public final class Data {
             if (oldVersion < 3) createPasswordsTable(db);
             if (oldVersion < 4) createSniffedTable(db);
             if (oldVersion < 5) createAddonTables(db);
+            if (oldVersion < 6) createAddonStorageTable(db);
             if (oldVersion < 2) createIndexes(db);
             else {
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
@@ -71,6 +72,10 @@ public final class Data {
             db.execSQL("CREATE TABLE IF NOT EXISTS addons(id TEXT PRIMARY KEY, type TEXT, name TEXT, version TEXT, version_code INTEGER, package_name TEXT, path TEXT, enabled INTEGER DEFAULT 0, permissions TEXT, repo_url TEXT, signer TEXT, manifest TEXT, installed INTEGER DEFAULT 0, updated INTEGER)");
         }
 
+        private static void createAddonStorageTable(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS addon_storage(addon_id TEXT, key TEXT, value TEXT, updated INTEGER, PRIMARY KEY(addon_id, key))");
+        }
+
         private static void createIndexes(SQLiteDatabase db) {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_bookmarks_url ON bookmarks(url)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_url_time ON history(url, time DESC)");
@@ -83,7 +88,6 @@ public final class Data {
 
     private final Map<String, Integer> siteFlagsCache = new HashMap<>();
     private final Map<String, String> siteUaCache = new HashMap<>();
-    private List<Script> scriptCache;
     private int historyWrites = 0;
 
     // ---- Models -------------------------------------------------------------------------
@@ -135,15 +139,6 @@ public final class Data {
         public int versionCode;
         public boolean enabled, installed;
         public long updated;
-    }
-
-    public static final class Script {
-        public long id;
-        public String name = "New script", namespace = "", description = "", version = "1.0", code = "";
-        public boolean enabled = true;
-        public String runAt = "document-end";
-        public String matches = "*://*/*";
-        public long created;
     }
 
     private static Bookmark readBookmark(Cursor c) {
@@ -630,66 +625,44 @@ public final class Data {
         helper.getWritableDatabase().update("addons", v, "id=?", new String[]{id == null ? "" : id});
     }
 
-    // ---- Scripts ------------------------------------------------------------------------
-    private static Script readScript(Cursor c) {
-        Script s = new Script();
-        s.id = c.getLong(0);
-        s.name = c.getString(1);
-        s.namespace = c.getString(2);
-        s.description = c.getString(3);
-        s.version = c.getString(4);
-        s.code = c.getString(5);
-        s.enabled = c.getInt(6) == 1;
-        s.runAt = c.getString(7);
-        s.matches = c.getString(8);
-        s.created = c.getLong(9);
-        return s;
-    }
-
-    public List<Script> scripts() {
-        synchronized (this) {
-            if (scriptCache != null) return new ArrayList<>(scriptCache);
-        }
-        List<Script> out = new ArrayList<>();
-        Cursor c = helper.getReadableDatabase().rawQuery("SELECT id,name,namespace,description,version,code,enabled,run_at,matches,created FROM scripts ORDER BY id DESC", null);
-        while (c.moveToNext()) out.add(readScript(c));
+    // ---- Add-on storage -----------------------------------------------------------------
+    public String addonStorageGet(String addonId, String key) {
+        if (addonId == null || key == null) return null;
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT value FROM addon_storage WHERE addon_id=? AND key=? LIMIT 1", new String[]{addonId, key});
+        String v = c.moveToFirst() ? c.getString(0) : null;
         c.close();
-        synchronized (this) {
-            scriptCache = new ArrayList<>(out);
-        }
-        return out;
+        return v;
     }
 
-    public long saveScript(Script s) {
+    public void addonStorageSet(String addonId, String key, String value) {
+        if (addonId == null || key == null) return;
         ContentValues v = new ContentValues();
-        v.put("name", s.name);
-        v.put("namespace", s.namespace);
-        v.put("description", s.description);
-        v.put("version", s.version);
-        v.put("code", s.code);
-        v.put("enabled", s.enabled ? 1 : 0);
-        v.put("run_at", s.runAt);
-        v.put("matches", s.matches);
-        long id;
-        if (s.id > 0) {
-            helper.getWritableDatabase().update("scripts", v, "id=?", new String[]{String.valueOf(s.id)});
-            id = s.id;
-        } else {
-            v.put("created", System.currentTimeMillis());
-            id = helper.getWritableDatabase().insert("scripts", null, v);
-        }
-        synchronized (this) {
-            scriptCache = null;
-        }
-        s.id = id;
-        return id;
+        v.put("addon_id", addonId);
+        v.put("key", key);
+        v.put("value", value == null ? "" : value);
+        v.put("updated", System.currentTimeMillis());
+        helper.getWritableDatabase().insertWithOnConflict("addon_storage", null, v, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
-    public void deleteScript(long id) {
-        helper.getWritableDatabase().delete("scripts", "id=?", new String[]{String.valueOf(id)});
-        synchronized (this) {
-            scriptCache = null;
-        }
+    public void addonStorageRemove(String addonId, String key) {
+        if (addonId == null || key == null) return;
+        helper.getWritableDatabase().delete("addon_storage", "addon_id=? AND key=?", new String[]{addonId, key});
+    }
+
+    public void addonStorageClear(String addonId) {
+        if (addonId == null) return;
+        helper.getWritableDatabase().delete("addon_storage", "addon_id=?", new String[]{addonId});
+    }
+
+    public List<String> addonStorageKeys(String addonId) {
+        List<String> out = new ArrayList<>();
+        if (addonId == null) return out;
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT key FROM addon_storage WHERE addon_id=? ORDER BY key", new String[]{addonId});
+        while (c.moveToNext()) out.add(c.getString(0));
+        c.close();
+        return out;
     }
 
     // ---- Site rules ---------------------------------------------------------------------

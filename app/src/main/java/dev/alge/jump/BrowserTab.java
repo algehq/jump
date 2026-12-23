@@ -190,6 +190,7 @@ public final class BrowserTab {
         w.setWebViewClient(new TabClient());
         w.setWebChromeClient(new TabChrome());
         w.addJavascriptInterface(new Bridge(), "jump");
+        w.addJavascriptInterface(new AddonBridge(c), "JumpAddonHost");
         w.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
                 host.onDownloadRequested(BrowserTab.this, url, userAgent, contentDisposition, mimetype));
         w.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
@@ -592,14 +593,13 @@ public final class BrowserTab {
         evaluate(js, null);
     }
 
-    /** Injects extension add-on JavaScript wrapped so one add-on cannot break the page. */
-    public void injectAddonJs(String code) {
-        if (code == null || code.isEmpty()) return;
-        evaluate("(function(){try{\n" + code
-                + "\n}catch(e){try{console.error('Jump addon error:',e);}catch(_){}}})();", null);
+    /** Injects a pre-wrapped extension add-on script with its host API bridge. */
+    public void injectAddonScript(String script) {
+        if (script == null || script.isEmpty()) return;
+        evaluate(script, null);
     }
 
-    /** Scripts, cosmetic filters and per-site CSS to run once a page finishes. */
+    /** Cosmetic filters and per-site CSS to run once a page finishes. */
     void onPageReady() {
         Context c = ctx();
         if (!Urls.isHttp(url) && !isInternal) {
@@ -610,7 +610,6 @@ public final class BrowserTab {
             if (!css.isEmpty()) injectCss(css);
         }
         if (isHttpPage()) {
-            if (Prefs.get(c).scriptsEnabled()) injectUserScripts();
             Inject.applyNightAndMedia(this);
             AddonManager.get(c).injectExtensions(this);
             applyForceZoom();
@@ -622,52 +621,6 @@ public final class BrowserTab {
 
     public boolean isHttpPage() {
         return url != null && (url.startsWith("http://") || url.startsWith("https://")) && !InternalPages.isInternalUrl(url);
-    }
-
-    private void injectUserScripts() {
-        String host = Urls.host(url);
-        for (Data.Script s : Data.get(ctx()).scripts()) {
-            if (!s.enabled) continue;
-            if (!matchesScript(s, url, host)) continue;
-            String wrapped = "(function(){\n" + s.code + "\n})();";
-            evaluate(wrapped, null);
-        }
-    }
-
-    private static boolean matchesScript(Data.Script s, String url, String host) {
-        String m = s.matches == null || s.matches.trim().isEmpty() ? "*://*/*" : s.matches;
-        for (String line : m.split("[\\n,]+")) {
-            String pat = line.trim();
-            if (pat.isEmpty()) continue;
-            if (pat.equals("*") || pat.equals("*://*/*") || pat.equals("<all_urls>")) return true;
-            if (pat.equals("*://*/*") || pat.equals("*://*")) return true;
-            String p = pat;
-            if (p.matches("\\*://\\*/\\.?")) return true;
-            // very small match-pattern implementation: scheme://host/path
-            String rest = p;
-            String scheme = "*";
-            int i = p.indexOf("://");
-            if (i > 0) {
-                scheme = p.substring(0, i);
-                rest = p.substring(i + 3);
-            }
-            if (scheme.equals("http") && !url.startsWith("http://")) continue;
-            if (scheme.equals("https") && !url.startsWith("https://")) continue;
-            int slash = rest.indexOf('/');
-            String phost = slash >= 0 ? rest.substring(0, slash) : rest;
-            String ppath = slash >= 0 ? rest.substring(slash) : "/*";
-            if (phost.startsWith("*.")) {
-                String base = phost.substring(2);
-                if (!(host.equals(base) || host.endsWith("." + base))) continue;
-            } else if (!phost.equals("*") && !host.equalsIgnoreCase(phost)) {
-                continue;
-            }
-            String regex = ("^" + ppath.replace(".", "\\.").replace("*", ".*") + "$");
-            String path = Uri.parse(url).getEncodedPath();
-            if (path == null || path.isEmpty()) path = "/";
-            if (path.matches(regex)) return true;
-        }
-        return false;
     }
 
     public void findInPage(String q) {

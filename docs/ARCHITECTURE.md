@@ -36,11 +36,11 @@ the `:addons:mcp-server` application module (`dev.alge.jump.addon.mcp`).
 | `Dialogs` | Dialog and bottom-sheet builder: rounded panel, scrollable capped body, circular toggle indicators, text buttons |
 | `SiteSheets` | Bottom sheets for site configuration, ad blocking and link/image context actions |
 | `MenuActions` | Action metadata: ids, labels, icons, checked states for menu and context actions |
-| `SettingsActivity` | Settings home with search plus sub-pages (General, Privacy, Advanced, Scripts, About, Ad blocking, Sites, Night mode, Reader, Toolbars, Long-press actions) with slide transitions |
+| `SettingsActivity` | Settings home with search plus sub-pages (General, Privacy, Advanced, About, Ad blocking, Sites, Night mode, Reader, Toolbars, Long-press actions) with slide transitions |
 | `CustomizeActivity` | Live home-page customization preview and editors |
 | `QrScanActivity` | Camera2 + ZXing QR scanner with torch and permission handling |
 | `Prefs` | Typed preference wrapper over `jump_prefs` |
-| `Data` | SQLite store (schema v5): bookmarks/favorites, history, downloads, user scripts, passwords, sniffed resources, add-on repositories and installed add-ons |
+| `Data` | SQLite store (schema v6): bookmarks/favorites, history, downloads, passwords, sniffed resources, add-on repositories, installed add-ons and per-add-on storage |
 | `AdBlock` | ABP-style filter parser/matcher, cosmetic rules, blocked counters |
 | `SiteConf` | Per-site overrides (desktop, JS, ad blocking, images, cookies) |
 | `Cookies` | Third-party cookie policy, DNT/GPC headers, WebRTC shim, clearing helpers |
@@ -51,7 +51,9 @@ the `:addons:mcp-server` application module (`dev.alge.jump.addon.mcp`).
 | `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
 | `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
 | `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
-| `AddonManager` | Add-on store/install/extract/verify lifecycle, service binding, signer pinning, extension injection |
+| `AddonManager` | Add-on store/install/extract/verify lifecycle, service binding, signer pinning, extension injection, bridge tokens, add-on files |
+| `AddonBridge` | Token- and permission-checked host bridge for extension content scripts and add-on pages (storage, tabs, browser control, UI, clipboard, prefs, HTTP) |
+| `AddonPageActivity` | Native shell for extension `options_page` UIs: header/reload, swipe-back, local asset serving, blocked external subresources |
 | `BrowserControl` / `BrowserControlService` | AIDL browser-control command execution for authorized service add-ons (`browser.control`) |
 | `Icons` | Maps semantic icon ids to the bundled vector drawables and applies tint |
 | `SwitchView` | Custom animated switch used in settings/sheets |
@@ -61,12 +63,26 @@ the `:addons:mcp-server` application module (`dev.alge.jump.addon.mcp`).
 Add-ons come in two forms with one store (`jump://addons`, Settings -> Add-ons) and one
 manifest style; see `ADDON_PLAN.md` for the full spec.
 
-- **Extension add-ons**: a ZIP containing `addon.json` plus JS/CSS assets. The store
+- **Extension add-ons**: a ZIP containing `addon.json` plus JS/CSS/HTML assets. The store
   downloads from a `repo.json` index, verifies SHA-256, validates entry paths/sizes, and
   extracts to `files/addons/<id>/`. Enabled extensions are read from SQLite and injected in
   `BrowserTab.onPageReady()` after page load: matching CSS gets one `<style>` element per
-  add-on and JS is wrapped in a try/catch IIFE. Match patterns support `<all_urls>`,
-  `*://*/*`, scheme/host/path wildcards and `*.domain` hosts.
+  add-on and JS files are combined and wrapped in a try/catch IIFE with a closure-scoped
+  `jumpAddon` API. Match patterns support `<all_urls>`, `*://*/*`, scheme/host/path
+  wildcards and `*.domain` hosts.
+- **Extension host bridge**: `BrowserTab` exposes `JumpAddonHost.invoke(addonId, token,
+  method, params)` to every WebView. `AddonBridge` validates that the add-on is an
+  installed, enabled extension, checks the per-add-on token derived from Jump's runtime
+  secret, and enforces manifest permissions (`storage`, `ui`, `clipboard`, `tabs`,
+  `browser.control`, `settings`, `network`) for each call. Storage lives in the
+  `addon_storage` table keyed by add-on id; uninstall clears it. Browser methods delegate
+  to `BrowserControl`; HTTP requests have timeouts and a 2 MB response cap.
+- **Add-on pages**: an extension manifest may declare `options_page` (or `ui_page`/`page`).
+  `AddonsActivity` offers "Open add-on" for enabled extensions and launches
+  `AddonPageActivity`, which serves only files inside the add-on directory from
+  `https://jump-addon.local/...`, injects the token-bound `jumpAddon` API into the HTML,
+  blocks external subresources, disables file/content access and mixed content, and opens
+  external links in the browser. The page has a native title/reload bar and swipe-back.
 - **Service add-ons**: APK modules declaring a `dev.alge.jump.action.ADDON_SERVICE` service
   implementing `dev.alge.jump.addon.IJumpAddonService` (`getManifest`, `start`, `stop`,
   `getState`). The store downloads/verifies the APK, opens Android's package installer,
@@ -76,15 +92,18 @@ manifest style; see `ADDON_PLAN.md` for the full spec.
 - **Browser control**: the host exports `BrowserControlService` with
   `IJumpBrowserControl.execute(commandJson)`. It authorizes only enabled service add-ons
   with the `browser.control` permission and a matching signer, then executes commands on
-  the main thread (`list_tabs`, `open_url`, `back`, `forward`, `reload`, `get_page`,
-  `click`, `type`, `eval`). The reference MCP add-on binds this service and serves a
-  localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a per-start bearer token,
-  exposing the same operations as MCP tools.
+  the main thread (`list_tabs`, `open_url`/`navigate`, `new_tab`, `close_tab`,
+  `activate_tab`, `back`, `forward`, `reload`, `get_page`, `click`, `type`, `eval`,
+  `open_settings`, `open_addons`, `open_internal`). The reference MCP add-on binds this
+  service and serves a localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a
+  per-start bearer token, exposing browser tools. Extension add-ons reach the same engine
+  through `AddonBridge` with `tabs`/`browser.control`.
 - **Store/UI**: `AddonsActivity` is a native screen opened from Settings -> Add-ons or
   `jump://addons` (the browser internal page was removed). It has Installed and Store tabs:
   Installed separates Extensions and Services in a segmented list with enable switches,
   status lines and detail bottom sheets; Store groups add-ons by repository/provider and
-  offers install/update actions. Add repository / Remove repository / Refresh use native
+  offers install/update actions. Install/update opens a confirmation listing requested
+  permissions with descriptions. Add repository / Remove repository / Refresh use native
   `Dialogs.build` inputs/confirmations and `AddonManager`. The activity rebuilds through
   `AddonManager.Listener` when state changes. Network fetches happen only on Add
   repository, Refresh, and Install actions.
@@ -237,7 +256,7 @@ the opener still exists, before the double-back exit handler.
 - `WebChromeClient`: progress, title, favicon, file chooser, custom view (full screen
   video), permission requests, JS dialogs.
 - JS bridge `window.jump.postMessage(secret, json)` exposed as `@JavascriptInterface`.
-- Injection of the bridge secret, helper scripts, user scripts, reader extraction, find
+- Injection of the bridge secret, helper scripts, extension add-ons, reader extraction, find
   helpers and cosmetic ad-blocking CSS. Night mode leaves page `color-scheme` untouched;
   `BrowserTab` applies `WebSettingsCompat.setAlgorithmicDarkeningAllowed(night &&
   Prefs.forceDark())`, where `forceDark()` maps to the reference `nightcss` key (legacy
@@ -374,13 +393,12 @@ expanded search state and suggestion fill-in button.
   privacy, per-site rules, menu customisation, long-press actions (`keyback`=2 scroll to
   top, `keyforward`=3 scroll to bottom, `keyhome`=4 focus address bar, `keytab`=5 new tab,
   `keymenu`=1 reload) and counters.
-- `Data` uses SQLite (`jump.db`, schema version 5) with tables for bookmarks/favorites,
-  history, downloads, user scripts, per-site rules, encrypted passwords, persisted
-  sniffed resources, add-on repositories and installed add-ons; URL/time indexes
-  accelerate history lookups, history is pruned to the
+- `Data` uses SQLite (`jump.db`, schema version 6) with tables for bookmarks/favorites,
+  history, downloads, per-site rules, encrypted passwords, persisted sniffed resources,
+  add-on repositories, installed add-ons and per-add-on storage (`addon_storage`, keyed by
+  add-on id and key); URL/time indexes accelerate history lookups, history is pruned to the
   latest 5000 entries, sniffed resources are keyed by source page (latest 30 pages, 200
-  items each), and site flags/site UA/scripts are cached in memory and invalidated on
-  writes.
+  items each), and site flags/site UA are cached in memory and invalidated on writes.
 - `Passwords` encrypts stored passwords with an Android Keystore AES-GCM key, captures
   submitted login forms via injected JS (action 800), and fills saved credentials on chip
   tap (action 801) through `BrowserTab.applyPasswordTools()`. Never-save hosts live in
@@ -425,10 +443,11 @@ expanded search state and suggestion fill-in button.
   unless disabled they open a single-tab minimal chrome mode (close button replaces the
   site icon, bottom navigation hidden) and optionally pass through `jump://redirect`.
 - `SettingsActivity` builds its pages programmatically. The home page has a search field and
-  six categories; sub-pages support text rows, toggles, choice dialogs, input dialogs,
+  category rows (General, Customization, Privacy, Advanced, Add-ons, About); sub-pages support text rows, toggles, choice dialogs, input dialogs,
   checkbox masks and destructive confirmations. Search indexes every settings row and opens
   the matching page. Navigation uses a page stack so back pops one level with slide
-  animations. Placeholder pages/rows (Password manager, Language, subscriptions, Report
+  animations. User scripts are provided by the Userscripts add-on (`addons/scripts`) rather
+  than a Settings page. Placeholder pages/rows (Password manager, Language, subscriptions, Report
   abuse, Custom Tabs, auto-hide/search toolbar, force zoom, auto sniffer) are not shown;
   Night filter, reader theme/confirmation, full-screen, orientation, custom context menus
   and the custom search URL are wired to real behaviour, and double-back exits after the
