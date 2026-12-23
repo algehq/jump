@@ -10,7 +10,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -415,8 +414,11 @@ public final class Dialogs {
                 panel.addView(btns, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
 
-            final SwipeBackFrame root = new SwipeBackFrame(act);
-            root.setSwipeDistance(Ui.screenWidth(act));
+            final boolean[] dismissing = {false};
+            final boolean[] animating = {false};
+            final SheetDragFrame root = new SheetDragFrame(act);
+            root.setPanel(panel);
+            root.setScrollable(sc);
             if (sheet) {
                 FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
                 root.addView(panel, plp);
@@ -428,45 +430,45 @@ public final class Dialogs {
                 FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
                 root.addView(panel, plp);
             }
-            final boolean[] dismissing = {false};
-            final boolean[] animating = {false};
-            final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
-                @Override
-                public boolean canSwipeBack() {
-                    return d.isShowing() && !dismissing[0] && !animating[0];
-                }
+            if (sheet) {
+                root.setListener(new SheetDragFrame.Listener() {
+                    @Override
+                    public boolean canDrag() {
+                        return d.isShowing() && !dismissing[0] && !animating[0];
+                    }
 
-                @Override
-                public void onSwipeBackStart() {
-                    panel.animate().cancel();
-                }
+                    @Override
+                    public void onDragStart() {
+                        panel.animate().cancel();
+                    }
 
-                @Override
-                public void onSwipeBackProgress(float progress) {
-                    panel.setTranslationX(progress * Ui.screenWidth(act));
-                }
+                    @Override
+                    public void onDrag(float offsetY) {
+                        panel.setTranslationY(offsetY);
+                    }
 
-                @Override
-                public void onSwipeBackCancel() {
-                    animating[0] = true;
-                    panel.animate().translationX(0f).setDuration(180)
-                            .setInterpolator(new DecelerateInterpolator())
-                            .withEndAction(() -> animating[0] = false).start();
-                }
+                    @Override
+                    public void onDragCancel() {
+                        animating[0] = true;
+                        panel.animate().translationY(0f).setDuration(180)
+                                .setInterpolator(new DecelerateInterpolator())
+                                .withEndAction(() -> animating[0] = false).start();
+                    }
 
-                @Override
-                public void onSwipeBackComplete() {
-                    animating[0] = true;
-                    dismissing[0] = true;
-                    panel.animate().translationX(Ui.screenWidth(act)).setDuration(160)
-                            .setInterpolator(new AccelerateInterpolator(1.3f))
-                            .withEndAction(() -> {
-                                animating[0] = false;
-                                d.dismiss();
-                            }).start();
-                }
-            };
-            root.setListener(swipeListener);
+                    @Override
+                    public void onDragComplete() {
+                        animating[0] = true;
+                        dismissing[0] = true;
+                        float target = panel.getHeight() + Ui.dp(act, 24);
+                        panel.animate().translationY(target).setDuration(160)
+                                .setInterpolator(new AccelerateInterpolator(1.3f))
+                                .withEndAction(() -> {
+                                    animating[0] = false;
+                                    d.dismiss();
+                                }).start();
+                    }
+                });
+            }
             root.setOnClickListener(v -> {
                 if (cancelable && !dismissing[0] && !animating[0]) d.cancel();
             });
@@ -486,46 +488,6 @@ public final class Dialogs {
             d.setCanceledOnTouchOutside(false);
             d.setCancelable(cancelable);
             d.show();
-            if (Build.VERSION.SDK_INT >= 34) {
-                final Object[] backToken = new Object[1];
-                backToken[0] = BackSwipe.register(d, new BackSwipe.Target() {
-                    @Override
-                    public boolean canSwipeBack() {
-                        return swipeListener.canSwipeBack();
-                    }
-
-                    @Override
-                    public void onSwipeStart() {
-                        swipeListener.onSwipeBackStart();
-                    }
-
-                    @Override
-                    public void onSwipeProgress(float progress) {
-                        swipeListener.onSwipeBackProgress(progress);
-                    }
-
-                    @Override
-                    public void onSwipeCancel() {
-                        swipeListener.onSwipeBackCancel();
-                    }
-
-                    @Override
-                    public void onSwipeComplete() {
-                        swipeListener.onSwipeBackComplete();
-                    }
-
-                    @Override
-                    public void onBack() {
-                        if (cancelable) d.cancel();
-                    }
-                });
-                d.setOnDismissListener(dialog -> {
-                    if (backToken[0] != null) {
-                        BackSwipe.unregister(d, backToken[0]);
-                        backToken[0] = null;
-                    }
-                });
-            }
             if (editRef[0] != null) {
                 editRef[0].requestFocus();
                 if (w != null) w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);

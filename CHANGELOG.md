@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.11.1] — 2026-12-23
+
+### Fixed
+- Opening Settings, Customization and Add-ons now animates the page from the right while
+  the previous page shifts and fades left in sync, matching nested Settings page
+  transitions instead of applying a separate window push.
+- Dialogs no longer slide sideways when swiping or pressing back; back and manual close
+  dismiss them normally, and tapping outside dismisses both dialogs and sheets again.
+- Bottom sheets dismiss by dragging down instead of sideways; outside tap and back close
+  them normally.
+
 ## [0.11.0] — 2026-12-23
 
 ### Added

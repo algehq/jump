@@ -186,10 +186,11 @@ separately because R8 can break reflection/bridge paths.
   no page history closes the new tab and returns to the originating tab; otherwise
   double-back exits.
 - Swipe-right back gesture works from anywhere on the screen on Settings pages
-  (including nested pages and the root back to the browser), Customization, Add-ons and
-  dialogs/sheets: the interface follows the finger, reveals the previous page or browser
-  behind it, and settles back or completes the back navigation; browser pages are
-  unaffected.
+  (including nested pages and the root back to the browser), Customization and Add-ons:
+  the interface follows the finger, reveals the previous page or browser behind it with
+  the same shift-and-fade depth transition, and settles back or completes the back
+  navigation; browser pages are unaffected. Dialogs close normally on back/outside tap
+  without sideways swiping; bottom sheets close by dragging down, outside tap or back.
 - Settings -> Add-ons and `jump://addons` open the native Add-ons screen (no WebView page)
   using Jump's flat Via-style lists (no card boxes; header/rows/detail sheets match Settings):
   Installed and Store tabs, Installed splits Extensions and Services with accent text

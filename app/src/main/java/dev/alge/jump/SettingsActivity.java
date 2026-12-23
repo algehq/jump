@@ -50,6 +50,7 @@ public class SettingsActivity extends FragmentActivity {
     private String currentArg = null;
     private int statusBar = 0;
     private boolean animating = false;
+    private boolean finishing = false;
     private Object backToken;
     private android.app.Activity belowActivity;
 
@@ -104,8 +105,20 @@ public class SettingsActivity extends FragmentActivity {
             currentId = "home";
             openPage("home", null, false);
             openPage(start, null, true);
+            if (belowActivity != null) PageTransitions.startOpen(belowActivity);
         } else {
             openPage("home", null, false);
+            if (belowActivity != null) {
+                container.setTranslationX(Ui.screenWidth(this));
+                animating = true;
+                container.post(() -> {
+                    if (finishing || isFinishing() || isDestroyed()) return;
+                    PageTransitions.startOpen(belowActivity);
+                    container.animate().translationX(0f).setDuration(220)
+                            .setInterpolator(new DecelerateInterpolator(1.4f))
+                            .withEndAction(() -> animating = false).start();
+                });
+            }
         }
         if (Build.VERSION.SDK_INT < 34) {
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -174,15 +187,29 @@ public class SettingsActivity extends FragmentActivity {
     }
 
     public void finishSlide() {
+        if (finishing) return;
+        finishing = true;
+        animating = true;
         PageTransitions.animateBelow(belowActivity, 1f, 220);
-        finish();
-        overridePendingTransition(R.anim.stay, R.anim.slide_out_right);
+        if (pageRoot != null) {
+            pageRoot.animate().cancel();
+            pageRoot.animate().translationX(Ui.screenWidth(this)).setDuration(220)
+                    .setInterpolator(new AccelerateInterpolator(1.3f))
+                    .withEndAction(() -> {
+                        animating = false;
+                        finish();
+                        overridePendingTransition(0, 0);
+                    }).start();
+        } else {
+            finish();
+            overridePendingTransition(0, 0);
+        }
     }
 
     private final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
         @Override
         public boolean canSwipeBack() {
-            return !animating && pageRoot != null;
+            return !animating && !finishing && pageRoot != null;
         }
 
         @Override
@@ -261,6 +288,7 @@ public class SettingsActivity extends FragmentActivity {
                     return;
                 }
             }
+            finishing = true;
             PageTransitions.animateBelow(belowActivity, 1f, 180);
             top.animate().translationX(w).setDuration(180)
                     .setInterpolator(new AccelerateInterpolator(1.3f))

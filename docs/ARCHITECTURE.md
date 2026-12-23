@@ -136,11 +136,12 @@ and all native views pick up the new palette cleanly.
 
 - Settings pages push/pop with 220 ms full-width horizontal slides. A shared
   `SwipeBackFrame` adds an interactive swipe-right back gesture from anywhere on the
-  screen to Settings pages (including root back to the browser), Customization, Add-ons
-  and dialogs/sheets; the underlying page or activity is revealed while dragging and
-  settles on release. `PageTransitions` applies the same -30% shift and 0.6 fade to the
-  previous activity for separate settings screens, and Android 14+ predictive-back
-  progress feeds the same animation.
+  screen to Settings pages (including root back to the browser), Customization and
+  Add-ons; the underlying page or activity is revealed while dragging and settles on
+  release. `PageTransitions` applies the same -30% shift and 0.6 fade to the previous
+  activity for separate settings screens and drives the synchronized open animation;
+  Android 14+ predictive-back progress feeds the same animation. Dialogs close normally
+  on back/outside tap; bottom sheets use `SheetDragFrame` for drag-down dismissal.
 - Dialogs and the title-bar capsule popup open with 220 ms fade + 10% rise + 0.9 scale from
   the bottom pivot; close in 180 ms. `Dialogs.D.updateRows()` replaces the row list inside
   an existing dialog, used by the Site information and Ad blocking sheets so toggling an

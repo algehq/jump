@@ -28,6 +28,10 @@ final class PageTransitions {
     static void prepareBelow(Activity below) {
         if (below == null) return;
         pendingBelow = new WeakReference<>(below);
+    }
+
+    static void startOpen(Activity below) {
+        if (below == null) return;
         ensureBackdrop(below);
         View child = mainChild(below);
         if (child == null) return;

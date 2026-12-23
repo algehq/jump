@@ -53,6 +53,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     private boolean refreshing;
     private boolean addingRepo;
     private boolean swipeAnimating;
+    private boolean finishing;
     private Object backToken;
     private android.app.Activity belowActivity;
     private final Set<String> busy = new HashSet<>();
@@ -212,15 +213,24 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
     }
 
     private void finishSlide() {
+        if (finishing) return;
+        finishing = true;
+        swipeAnimating = true;
         PageTransitions.animateBelow(belowActivity, 1f, 220);
-        finish();
-        overridePendingTransition(R.anim.stay, R.anim.slide_out_right);
+        root.animate().cancel();
+        root.animate().translationX(Ui.screenWidth(this)).setDuration(220)
+                .setInterpolator(new AccelerateInterpolator(1.3f))
+                .withEndAction(() -> {
+                    swipeAnimating = false;
+                    finish();
+                    overridePendingTransition(0, 0);
+                }).start();
     }
 
     private final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
         @Override
         public boolean canSwipeBack() {
-            return !swipeAnimating && root != null;
+            return !swipeAnimating && !finishing && root != null;
         }
 
         @Override
@@ -246,6 +256,7 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
 
         @Override
         public void onSwipeBackComplete() {
+            finishing = true;
             root.animate().translationX(Ui.screenWidth(AddonsActivity.this)).setDuration(180)
                     .setInterpolator(new AccelerateInterpolator(1.3f))
                     .withEndAction(() -> {
@@ -331,6 +342,17 @@ public class AddonsActivity extends FragmentActivity implements AddonManager.Lis
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(swipeRoot);
         updateChrome(false);
+        if (belowActivity != null) {
+            root.setTranslationX(Ui.screenWidth(this));
+            swipeAnimating = true;
+            root.post(() -> {
+                if (finishing || isFinishing() || isDestroyed()) return;
+                PageTransitions.startOpen(belowActivity);
+                root.animate().translationX(0f).setDuration(220)
+                        .setInterpolator(new DecelerateInterpolator(1.4f))
+                        .withEndAction(() -> swipeAnimating = false).start();
+            });
+        }
     }
 
     private void applyContentPadding() {

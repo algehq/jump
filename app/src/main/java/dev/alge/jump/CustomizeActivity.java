@@ -35,13 +35,14 @@ public class CustomizeActivity extends FragmentActivity {
     private final TextView[] tabViews = new TextView[5];
     private int currentTab = 0;
     private boolean swipeAnimating;
+    private boolean finishing;
     private Object backToken;
     private android.app.Activity belowActivity;
 
     private final SwipeBackFrame.Listener swipeListener = new SwipeBackFrame.Listener() {
         @Override
         public boolean canSwipeBack() {
-            return !swipeAnimating && root != null;
+            return !swipeAnimating && !finishing && root != null;
         }
 
         @Override
@@ -67,6 +68,7 @@ public class CustomizeActivity extends FragmentActivity {
 
         @Override
         public void onSwipeBackComplete() {
+            finishing = true;
             root.animate().translationX(Ui.screenWidth(CustomizeActivity.this)).setDuration(180)
                     .setInterpolator(new AccelerateInterpolator(1.3f))
                     .withEndAction(() -> {
@@ -191,6 +193,17 @@ public class CustomizeActivity extends FragmentActivity {
         setContentView(swipeRoot);
         updateTabs();
         reloadPreview();
+        if (belowActivity != null) {
+            root.setTranslationX(Ui.screenWidth(this));
+            swipeAnimating = true;
+            root.post(() -> {
+                if (finishing || isFinishing() || isDestroyed()) return;
+                PageTransitions.startOpen(belowActivity);
+                root.animate().translationX(0f).setDuration(220)
+                        .setInterpolator(new DecelerateInterpolator(1.4f))
+                        .withEndAction(() -> swipeAnimating = false).start();
+            });
+        }
         if (Build.VERSION.SDK_INT < 34) {
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
@@ -202,9 +215,18 @@ public class CustomizeActivity extends FragmentActivity {
     }
 
     private void finishSlide() {
+        if (finishing) return;
+        finishing = true;
+        swipeAnimating = true;
         PageTransitions.animateBelow(belowActivity, 1f, 220);
-        finish();
-        overridePendingTransition(R.anim.stay, R.anim.slide_out_right);
+        root.animate().cancel();
+        root.animate().translationX(Ui.screenWidth(this)).setDuration(220)
+                .setInterpolator(new AccelerateInterpolator(1.3f))
+                .withEndAction(() -> {
+                    swipeAnimating = false;
+                    finish();
+                    overridePendingTransition(0, 0);
+                }).start();
     }
 
     private void updateTabs() {

@@ -2481,19 +2481,19 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
         if (page != null) i.putExtra("page", page);
         PageTransitions.prepareBelow(a);
         a.startActivity(i);
-        a.overridePendingTransition(R.anim.slide_in_right, R.anim.stay);
+        a.overridePendingTransition(0, 0);
     }
 
     public static void startCustomize(Activity a) {
         PageTransitions.prepareBelow(a);
         a.startActivity(new Intent(a, CustomizeActivity.class));
-        a.overridePendingTransition(R.anim.slide_in_right, R.anim.stay);
+        a.overridePendingTransition(0, 0);
     }
 
     public static void startAddons(Activity a) {
         PageTransitions.prepareBelow(a);
         a.startActivity(new Intent(a, AddonsActivity.class));
-        a.overridePendingTransition(R.anim.slide_in_right, R.anim.stay);
+        a.overridePendingTransition(0, 0);
     }
 
     public static void finishSlide(Activity a) {
