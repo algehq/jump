@@ -75,6 +75,8 @@ separately because R8 can break reflection/bridge paths.
   fly-in), scrim is #40808080, outside tap cancels even while the field is focused,
   suggestions live inside the panel and fill-in works, expand opens a full-height animated
   editor (220ms expand / 180ms collapse) with collapse icon and multi-line text.
+- Long-pressing an image inside a link shows both the link and image context actions in
+  the same sheet (Open/Copy/Share/Download link plus image actions).
 - Long-press shortcuts include the reference title-bar Copy / Paste / Paste & Go popup
   (rounded capsule below the bar, 220/180ms dialog animation, 1dp gray border instead of a
   shadow in both day/night themes, no outer capsule padding, outer-only corner rounding so

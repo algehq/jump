@@ -2260,6 +2260,14 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     @Override
+    public void onContextLinkImage(BrowserTab tab, String linkUrl, String imageUrl) {
+        ui.post(() -> {
+            if (menuSheet.isShowing()) menuSheet.dismiss();
+            SiteSheets.showLinkImageMenu(this, tab, linkUrl, imageUrl);
+        });
+    }
+
+    @Override
     public void onPageScrolled(BrowserTab tab, int scrollY, int deltaY) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             ui.post(() -> onPageScrolled(tab, scrollY, deltaY));

@@ -200,11 +200,7 @@ public final class SiteSheets {
         ids.add(id);
     }
 
-    public static void showLinkMenu(MainActivity a, BrowserTab tab, String url) {
-        String host = menuHost(url);
-        List<Integer> hidden = Prefs.get(a).hiddenCtxMenus();
-        List<Dialogs.Row> rows = new ArrayList<>();
-        List<Integer> ids = new ArrayList<>();
+    private static void addLinkRows(MainActivity a, List<Dialogs.Row> rows, List<Integer> ids, List<Integer> hidden) {
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_NEW_TAB, new Dialogs.Row(Icons.OPEN_TAB, "Open in new tab"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_OPEN_BG, new Dialogs.Row(Icons.PLUS_CIRCLE, "Open in background"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_COPY_LINK, new Dialogs.Row(Icons.COPY, "Copy link"));
@@ -212,53 +208,9 @@ public final class SiteSheets {
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_DOWNLOAD_LINK, new Dialogs.Row(Icons.DOWNLOAD, "Download link"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_ADD_TO_HOMEPAGE, new Dialogs.Row(Icons.FAVORITE, "Add to homepage"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_OPEN_APP, new Dialogs.Row(Icons.EXTERNAL, "Open with"));
-        if (rows.isEmpty()) return;
-        Dialogs.build(a).title(host.isEmpty() ? "Link" : host).header(menuSubtitle(url), Icons.LINK).sheet().rows(rows, idx -> {
-            switch (ids.get(idx)) {
-                case MenuActions.CTX_NEW_TAB:
-                    a.newTab(url, a.inIncognito, true);
-                    break;
-                case MenuActions.CTX_OPEN_BG:
-                    a.newTab(url, a.inIncognito, false);
-                    break;
-                case MenuActions.CTX_COPY_LINK:
-                    copy(a, url, "Link copied successfully");
-                    break;
-                case MenuActions.CTX_SHARE_LINK: {
-                    Intent s = new Intent(Intent.ACTION_SEND);
-                    s.setType("text/plain");
-                    s.putExtra(Intent.EXTRA_TEXT, url);
-                    a.startActivity(Intent.createChooser(s, "Share link"));
-                    break;
-                }
-                case MenuActions.CTX_DOWNLOAD_LINK:
-                    Features.handleDownloadRequest(a, tab, url, Ua.forTab(a, url, false), null, Urls.guessMime(url));
-                    break;
-                case MenuActions.CTX_ADD_TO_HOMEPAGE: {
-                    String title = Urls.displayUrl(url);
-                    Data.get(a).addBookmark(title, url, true, "");
-                    Ui.toast(a, "Favorite added");
-                    if (tab != null && tab.isHome()) tab.reload();
-                    break;
-                }
-                case MenuActions.CTX_OPEN_APP:
-                    try {
-                        a.startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), "Open with"));
-                    } catch (Throwable t) {
-                        Ui.toast(a, "Unable to find associated app to open the link");
-                    }
-                    break;
-                default:
-                    break;
-            }
-        }).show();
     }
 
-    public static void showImageMenu(MainActivity a, BrowserTab tab, String imageUrl) {
-        String host = menuHost(imageUrl);
-        List<Integer> hidden = Prefs.get(a).hiddenCtxMenus();
-        List<Dialogs.Row> rows = new ArrayList<>();
-        List<Integer> ids = new ArrayList<>();
+    private static void addImageRows(MainActivity a, List<Dialogs.Row> rows, List<Integer> ids, List<Integer> hidden) {
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_OPEN_IMAGE_TAB, new Dialogs.Row(Icons.OPEN_TAB, "Open image in new tab"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_OPEN_IMAGE_BG, new Dialogs.Row(Icons.PLUS_CIRCLE, "Open image in background"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_SAVE_IMAGE, new Dialogs.Row(Icons.DOWNLOAD, "Save image"));
@@ -267,43 +219,136 @@ public final class SiteSheets {
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_SHARE_IMAGE_URL, new Dialogs.Row(Icons.SHARE, "Share image link"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_SEARCH_IMAGE, new Dialogs.Row(Icons.SEARCH, "Search by image"));
         addCtxRow(a, rows, ids, hidden, MenuActions.CTX_BLOCK_AD, new Dialogs.Row(Icons.SHIELD, "Mark as ad"));
+    }
+
+    public static void showLinkMenu(MainActivity a, BrowserTab tab, String url) {
+        if (url == null || url.isEmpty()) return;
+        String host = menuHost(url);
+        List<Integer> hidden = Prefs.get(a).hiddenCtxMenus();
+        List<Dialogs.Row> rows = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>();
+        addLinkRows(a, rows, ids, hidden);
+        if (rows.isEmpty()) return;
+        Dialogs.build(a).title(host.isEmpty() ? "Link" : host).header(menuSubtitle(url), Icons.LINK).sheet().rows(rows, idx -> {
+            handleCtxAction(a, tab, url, "", ids.get(idx));
+        }).show();
+    }
+
+    public static void showImageMenu(MainActivity a, BrowserTab tab, String imageUrl) {
+        if (imageUrl == null || imageUrl.isEmpty()) return;
+        String host = menuHost(imageUrl);
+        List<Integer> hidden = Prefs.get(a).hiddenCtxMenus();
+        List<Dialogs.Row> rows = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>();
+        addImageRows(a, rows, ids, hidden);
         if (rows.isEmpty()) return;
         Dialogs.build(a).title(host.isEmpty() ? "Image" : host).header(menuSubtitle(imageUrl), Icons.IMAGE).sheet().rows(rows, idx -> {
-            switch (ids.get(idx)) {
-                case MenuActions.CTX_OPEN_IMAGE_TAB:
-                    a.newTab(imageUrl, a.inIncognito, true);
-                    break;
-                case MenuActions.CTX_OPEN_IMAGE_BG:
-                    a.newTab(imageUrl, a.inIncognito, false);
-                    break;
-                case MenuActions.CTX_SAVE_IMAGE:
+            handleCtxAction(a, tab, "", imageUrl, ids.get(idx));
+        }).show();
+    }
+
+    public static void showLinkImageMenu(MainActivity a, BrowserTab tab, String linkUrl, String imageUrl) {
+        boolean hasLink = linkUrl != null && !linkUrl.isEmpty();
+        boolean hasImage = imageUrl != null && !imageUrl.isEmpty();
+        if (!hasLink && !hasImage) return;
+        if (!hasImage) {
+            showLinkMenu(a, tab, linkUrl);
+            return;
+        }
+        if (!hasLink) {
+            showImageMenu(a, tab, imageUrl);
+            return;
+        }
+        String host = menuHost(linkUrl);
+        List<Integer> hidden = Prefs.get(a).hiddenCtxMenus();
+        List<Dialogs.Row> rows = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>();
+        addLinkRows(a, rows, ids, hidden);
+        addImageRows(a, rows, ids, hidden);
+        if (rows.isEmpty()) return;
+        Dialogs.build(a).title(host.isEmpty() ? "Link and image" : host).header(menuSubtitle(linkUrl), Icons.LINK).sheet().rows(rows, idx -> {
+            handleCtxAction(a, tab, linkUrl, imageUrl, ids.get(idx));
+        }).show();
+    }
+
+    private static void handleCtxAction(MainActivity a, BrowserTab tab, String linkUrl, String imageUrl, int id) {
+        switch (id) {
+            case MenuActions.CTX_NEW_TAB:
+                if (linkUrl != null && !linkUrl.isEmpty()) a.newTab(linkUrl, a.inIncognito, true);
+                break;
+            case MenuActions.CTX_OPEN_BG:
+                if (linkUrl != null && !linkUrl.isEmpty()) a.newTab(linkUrl, a.inIncognito, false);
+                break;
+            case MenuActions.CTX_COPY_LINK:
+                if (linkUrl != null && !linkUrl.isEmpty()) copy(a, linkUrl, "Link copied successfully");
+                break;
+            case MenuActions.CTX_SHARE_LINK:
+                if (linkUrl != null && !linkUrl.isEmpty()) {
+                    Intent s = new Intent(Intent.ACTION_SEND);
+                    s.setType("text/plain");
+                    s.putExtra(Intent.EXTRA_TEXT, linkUrl);
+                    a.startActivity(Intent.createChooser(s, "Share link"));
+                }
+                break;
+            case MenuActions.CTX_DOWNLOAD_LINK:
+                if (linkUrl != null && !linkUrl.isEmpty()) {
+                    Features.handleDownloadRequest(a, tab, linkUrl, Ua.forTab(a, linkUrl, false), null, Urls.guessMime(linkUrl));
+                }
+                break;
+            case MenuActions.CTX_ADD_TO_HOMEPAGE:
+                if (linkUrl != null && !linkUrl.isEmpty()) {
+                    String title = Urls.displayUrl(linkUrl);
+                    Data.get(a).addBookmark(title, linkUrl, true, "");
+                    Ui.toast(a, "Favorite added");
+                    if (tab != null && tab.isHome()) tab.reload();
+                }
+                break;
+            case MenuActions.CTX_OPEN_APP:
+                if (linkUrl != null && !linkUrl.isEmpty()) {
+                    try {
+                        a.startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(linkUrl)), "Open with"));
+                    } catch (Throwable t) {
+                        Ui.toast(a, "Unable to find associated app to open the link");
+                    }
+                }
+                break;
+            case MenuActions.CTX_OPEN_IMAGE_TAB:
+                if (imageUrl != null && !imageUrl.isEmpty()) a.newTab(imageUrl, a.inIncognito, true);
+                break;
+            case MenuActions.CTX_OPEN_IMAGE_BG:
+                if (imageUrl != null && !imageUrl.isEmpty()) a.newTab(imageUrl, a.inIncognito, false);
+                break;
+            case MenuActions.CTX_SAVE_IMAGE:
+                if (imageUrl != null && !imageUrl.isEmpty()) {
                     Features.handleDownloadRequest(a, tab, imageUrl, Ua.forTab(a, imageUrl, false), null, Urls.guessMime(imageUrl));
-                    break;
-                case MenuActions.CTX_COPY_IMAGE:
-                    copyImageViaJs(a, tab, imageUrl);
-                    break;
-                case MenuActions.CTX_COPY_IMAGE_URL:
-                    copy(a, imageUrl, "Link copied successfully");
-                    break;
-                case MenuActions.CTX_SHARE_IMAGE_URL: {
+                }
+                break;
+            case MenuActions.CTX_COPY_IMAGE:
+                if (imageUrl != null && !imageUrl.isEmpty()) copyImageViaJs(a, tab, imageUrl);
+                break;
+            case MenuActions.CTX_COPY_IMAGE_URL:
+                if (imageUrl != null && !imageUrl.isEmpty()) copy(a, imageUrl, "Link copied successfully");
+                break;
+            case MenuActions.CTX_SHARE_IMAGE_URL:
+                if (imageUrl != null && !imageUrl.isEmpty()) {
                     Intent s = new Intent(Intent.ACTION_SEND);
                     s.setType("text/plain");
                     s.putExtra(Intent.EXTRA_TEXT, imageUrl);
                     a.startActivity(Intent.createChooser(s, "Share image"));
-                    break;
                 }
-                case MenuActions.CTX_SEARCH_IMAGE: {
+                break;
+            case MenuActions.CTX_SEARCH_IMAGE:
+                if (imageUrl != null && !imageUrl.isEmpty()) {
                     String lens = "https://lens.google.com/uploadbyurl?url=" + android.net.Uri.encode(imageUrl);
                     a.newTab(lens, a.inIncognito, true);
-                    break;
                 }
-                case MenuActions.CTX_BLOCK_AD:
-                    Features.markAsAd(a, tab);
-                    break;
-                default:
-                    break;
-            }
-        }).show();
+                break;
+            case MenuActions.CTX_BLOCK_AD:
+                Features.markAsAd(a, tab);
+                break;
+            default:
+                break;
+        }
     }
 
     private static void copyImageViaJs(MainActivity a, BrowserTab tab, String imageUrl) {

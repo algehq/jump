@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.1] — 2026-12-23
+
+### Fixed
+- Long-pressing an image that is also a link now opens a combined context sheet with
+  both the link actions and the image actions instead of only the image menu.
+
 ## [0.14.0] — 2026-12-23
 
 ### Added

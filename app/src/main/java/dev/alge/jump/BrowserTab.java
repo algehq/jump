@@ -41,6 +41,8 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
+import org.json.JSONObject;
+
 /** One browser tab: a WebView plus its clients, state and page-level injections. */
 public final class BrowserTab {
     public static final String INTERNAL_BASE = "https://jump.internal/";
@@ -83,6 +85,8 @@ public final class BrowserTab {
         void onContextLink(BrowserTab tab, String url);
 
         void onContextImage(BrowserTab tab, String imageUrl);
+
+        void onContextLinkImage(BrowserTab tab, String linkUrl, String imageUrl);
 
         void onPageScrolled(BrowserTab tab, int scrollY, int deltaY);
 
@@ -224,9 +228,9 @@ public final class BrowserTab {
                 if (r == null) return false;
                 int type = r.getType();
                 String extra = r.getExtra();
-                if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE && extra != null) {
-                    if (isHome() && extra.startsWith("data:image/")) return true;
-                    host.onContextImage(BrowserTab.this, extra);
+                if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                    if (isHome() && extra != null && extra.startsWith("data:image/")) return true;
+                    resolveLinkImage(w, extra);
                     return true;
                 }
                 if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE && extra != null) {
@@ -247,6 +251,35 @@ public final class BrowserTab {
             return false;
         });
         return w;
+    }
+
+    /** Resolves both the link and image URLs for an image inside a link on long press. */
+    private void resolveLinkImage(WebView w, String fallbackImage) {
+        try {
+            w.evaluateJavascript("(function(){try{return window.__jumpHit?window.__jumpHit():null;}catch(e){return null;}})();", value -> {
+                String link = "";
+                String image = fallbackImage == null ? "" : fallbackImage;
+                try {
+                    if (value != null && !value.isEmpty() && !"null".equals(value)) {
+                        JSONObject o = new JSONObject(value);
+                        link = o.optString("link", "");
+                        String jsImage = o.optString("image", "");
+                        if (!jsImage.isEmpty()) image = jsImage;
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (isHome() && "jump://bookmarks".equals(link)) return;
+                if (!link.isEmpty() && !image.isEmpty()) {
+                    host.onContextLinkImage(BrowserTab.this, link, image);
+                } else if (!link.isEmpty()) {
+                    host.onContextLink(BrowserTab.this, link);
+                } else if (!image.isEmpty()) {
+                    if (isHome() && image.startsWith("data:image/")) return;
+                    host.onContextImage(BrowserTab.this, image);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Lazy tabs are only created when first shown. */

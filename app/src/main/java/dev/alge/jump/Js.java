@@ -8,6 +8,14 @@ public final class Js {
     public static final String HELPERS =
             "(function(){window.__jumpApply=window.__jumpApply||function(){};" +
                     "try{window.__jumpPost=function(o){try{window.jump.postMessage(window.__JUMP_SECRET__||'', JSON.stringify(o));}catch(e){}};}catch(e){}" +
+                    "var __jumpTouchTarget=null;" +
+                    "try{document.addEventListener('touchstart',function(e){try{__jumpTouchTarget=e.target;}catch(_){}} ,true);}catch(e){}" +
+                    "try{document.addEventListener('mousedown',function(e){try{__jumpTouchTarget=e.target;}catch(_){}} ,true);}catch(e){}" +
+                    "window.__jumpHit=function(){try{var el=__jumpTouchTarget;if(!el)return null;var a=null,img=null,p=el;" +
+                    "while(p&&p.nodeType===1){if(!a&&p.tagName==='A'&&p.href)a=p;if(!img&&p.tagName==='IMG')img=p;p=p.parentElement;}" +
+                    "if(!img&&a&&a.querySelector)img=a.querySelector('img');" +
+                    "if(!a&&img&&img.closest)a=img.closest('a[href]');" +
+                    "return {link:a?(a.href||''):'',image:img?(img.currentSrc||img.src||''):''};}catch(e){return null;}};" +
                     "document.addEventListener('contextmenu',function(e){e.preventDefault();},false);" +
                     "})();";
 
