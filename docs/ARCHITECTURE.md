@@ -5,8 +5,8 @@
 Jump is a single-activity Android browser built on the system WebView. There is no bundled
 rendering engine and no native code. The app is designed around four constraints:
 
-1. **Tiny footprint** — release APK stays below 1 MB by keeping dependencies to AndroidX
-   primitives + ZXing, minifying with R8 and shrinking resources.
+1. **Tiny footprint** — release APK stays below 700 KB by keeping dependencies to AndroidX
+   primitives + ZXing, minifying with R8, narrowing keep rules and shrinking resources.
 2. **Native shell, HTML internals** — tabs, chrome, sheets, dialogs and settings are native
    views; home, bookmarks, history, downloads, saved pages, resources, log, source and error
    pages are compact HTML served from an internal fake origin.
@@ -91,7 +91,7 @@ manifest style; see `ADDON_PLAN.md` for the full spec.
 
 ## Activity and chrome
 
-`MainActivity` is a `FragmentActivity`. `attachBaseContext` overrides the configuration's
+`MainActivity` is a `ComponentActivity`. `attachBaseContext` overrides the configuration's
 `uiMode` and `Theme.applyActivityTheme()` selects between `Theme.Jump` (dark) and
 `Theme.Jump.Light` (day) before `super.onCreate()` so WebView's `prefers-color-scheme`
 (and adaptive sites such as Google) follow Jump's day/night setting rather than the system
@@ -451,12 +451,14 @@ expanded search state and suggestion fill-in button.
 ## Build and size engineering
 
 - `app/build.gradle`: Java 17, AGP 8.13.2, compile/target 36, minSdk 26, dependency set
-  limited to AndroidX Core, Fragment, RecyclerView, ViewPager2, WebKit and
-  `com.google.zxing:core:3.5.3`. Kotlin stdlib transitive versions are aligned to 1.8.22.
+  limited to AndroidX Core, Activity, RecyclerView, ViewPager2, WebKit and
+  `com.google.zxing:core:3.5.3`. Kotlin stdlib transitive versions are aligned to 1.8.22;
+  unused Kotlin metadata resources are excluded from packaging.
 - Release build: `minifyEnabled true`, `shrinkResources true`,
   `proguard-android-optimize.txt` + `app/proguard-rules.pro`. Keep rules preserve
-  `@JavascriptInterface` methods, AndroidX WebKit/Fragment classes, app entry points and
-  ZXing internals.
+  `@JavascriptInterface` methods, app entry points and AIDL interfaces. R8 keep rules stay
+  narrow (no package-wide ZXing or WebKit keeps); the QR scanner uses ZXing's QR reader
+  directly so unused barcode formats are stripped.
 - `packaging.resources.excludes` removes `META-INF/*.version`, license and notice files.
 - `resourceConfigurations += ["en"]` keeps only English resources.
 - Optional `keystore.properties` in the repo root (`storeFile`, `storePassword`, `keyAlias`,

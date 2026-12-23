@@ -20,13 +20,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.fragment.app.FragmentActivity;
+import androidx.activity.ComponentActivity;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Customization: live home page preview with Logo / Search bar / Background / Favorites / Advanced tabs. */
-public class CustomizeActivity extends FragmentActivity {
+public class CustomizeActivity extends ComponentActivity {
     private Prefs p;
     private WebView preview;
     private LinearLayout root;

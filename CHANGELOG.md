@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.11.2] — 2026-12-23
+
+### Changed
+- Reduced the release APK by removing unused AndroidX Fragment code, narrowing R8 keep
+  rules for ZXing and AndroidX WebKit, decoding QR codes with ZXing's QR reader only, and
+  excluding unused Kotlin metadata resources. The size budget is now under 700 KB.
+
 ## [0.11.1] — 2026-12-23
 
 ### Fixed

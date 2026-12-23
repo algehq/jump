@@ -24,7 +24,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.fragment.app.FragmentActivity;
+import androidx.activity.ComponentActivity;
 
 import org.json.JSONObject;
 
@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Native add-on manager: Installed / Store tabs, extension and service lists, provider groups. */
-public class AddonsActivity extends FragmentActivity implements AddonManager.Listener {
+public class AddonsActivity extends ComponentActivity implements AddonManager.Listener {
     private static final int TAB_INSTALLED = 0;
     private static final int TAB_STORE = 1;
     private static final int KIND_EXTENSION = 0;

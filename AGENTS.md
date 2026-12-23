@@ -208,13 +208,15 @@ separately because R8 can break reflection/bridge paths.
 
 ## Engineering constraints
 
-- **Size budget:** release APK must stay **under 1 MB** (R8 minify + shrinkResources).
+- **Size budget:** release APK must stay **under 700 KB** (R8 minify + shrinkResources).
   Avoid adding dependencies unless unavoidable; prefer platform APIs and code-drawn UI.
 - **No telemetry:** no analytics, crash reporting, ads, accounts, or background network
   calls beyond user-triggered actions (search suggestions, page loads, explicit translate,
   add-on repository refresh/install).
-- **Stack:** Java 17 + AndroidX primitives + system WebView + ZXing core. Do not introduce
-  Kotlin, Compose, bundled engines or native libraries without a strong reason.
+- **Stack:** Java 17 + AndroidX primitives (Core, Activity, RecyclerView, ViewPager2,
+  WebKit) + system WebView + ZXing core (QR reader only). Do not introduce Kotlin, Compose,
+  bundled engines or native libraries without a strong reason. Keep R8 keep rules narrow;
+  avoid broad package-wide keeps and unused AndroidX modules.
 - **Add-ons:** extension add-ons are ZIPs with `addon.json` (content scripts/CSS,
   SHA-256 verified, safe ZIP extraction) stored under app-private files; service add-ons are
   separate APK modules bound via the `addon-api` AIDL interfaces (`IJumpAddonService`,

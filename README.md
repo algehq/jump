@@ -5,8 +5,8 @@
   <p>
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
-    <img alt="APK under 1 MB" src="https://img.shields.io/badge/APK-%3C%201%20MB-E63B12?style=flat-square">
-    <img alt="Version 0.11.0" src="https://img.shields.io/badge/version-0.11.0-111214?style=flat-square">
+    <img alt="APK under 700 KB" src="https://img.shields.io/badge/APK-%3C%20700%20KB-E63B12?style=flat-square">
+    <img alt="Version 0.11.2" src="https://img.shields.io/badge/version-0.11.2-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -14,14 +14,14 @@
 
 Jump Browser is a compact browser with no bundled engine and no telemetry. It wraps the
 system WebView in a native shell, keeps browsing data on the device, and ships as a
-sub-megabyte APK.
+sub-700 KB APK.
 
 The app is written in Java 17 against AndroidX primitives. The dependency list stays short:
-Core, Fragment, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding.
+Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding.
 
 ## Why Jump
 
-- **Small.** Release builds are R8-minified and resource-shrunk to stay under 1 MB.
+- **Small.** Release builds are R8-minified and resource-shrunk to stay under 700 KB.
   Dependencies have to justify their bytes.
 - **No tracking.** No analytics, accounts, ads, crash reporting, or background network
   calls. Page loads, search suggestions, and translation happen only on request.

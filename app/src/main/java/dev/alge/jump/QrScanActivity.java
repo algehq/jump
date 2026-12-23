@@ -30,16 +30,14 @@ import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.core.content.ContextCompat;
-import androidx.fragment.app.FragmentActivity;
+import androidx.activity.ComponentActivity;
 
-import com.google.zxing.BarcodeFormat;
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;
-import com.google.zxing.MultiFormatReader;
 import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -48,7 +46,7 @@ import java.util.List;
 import java.util.Map;
 
 /** QR scanner using Camera2 preview frames decoded with ZXing. */
-public class QrScanActivity extends FragmentActivity {
+public class QrScanActivity extends ComponentActivity {
     private TextureView texture;
     private TextView hint;
     private CameraDevice camera;
@@ -61,7 +59,7 @@ public class QrScanActivity extends FragmentActivity {
     private volatile boolean decoded = false;
     private boolean torch = false;
     private boolean paused = false;
-    private MultiFormatReader qrReader;
+    private QRCodeReader qrReader;
     private Map<DecodeHintType, Object> qrHints;
     private byte[] frameBuf = new byte[0];
     private final ActivityResultLauncher<String> permLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -159,20 +157,14 @@ public class QrScanActivity extends FragmentActivity {
         thread = new HandlerThread("jump-qr");
         thread.start();
         handler = new Handler(thread.getLooper());
-        qrReader = new MultiFormatReader();
+        qrReader = new QRCodeReader();
         qrHints = new EnumMap<>(DecodeHintType.class);
-        List<BarcodeFormat> formats = new ArrayList<>();
-        formats.add(BarcodeFormat.QR_CODE);
-        formats.add(BarcodeFormat.DATA_MATRIX);
-        formats.add(BarcodeFormat.AZTEC);
-        qrHints.put(DecodeHintType.POSSIBLE_FORMATS, formats);
         qrHints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
-        qrReader.setHints(qrHints);
     }
 
     private void ensurePermissionAndStart() {
         if (paused) return;
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else {
             hint.setText("Tap the screen to grant camera permission to scan the code");
@@ -305,7 +297,7 @@ public class QrScanActivity extends FragmentActivity {
             BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
             Result result = null;
             try {
-                result = qrReader.decodeWithState(bitmap);
+                result = qrReader.decode(bitmap, qrHints);
             } catch (Throwable ignored) {
             } finally {
                 qrReader.reset();

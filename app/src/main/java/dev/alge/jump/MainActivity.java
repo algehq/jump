@@ -54,8 +54,7 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.core.content.ContextCompat;
-import androidx.fragment.app.FragmentActivity;
+import androidx.activity.ComponentActivity;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -78,7 +77,7 @@ import java.util.concurrent.Executors;
  * layouts), the per-tab WebViews, the menu sheet, tab panel, native search page, find bar and
  * the JS bridge used by generated pages.
  */
-public class MainActivity extends FragmentActivity implements BrowserTab.Host, MenuSheet.Listener,
+public class MainActivity extends ComponentActivity implements BrowserTab.Host, MenuSheet.Listener,
         TabPanel.Listener, SearchOverlay.Listener, Downloader.Listener {
 
     // ---- sizes (dp) ---------------------------------------------------------------------
@@ -2040,9 +2039,9 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
                 boolean ok = true;
                 for (String r : request.getResources()) {
                     if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
-                        ok &= ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                        ok &= checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
                     } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
-                        ok &= ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                        ok &= checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
                     }
                 }
                 if (ok) request.grant(request.getResources());
