@@ -19,3 +19,9 @@ android {
         aidl true
     }
 }
+
+// The AIDL contracts have no annotations to extract; skipping this task avoids pulling
+// AGP's lint dependencies on clean CI builds.
+tasks.matching { it.name == "extractDebugAnnotations" || it.name == "extractReleaseAnnotations" }.configureEach {
+    enabled = false
+}
