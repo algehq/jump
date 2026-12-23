@@ -178,6 +178,10 @@ public final class Ui {
         w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) {
+            // The platform otherwise paints a dark contrast scrim over a transparent bar.
+            w.setNavigationBarContrastEnforced(false);
+        }
         w.setBackgroundDrawable(new ColorDrawable(Theme.bg(a)));
         applySystemBarIcons(a);
     }

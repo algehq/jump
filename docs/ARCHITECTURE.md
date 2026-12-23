@@ -387,6 +387,10 @@ Activity themes: `Theme.Jump` parents `Theme.Material.NoActionBar` and `Theme.Ju
 parents `Theme.Material.Light.NoActionBar`; `Theme.applyActivityTheme(Activity)` picks one
 from `Theme.isNight()` before `super.onCreate()` (used by `MainActivity` and
 `CustomizeActivity`) so WebView `prefers-color-scheme` matches Jump's theme.
+`Ui.edgeToEdge` keeps the status bar transparent and disables the platform navigation-bar
+contrast scrim (API 29+); `MainActivity.applyNavBarColor()` paints the navigation bar with
+`Theme.bg` when it intercepts taps (3-button navigation) and leaves it transparent under
+gesture navigation, so the bar never shows Android's black scrim.
 
 Launcher icons use the orange squircle kangaroo PNGs: legacy `mipmap-*/ic_launcher.png`
 (48–192 px) and adaptive layers in `drawable-xxxhdpi/ic_launcher_foreground.png` /

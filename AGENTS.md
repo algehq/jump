@@ -72,7 +72,9 @@ separately because R8 can break reflection/bridge paths.
   (rows are offset by the tappable navigation-bar inset, the page/find bar/Resources
   button stay above the chrome, and the menu sheet, Settings pages, Customization tab
   strip and QR torch stay reachable); gesture navigation phones keep the edge-to-edge
-  layout with the bar at the screen edge.
+  layout with the bar at the screen edge. The system navigation bar itself is painted with
+  the app background in day and night mode (no black contrast scrim) and stays transparent
+  under gesture navigation.
 - Top bar right action: scan on homepage, reload on other pages, stop-while-loading; tapping
   reload/stop works and the icon returns to reload/scan when done.
 - Searching from a non-home page: search panel matches the title bar (48dp row, 16sp text,

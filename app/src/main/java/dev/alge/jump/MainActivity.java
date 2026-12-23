@@ -917,6 +917,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         BrowserTab active = currentTab();
         if (active != null) active.applyNightFilter();
         layoutChrome();
+        applyNavBarColor();
     }
 
     public boolean isChromeAtTop() {
@@ -934,8 +935,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     public void applyInsets(WindowInsets insets) {
-        if (insets == null) return;
-        if (Build.VERSION.SDK_INT >= 30) {
+        if (insets == null) return;        if (Build.VERSION.SDK_INT >= 30) {
             android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars());
             android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
             statusBarInset = i.top;
@@ -957,6 +957,17 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             navBlockInset = navInset;
         }
         layoutChrome();
+        applyNavBarColor();
+    }
+
+    /**
+     * Paints the system navigation bar with the app background where it intercepts taps
+     * (3-button navigation). Gesture navigation keeps a transparent bar so the page can
+     * draw behind it. Matches the reference browser, which never leaves the bar black.
+     */
+    private void applyNavBarColor() {
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        getWindow().setNavigationBarColor(navBlockInset > 0 ? Theme.bg(this) : Color.TRANSPARENT);
     }
 
     /** Places the address bar / nav bar rows according to the toolbar UI mode and insets. */

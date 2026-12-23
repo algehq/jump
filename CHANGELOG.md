@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.4] — 2026-12-23
+
+### Changed
+- The system navigation bar now follows the app theme instead of Android's dark contrast
+  scrim: with 3-button navigation it is painted with the app background in both day and
+  night mode, while gesture navigation keeps a transparent bar so pages still draw behind
+  it. The Settings, Customization and Add-ons screens use the same treatment.
+
 ## [0.14.3] — 2026-12-23
 
 ### Fixed
