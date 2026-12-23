@@ -1,15 +1,19 @@
 # Userscripts
 
-Reference extension add-on for Jump Browser's v2 add-on API. It provides an add-on page for
-creating, editing, enabling and deleting Tampermonkey-style user scripts, plus a content
-script that injects matching enabled scripts into http/https pages.
+Native service add-on for Jump Browser. The APK provides its own Android UI (no WebView) and
+registers a **Scripts** entry in Jump's Settings home page.
 
-- `options_page` (`ui.html`) opens from Add-ons → Installed → Userscripts → Open add-on and
-  from the browser menu's Scripts action.
-- Scripts use a `// ==UserScript== ... // ==/UserScript==` metadata block for name, version,
-  description, match/include/exclude rules and run-at.
-- New scripts start from the standard Tampermonkey template; the editor includes line numbers,
-  live metadata hints, a metadata/API help sheet, validation and an "Add metadata block" flow.
-- Storage uses the add-on `storage` permission. The content script uses Jump's permission-checked
-  add-on bridge; GM_* helpers use per-script storage keys and the add-on's network/clipboard
-  permissions.
+- `ScriptsActivity` renders the native list/editor: Tampermonkey template, line numbers,
+  live metadata hints, metadata/GM_* help, validation, enable switches, delete and an
+  add-metadata-block flow.
+- `ScriptsAddonService` issues single-use UI tokens (`createUiToken`) for its exported
+  `ScriptsActivity` (`ui_activity`) and injects matching enabled scripts through
+  `getPageScripts(url)` for the `page.scripts` permission.
+- Scripts are stored in the add-on's own app-private SharedPreferences; GM_* helpers use
+  page-local storage and fetch.
+
+Build and package with:
+
+```bash
+scripts/package-addon-repo.sh
+```

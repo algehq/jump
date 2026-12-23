@@ -5,4 +5,6 @@ interface IJumpAddonService {
     void start();
     void stop();
     String getState();
+    String createUiToken();
+    String getPageScripts(String url);
 }

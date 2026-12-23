@@ -2495,14 +2495,6 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         a.overridePendingTransition(0, 0);
     }
 
-    public static void startAddonPage(Activity a, String addonId) {
-        if (addonId == null || addonId.isEmpty()) return;
-        PageTransitions.prepareBelow(a);
-        Intent i = new Intent(a, AddonPageActivity.class);
-        i.putExtra("addon_id", addonId);
-        a.startActivity(i);
-        a.overridePendingTransition(0, 0);
-    }
 
     public static void finishSlide(Activity a) {
         a.finish();

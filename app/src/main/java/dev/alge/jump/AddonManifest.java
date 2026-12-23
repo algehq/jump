@@ -27,7 +27,9 @@ public final class AddonManifest {
     public String minJumpVersion = "";
     public final List<String> permissions = new ArrayList<>();
     public final List<ContentScript> contentScripts = new ArrayList<>();
-    public String optionsPage = "";
+    public String settingsEntry = "";
+    public String settingsSub = "";
+    public String uiActivity = "";
     public String raw = "";
 
     public static final class ContentScript {
@@ -65,13 +67,10 @@ public final class AddonManifest {
                 if (!p.isEmpty() && !m.permissions.contains(p)) m.permissions.add(p);
             }
         }
-        String page = o.optString("options_page", "").trim();
-        if (page.isEmpty()) page = o.optString("ui_page", "").trim();
-        if (page.isEmpty()) page = o.optString("page", "").trim();
-        if (!page.isEmpty()) {
-            validateRelativePath(page);
-            m.optionsPage = page;
-        }
+        m.settingsEntry = o.optString("settings_entry", "").trim();
+        m.settingsSub = o.optString("settings_sub", "").trim();
+        m.uiActivity = o.optString("ui_activity", "").trim();
+        if (!m.uiActivity.isEmpty() && !m.uiActivity.matches("[A-Za-z0-9_.$]{1,200}")) m.uiActivity = "";
         JSONArray scripts = o.optJSONArray("content_scripts");
         if (scripts != null) {
             for (int i = 0; i < scripts.length(); i++) {

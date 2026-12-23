@@ -43,7 +43,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /** Settings: category home with search + all sub pages with slide transitions. */
-public class SettingsActivity extends ComponentActivity {
+public class SettingsActivity extends ComponentActivity implements AddonManager.Listener {
     private SwipeBackFrame container;
     private LinearLayout pageRoot;
     private String currentId = "home";
@@ -55,6 +55,8 @@ public class SettingsActivity extends ComponentActivity {
     private android.app.Activity belowActivity;
 
     private Prefs p;
+    private AddonManager addonManager;
+    private String lastAddonSettingsSignature = "";
 
     private static final String[][] INDEX = {
             {"General", "general", ""}, {"Customization", "customization", ""}, {"Privacy", "privacy", ""},
@@ -91,6 +93,9 @@ public class SettingsActivity extends ComponentActivity {
         Ui.edgeToEdge(this);
         Theme.makeWindowTranslucent(this);
         p = Prefs.get(this);
+        addonManager = AddonManager.get(this);
+        addonManager.addListener(this);
+        addonManager.reconcileServices();
         belowActivity = PageTransitions.takeBelow();
         statusBar = Ui.statusBarHeight(this);
         container = new SwipeBackFrame(this);
@@ -133,6 +138,14 @@ public class SettingsActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (addonManager != null) addonManager.reconcileServices();
+        if ("home".equals(currentId) && !animating) {
+            String sig = addonSettingsSignature();
+            if (!sig.equals(lastAddonSettingsSignature)) {
+                lastAddonSettingsSignature = sig;
+                rebuild();
+            }
+        }
         if (Build.VERSION.SDK_INT >= 34 && backToken == null) {
             backToken = BackSwipe.register(this, new BackSwipe.Target() {
                 @Override
@@ -183,7 +196,20 @@ public class SettingsActivity extends ComponentActivity {
             BackSwipe.unregister(this, backToken);
             backToken = null;
         }
+        if (addonManager != null) addonManager.removeListener(this);
         super.onDestroy();
+    }
+
+    @Override
+    public void onAddonsChanged() {
+        runOnUiThread(() -> {
+            if (!"home".equals(currentId) || animating || finishing) return;
+            String sig = addonSettingsSignature();
+            if (!sig.equals(lastAddonSettingsSignature)) {
+                lastAddonSettingsSignature = sig;
+                rebuild();
+            }
+        });
     }
 
     public void finishSlide() {
@@ -617,9 +643,16 @@ public class SettingsActivity extends ComponentActivity {
             content.addView(row(Icons.PALETTE, "Customization", null, () -> MainActivity.startCustomize(this)));
             content.addView(row(Icons.SHIELD_CHECK, "Privacy", null, () -> openPage("privacy", null, true)));
             content.addView(row(Icons.SLIDERS, "Advanced", null, () -> openPage("advanced", null, true)));
+            for (Data.Addon a : addonSettingsEntries()) {
+                AddonManifest am = AddonManager.parseManifest(a);
+                if (am == null || am.settingsEntry.isEmpty()) continue;
+                content.addView(row(Icons.SCRIPTS, am.settingsEntry, am.settingsSub.isEmpty() ? null : am.settingsSub,
+                        () -> openAddonSettings(a)));
+            }
             content.addView(row(Icons.SCRIPTS, "Add-ons", null, this::openAddons));
             content.addView(row(Icons.INFO, "About", null, () -> openPage("about", null, true)));
         };
+        lastAddonSettingsSignature = addonSettingsSignature();
         fillCategories.run();
 
         search.addTextChangedListener(new TextWatcher() {
@@ -647,6 +680,15 @@ public class SettingsActivity extends ComponentActivity {
                         content.addView(row(0, label, sec.isEmpty() ? null : sec, () -> openFromSearch(page, label)));
                     }
                 }
+                for (Data.Addon a : addonSettingsEntries()) {
+                    AddonManifest am = AddonManager.parseManifest(a);
+                    if (am == null || am.settingsEntry.isEmpty()) continue;
+                    if (am.settingsEntry.toLowerCase(Locale.ROOT).contains(q)) {
+                        any = true;
+                        content.addView(row(Icons.SCRIPTS, am.settingsEntry,
+                                am.settingsSub.isEmpty() ? a.name : am.settingsSub, () -> openAddonSettings(a)));
+                    }
+                }
                 if (!any) {
                     TextView tv2 = Ui.text(SettingsActivity.this, "No results", 14, Theme.subText(SettingsActivity.this));
                     tv2.setPadding(Ui.dp(SettingsActivity.this, 16), Ui.dp(SettingsActivity.this, 24), 0, 0);
@@ -655,6 +697,32 @@ public class SettingsActivity extends ComponentActivity {
             }
         });
         return root;
+    }
+
+    private List<Data.Addon> addonSettingsEntries() {
+        List<Data.Addon> out = new ArrayList<>();
+        AddonManager mgr = AddonManager.get(this);
+        for (Data.Addon a : mgr.installed()) {
+            if (!AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled) continue;
+            AddonManifest am = AddonManager.parseManifest(a);
+            if (am != null && !am.settingsEntry.isEmpty()) out.add(a);
+        }
+        return out;
+    }
+
+    private String addonSettingsSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (Data.Addon a : addonSettingsEntries()) {
+            AddonManifest am = AddonManager.parseManifest(a);
+            if (am == null) continue;
+            sb.append(a.id).append(':').append(am.settingsEntry).append(':').append(am.settingsSub).append(';');
+        }
+        return sb.toString();
+    }
+
+    private void openAddonSettings(Data.Addon a) {
+        if (a == null) return;
+        if (!AddonManager.get(this).openServiceUi(this, a.id)) Ui.toast(this, "Add-on is not ready yet");
     }
 
     private void openAddons() {

@@ -1,6 +1,5 @@
 package dev.alge.jump;
 
-import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -24,7 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Host bridge for extension add-ons. Content scripts and add-on UI pages call
+ * Host bridge for extension add-on content scripts. Scripts call
  * {@code JumpAddonHost.invoke(addonId, token, method, paramsJson)}. Every call is bound to
  * an installed, enabled extension add-on and its per-add-on token, then checked against the
  * permissions declared in its manifest.
@@ -33,12 +32,10 @@ public final class AddonBridge {
     private static final int MAX_TEXT = 2 * 1024 * 1024;
 
     private final Context ctx;
-    private final Activity activity;
 
     public AddonBridge(Context c) {
         Context app = c == null ? null : c.getApplicationContext();
         ctx = app == null ? c : app;
-        activity = c instanceof Activity ? (Activity) c : null;
     }
 
     @android.webkit.JavascriptInterface
@@ -118,15 +115,6 @@ public final class AddonBridge {
                 String message = p.optString("message", "");
                 if (!message.isEmpty()) Ui.toast(ctx, message);
                 return ok().toString();
-            }
-            case "ui.close": {
-                return runOnMain(() -> {
-                    if (activity != null) {
-                        activity.finish();
-                        return ok().toString();
-                    }
-                    return error("No add-on page is open");
-                });
             }
             case "clipboard.write": {
                 require(a, "clipboard");
@@ -546,9 +534,6 @@ public final class AddonBridge {
                 + "    if(!res||res.ok===false)throw new Error((res&&res.error)||'Add-on host error');\n"
                 + "    return res;\n"
                 + "  }\n"
-                + "  function __get(method, params){\n"
-                + "    try{return __invoke(method,params);}catch(e){return {ok:false,error:String(e&&e.message?e.message:e)};}\n"
-                + "  }\n"
                 + "  return {\n"
                 + "    id: __id,\n"
                 + "    app: {\n"
@@ -589,8 +574,7 @@ public final class AddonBridge {
                 + "      openInternal: function(url){return __invoke('browser.openInternal',{url:String(url)});}\n"
                 + "    },\n"
                 + "    ui: {\n"
-                + "      toast: function(msg){__invoke('ui.toast',{message:String(msg)});},\n"
-                + "      close: function(){var r=__get('ui.close',{});if(!r.ok)throw new Error(r.error||'Unable to close');}\n"
+                + "      toast: function(msg){__invoke('ui.toast',{message:String(msg)});}\n"
                 + "    },\n"
                 + "    clipboard: {\n"
                 + "      write: function(text){__invoke('clipboard.write',{text:String(text)});return true;},\n"
@@ -609,11 +593,6 @@ public final class AddonBridge {
                 + "    }\n"
                 + "  };\n"
                 + "})()";
-    }
-
-    public static String pageBootstrap(Context ctx, String addonId) {
-        String token = AddonManager.bridgeToken(ctx, addonId);
-        return "window.jumpAddon=" + apiExpression(addonId, token) + ";";
     }
 
     public static String wrapContentScript(Context ctx, String addonId, String code) {

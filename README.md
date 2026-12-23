@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 700 KB" src="https://img.shields.io/badge/APK-%3C%20700%20KB-E63B12?style=flat-square">
-    <img alt="Version 0.12.0" src="https://img.shields.io/badge/version-0.12.0-111214?style=flat-square">
+    <img alt="Version 0.13.0" src="https://img.shields.io/badge/version-0.13.0-111214?style=flat-square">
     <img alt="CI" src="https://github.com/mhs003/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/mhs003/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -75,22 +75,22 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   happen only on explicit user actions.
 - Extension add-ons are ZIP packages with an `addon.json` manifest, content scripts and CSS
   injected into matching pages; downloads are SHA-256 verified and ZIP extraction is
-  path/size limited. Extension add-ons can also declare an `options_page` HTML/JS UI opened
-  in a native add-on page with swipe-back and a permission-checked host bridge (storage,
-  tabs, browser control, UI toasts, clipboard, preferences, HTTP and add-on files). Every
-  bridge call is bound to the add-on's token and declared permissions; install/update dialogs
-  show the permissions before confirmation. Reference extensions live in
-  `addons/sample-extension` and `addons/scripts`.
-- Userscripts (`addons/scripts`) is the reference script-manager extension: a Tampermonkey
+  path/size limited. Content scripts get a permission-checked host bridge (storage, tabs,
+  browser control, UI toasts, clipboard, preferences, HTTP and add-on files); every bridge
+  call is bound to the add-on's token and declared permissions. Reference extension:
+  `addons/sample-extension`.
+- Service add-ons are native APK modules with their own Android UI. Their manifest can
+  declare a `settings_entry`, adding a native row to Settings home, and expose their own
+  native activity guarded by a single-use launch token from the bound service. Service
+  add-ons can request
+  `browser.control` and `page.scripts` (host page injection). `addons/mcp-server` is a
+  reference MCP add-on that exposes a localhost-only Streamable HTTP MCP endpoint with
+  bearer-token auth and browser tools; its detail sheet shows the endpoint and token.
+- Userscripts (`addons/scripts`) is the native script-manager service add-on: a Tampermonkey
   style list and editor with a default template, live metadata hints, metadata/API help,
-  match/exclude rules, enable switches, GM_* helpers and isolated storage. It opens from
-  Add-ons → Userscripts → Open add-on or the Scripts action in the browser menu (when
-  enabled in Customize menu).
-- Service add-ons are APK packages bound over AIDL with signer pinning and declared
-  permissions. `addons/mcp-server` is a reference MCP add-on that exposes a localhost-only
-  Streamable HTTP MCP endpoint with bearer-token auth and browser tools (tabs, navigation,
-  page reading, click, type, evaluate). The service add-on detail sheet shows the endpoint
-  and token with copy actions.
+  match/exclude rules, enable switches, GM_* helpers and add-on-local storage. It adds a
+  **Scripts** entry to Settings and can also be opened from Add-ons → Userscripts → Open
+  add-on or the Scripts action in the browser menu (when enabled in Customize menu).
 - See [ADDON_PLAN.md](ADDON_PLAN.md) for the full architecture, repository format, security
   model and roadmap.
 
@@ -101,7 +101,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   counter, and a "Mark as ad" element picker.
 - Do Not Track / Global Privacy Control signals, WebRTC disable option, third-party cookie
   policy, and HTTPS certificate warnings.
-- User scripts are provided by the Userscripts add-on with Tampermonkey-style metadata, URL match patterns and GM_* helpers.
+- User scripts are provided by the native Userscripts service add-on (Settings → Scripts) with Tampermonkey-style metadata, URL match patterns and GM_* helpers.
 - Optional automatic resource sniffer with a floating Resources button when page or network
   media is detected; sniffed resources are saved per page and open in new tabs while the
   Resources page stays intact across reloads and restarts.
@@ -129,7 +129,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.12.0` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.13.0` — see [CHANGELOG.md](CHANGELOG.md) |
 | License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |

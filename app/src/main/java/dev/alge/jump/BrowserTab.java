@@ -612,6 +612,7 @@ public final class BrowserTab {
         if (isHttpPage()) {
             Inject.applyNightAndMedia(this);
             AddonManager.get(c).injectExtensions(this);
+            AddonManager.get(c).injectServiceScripts(this);
             applyForceZoom();
             applyAutoSniff();
             applyPasswordTools();

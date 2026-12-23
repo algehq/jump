@@ -592,8 +592,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
         List<Dialogs.Row> rows = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        if (!service && a.enabled && !optionsPageOf(a).isEmpty()) {
-            addRow(rows, actions, Icons.EXTERNAL, "Open add-on", "Open its page", 0, () -> openAddonPage(a));
+        AddonManifest am = service ? AddonManager.parseManifest(a) : null;
+        if (service && a.installed && a.enabled && am != null && !am.settingsEntry.isEmpty()) {
+            addRow(rows, actions, Icons.EXTERNAL, "Open add-on", "Open its native UI", 0, () -> openServiceUi(a));
         }
         if (service && si.running) {
             if (!si.url.isEmpty()) {
@@ -639,18 +640,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
                 .show();
     }
 
-    private String optionsPageOf(Data.Addon a) {
-        if (a == null || a.manifest == null || a.manifest.isEmpty()) return "";
-        try {
-            return AddonManifest.parse(a.manifest).optionsPage;
-        } catch (Throwable t) {
-            return "";
-        }
-    }
-
-    private void openAddonPage(Data.Addon a) {
+    private void openServiceUi(Data.Addon a) {
         if (a == null) return;
-        MainActivity.startAddonPage(this, a.id);
+        if (!mgr.openServiceUi(this, a.id)) Ui.toast(this, "Add-on is not ready yet");
     }
 
     private void confirmUninstall(Data.Addon a) {
@@ -1117,6 +1109,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             case "browser.control": return "Read and control browser tabs and pages";
             case "settings": return "Read and change browser preferences";
             case "network": return "Make network requests";
+            case "page.scripts": return "Inject scripts into matching web pages";
             default: return "Add-on capability";
         }
     }

@@ -80,6 +80,16 @@ public class McpAddonService extends Service {
         public String getState() {
             return callerIsJump() ? stateJson() : "{}";
         }
+
+        @Override
+        public String createUiToken() {
+            return null;
+        }
+
+        @Override
+        public String getPageScripts(String url) {
+            return "";
+        }
     };
 
     @Override

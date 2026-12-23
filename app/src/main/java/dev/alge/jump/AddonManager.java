@@ -1,5 +1,6 @@
 package dev.alge.jump;
 
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
@@ -16,6 +17,7 @@ import android.os.Looper;
 
 import androidx.core.content.FileProvider;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -45,6 +47,7 @@ public final class AddonManager {
     public static final String ACTION_ADDON_SERVICE = "dev.alge.jump.action.ADDON_SERVICE";
     public static final String ACTION_BROWSER_CONTROL = "dev.alge.jump.action.BROWSER_CONTROL";
     public static final String PERM_BROWSER_CONTROL = "browser.control";
+    public static final String PERM_PAGE_SCRIPTS = "page.scripts";
     public static final String HOST_PACKAGE = "dev.alge.jump";
     public static final String SCRIPTS_ADDON_ID = "dev.alge.jump.addon.scripts";
 
@@ -254,7 +257,6 @@ public final class AddonManager {
                 for (String p : cs.js) requireInside(tmpDir, p);
                 for (String p : cs.css) requireInside(tmpDir, p);
             }
-            if (!m.optionsPage.isEmpty()) requireInside(tmpDir, m.optionsPage);
             File finalDir = new File(addonsDir, safe);
             deleteRecursive(finalDir);
             if (!tmpDir.renameTo(finalDir)) throw new IOException("Unable to install add-on files");
@@ -553,10 +555,17 @@ public final class AddonManager {
                     try {
                         if (b.svc != null) {
                             String mf = b.svc.getManifest();
-                            if (mf != null) {
+                            if (mf != null && !mf.isEmpty()) {
                                 try {
                                     AddonManifest m = AddonManifest.parse(mf);
                                     if (!a.id.equals(m.id)) throw new IllegalArgumentException("Service manifest id mismatch");
+                                    if (!mf.equals(a.manifest)) {
+                                        Data.Addon rec = data.addonById(a.id);
+                                        if (rec != null) {
+                                            rec.manifest = mf;
+                                            data.saveAddon(rec);
+                                        }
+                                    }
                                 } catch (Throwable ignored) {
                                 }
                             }
@@ -864,6 +873,86 @@ public final class AddonManager {
             if (!t.isEmpty()) out.add(t);
         }
         return out;
+    }
+
+    /** Opens a service add-on's own native UI with a single-use token from the bound service. */
+    public boolean openServiceUi(Activity a, String id) {
+        if (a == null || id == null) return false;
+        Bound b = services.get(id);
+        if (b == null || b.svc == null) return false;
+        Data.Addon rec = data.addonById(id);
+        AddonManifest m = parseManifest(rec);
+        if (rec == null || m == null || m.uiActivity.isEmpty()) return false;
+        try {
+            String token = b.svc.createUiToken();
+            if (token == null || token.isEmpty()) return false;
+            String cls = m.uiActivity;
+            if (cls.startsWith(".")) cls = rec.packageName + cls;
+            Intent i = new Intent();
+            i.setClassName(rec.packageName, cls);
+            i.putExtra("token", token);
+            i.putExtra("night", Theme.isNight(a));
+            a.startActivity(i);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static AddonManifest parseManifest(Data.Addon a) {
+        if (a == null || a.manifest == null || a.manifest.isEmpty()) return null;
+        try {
+            return AddonManifest.parse(a.manifest);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Injects scripts supplied by enabled service add-ons with the page.scripts permission. */
+    public void injectServiceScripts(BrowserTab tab) {
+        if (tab == null || tab.web == null || !tab.isHttpPage()) return;
+        final String url = tab.currentUrl();
+        if (url == null || url.isEmpty() || services.isEmpty()) return;
+        final List<Bound> bound = new ArrayList<>(services.values());
+        io.execute(() -> {
+            final List<String> js = new ArrayList<>();
+            final List<String> css = new ArrayList<>();
+            for (Bound b : bound) {
+                try {
+                    if (b.svc == null) continue;
+                    Data.Addon rec = data.addonById(b.id);
+                    if (rec == null || !rec.enabled || !csvContains(rec.permissions, PERM_PAGE_SCRIPTS)) continue;
+                    String raw = b.svc.getPageScripts(url);
+                    if (raw == null || raw.isEmpty()) continue;
+                    JSONObject o = new JSONObject(raw);
+                    JSONArray ja = o.optJSONArray("js");
+                    if (ja != null) {
+                        for (int i = 0; i < ja.length() && js.size() < 50; i++) {
+                            String code = ja.optString(i, "");
+                            if (!code.isEmpty()) js.add(code);
+                        }
+                    }
+                    JSONArray ca = o.optJSONArray("css");
+                    if (ca != null) {
+                        for (int i = 0; i < ca.length() && css.size() < 50; i++) {
+                            String code = ca.optString(i, "");
+                            if (!code.isEmpty()) css.add(code);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            if (js.isEmpty() && css.isEmpty()) return;
+            runMain(main, () -> {
+                try {
+                    if (tab.web == null || !url.equals(tab.currentUrl())) return;
+                    int idx = 0;
+                    for (String c : css) tab.injectAddonCss("__jump_service_css_" + (idx++), c);
+                    for (String code : js) tab.injectAddonScript(code);
+                } catch (Throwable ignored) {
+                }
+            });
+        });
     }
 
     /** Per-add-on host bridge token embedded in injected content scripts and add-on pages. */

@@ -14,10 +14,11 @@ OUT_ABS="$(cd "$OUT" && pwd)"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/android/sdk}"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.local/android/gradle-home}"
 
-echo "Building MCP add-on APK..."
-./gradlew --no-daemon -q :addons:mcp-server:assembleDebug
+echo "Building add-on APKs..."
+./gradlew --no-daemon -q :addons:mcp-server:assembleDebug :addons:scripts:assembleDebug
 
 cp "addons/mcp-server/build/outputs/apk/debug/mcp-server-debug.apk" "$OUT_ABS/mcp-server-1.0.0.apk"
+cp "addons/scripts/build/outputs/apk/debug/scripts-debug.apk" "$OUT_ABS/scripts-1.0.0.apk"
 
 python3 - "$OUT_ABS" <<'PY'
 import hashlib
@@ -38,7 +39,7 @@ def meta(path):
 
 
 addons = []
-for ext_name in ["sample-extension", "scripts"]:
+for ext_name in ["sample-extension"]:
     ext_dir = root / "addons" / ext_name
     manifest = json.loads((ext_dir / "addon.json").read_text())
     version = manifest["version"]
@@ -72,6 +73,30 @@ for ext_name in ["sample-extension", "scripts"]:
     })
     print(f"  {zip_name}: {size} bytes, sha256 {sha}")
 
+scripts_apk = out / "scripts-1.0.0.apk"
+scripts_sha, scripts_size = meta(scripts_apk)
+addons.append({
+    "id": "dev.alge.jump.addon.scripts",
+    "name": "Userscripts",
+    "type": "service",
+    "description": "Manage and run Tampermonkey-style user scripts on matching web pages.",
+    "source": "https://github.com/mhs003/jump/tree/master/addons/scripts",
+    "permissions": ["page.scripts"],
+    "versions": [
+        {
+            "version": "1.0.0",
+            "versionCode": 1,
+            "apiVersion": 2,
+            "minJumpVersion": "0.12.0",
+            "url": base + "scripts-1.0.0.apk",
+            "sha256": scripts_sha,
+            "size": scripts_size,
+            "permissions": ["page.scripts"],
+            "changelog": "Initial release",
+        }
+    ],
+})
+
 apk = out / "mcp-server-1.0.0.apk"
 apk_sha, apk_size = meta(apk)
 addons.append({
@@ -104,5 +129,6 @@ repo = {
 }
 (out / "repo.json").write_text(json.dumps(repo, indent=2) + "\n")
 print(f"Wrote {out / 'repo.json'}")
+print(f"  scripts-1.0.0.apk: {scripts_size} bytes, sha256 {scripts_sha}")
 print(f"  mcp-server-1.0.0.apk: {apk_size} bytes, sha256 {apk_sha}")
 PY

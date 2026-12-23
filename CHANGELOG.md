@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.13.0] — 2026-12-23
+
+### Changed
+- Removed the WebView-based add-on page (`AddonPageActivity` and `options_page`); add-on
+  UI is now native.
+- Service add-ons can expose their own native Android UI through `ui_activity` and
+  `createUiToken()` (a single-use launch token), and declare a `settings_entry`/`settings_sub`
+  that adds a native row to the Settings home page.
+- Added `getPageScripts(url)` to the add-on service AIDL, gated by the new `page.scripts`
+  permission, so service add-ons can inject matching scripts into pages.
+- Converted Userscripts (`addons/scripts`) into a native service APK with its own Android
+  list/editor UI, line numbers, metadata help, validation, app-private storage and GM_*
+  helpers; it adds a **Scripts** row to Settings and opens from Add-ons → Userscripts.
+
 ## [0.12.0] — 2026-12-23
 
 ### Added

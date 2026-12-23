@@ -140,9 +140,10 @@ public final class Features {
                 if (tab != null) SiteSheets.showSiteInfo(a, tab);
                 break;
             case 27: {
-                Data.Addon scriptAddon = AddonManager.get(a).addon(AddonManager.SCRIPTS_ADDON_ID);
+                AddonManager am = AddonManager.get(a);
+                Data.Addon scriptAddon = am.addon(AddonManager.SCRIPTS_ADDON_ID);
                 if (scriptAddon != null && scriptAddon.installed && scriptAddon.enabled) {
-                    MainActivity.startAddonPage(a, scriptAddon.id);
+                    if (!am.openServiceUi(a, scriptAddon.id)) Ui.toast(a, "Userscripts is starting…");
                 } else {
                     Ui.toast(a, scriptAddon != null && scriptAddon.installed
                             ? "Enable Userscripts in Add-ons" : "Install Userscripts from Add-ons");

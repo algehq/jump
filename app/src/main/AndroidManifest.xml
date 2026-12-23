@@ -119,13 +119,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".AddonPageActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Jump.Translucent"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".QrScanActivity"
             android:exported="false"
             android:screenOrientation="portrait"

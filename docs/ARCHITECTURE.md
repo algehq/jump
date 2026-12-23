@@ -17,8 +17,9 @@ rendering engine and no native code. The app is designed around four constraints
 ## Package map
 
 All app code lives in `dev.alge.jump`. Add-on contracts live in the `:addon-api` Android
-library module (`dev.alge.jump.addon` AIDL interfaces); the reference MCP add-on lives in
-the `:addons:mcp-server` application module (`dev.alge.jump.addon.mcp`).
+library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-ons live in
+`:addons:mcp-server` (`dev.alge.jump.addon.mcp`) and `:addons:scripts`
+(`dev.alge.jump.addon.scripts`).
 
 | Class | Responsibility |
 |-------|----------------|
@@ -52,8 +53,7 @@ the `:addons:mcp-server` application module (`dev.alge.jump.addon.mcp`).
 | `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
 | `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
 | `AddonManager` | Add-on store/install/extract/verify lifecycle, service binding, signer pinning, extension injection, bridge tokens, add-on files |
-| `AddonBridge` | Token- and permission-checked host bridge for extension content scripts and add-on pages (storage, tabs, browser control, UI, clipboard, prefs, HTTP) |
-| `AddonPageActivity` | Native shell for extension `options_page` UIs: header/reload, swipe-back, local asset serving, blocked external subresources |
+| `AddonBridge` | Token- and permission-checked host bridge for extension content scripts (storage, tabs, browser control, UI, clipboard, prefs, HTTP) |
 | `BrowserControl` / `BrowserControlService` | AIDL browser-control command execution for authorized service add-ons (`browser.control`) |
 | `Icons` | Maps semantic icon ids to the bundled vector drawables and applies tint |
 | `SwitchView` | Custom animated switch used in settings/sheets |
@@ -76,13 +76,18 @@ manifest style; see `ADDON_PLAN.md` for the full spec.
   secret, and enforces manifest permissions (`storage`, `ui`, `clipboard`, `tabs`,
   `browser.control`, `settings`, `network`) for each call. Storage lives in the
   `addon_storage` table keyed by add-on id; uninstall clears it. Browser methods delegate
-  to `BrowserControl`; HTTP requests have timeouts and a 2 MB response cap.
-- **Add-on pages**: an extension manifest may declare `options_page` (or `ui_page`/`page`).
-  `AddonsActivity` offers "Open add-on" for enabled extensions and launches
-  `AddonPageActivity`, which serves only files inside the add-on directory from
-  `https://jump-addon.local/...`, injects the token-bound `jumpAddon` API into the HTML,
-  blocks external subresources, disables file/content access and mixed content, and opens
-  external links in the browser. The page has a native title/reload bar and swipe-back.
+  to `BrowserControl`; HTTP requests have timeouts and a 2 MB response cap. Extension
+  add-ons have no web UI.
+- **Service native UI and settings entries**: service add-on manifests returned by
+  `getManifest()` may declare `settings_entry`/`settings_sub`; the host stores the manifest
+  on bind and adds a native row to the Settings home page. `createUiToken()` issues a
+  single-use token to the host; `AddonManager` starts the add-on's exported `ui_activity`
+  with the token and night flag, and the activity finishes unless the token validates in
+  the add-on service process. Both the Settings row and the Add-ons detail sheet use this
+  path. `getPageScripts(url)` returns
+  JSON `{"js":[...],"css":[...]}` for enabled service add-ons with the `page.scripts`
+  permission; `BrowserTab.onPageReady()` injects them asynchronously through
+  `AddonManager.injectServiceScripts()`.
 - **Service add-ons**: APK modules declaring a `dev.alge.jump.action.ADDON_SERVICE` service
   implementing `dev.alge.jump.addon.IJumpAddonService` (`getManifest`, `start`, `stop`,
   `getState`). The store downloads/verifies the APK, opens Android's package installer,
@@ -97,7 +102,10 @@ manifest style; see `ADDON_PLAN.md` for the full spec.
   `open_settings`, `open_addons`, `open_internal`). The reference MCP add-on binds this
   service and serves a localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a
   per-start bearer token, exposing browser tools. Extension add-ons reach the same engine
-  through `AddonBridge` with `tabs`/`browser.control`.
+  through `AddonBridge` with `tabs`/`browser.control`. The Userscripts service add-on
+  (`addons/scripts`) is a native APK with its own Activity and Settings Scripts row; it
+  stores scripts in its own SharedPreferences and injects matching scripts via
+  `getPageScripts` with `page.scripts`.
 - **Store/UI**: `AddonsActivity` is a native screen opened from Settings -> Add-ons or
   `jump://addons` (the browser internal page was removed). It has Installed and Store tabs:
   Installed separates Extensions and Services in a segmented list with enable switches,
@@ -256,7 +264,7 @@ the opener still exists, before the double-back exit handler.
 - `WebChromeClient`: progress, title, favicon, file chooser, custom view (full screen
   video), permission requests, JS dialogs.
 - JS bridge `window.jump.postMessage(secret, json)` exposed as `@JavascriptInterface`.
-- Injection of the bridge secret, helper scripts, extension add-ons, reader extraction, find
+- Injection of the bridge secret, helper scripts, extension add-ons, service page scripts, reader extraction, find
   helpers and cosmetic ad-blocking CSS. Night mode leaves page `color-scheme` untouched;
   `BrowserTab` applies `WebSettingsCompat.setAlgorithmicDarkeningAllowed(night &&
   Prefs.forceDark())`, where `forceDark()` maps to the reference `nightcss` key (legacy
@@ -446,8 +454,8 @@ expanded search state and suggestion fill-in button.
   category rows (General, Customization, Privacy, Advanced, Add-ons, About); sub-pages support text rows, toggles, choice dialogs, input dialogs,
   checkbox masks and destructive confirmations. Search indexes every settings row and opens
   the matching page. Navigation uses a page stack so back pops one level with slide
-  animations. User scripts are provided by the Userscripts add-on (`addons/scripts`) rather
-  than a Settings page. Placeholder pages/rows (Password manager, Language, subscriptions, Report
+  animations. User scripts are provided by the native Userscripts service add-on
+  (`addons/scripts`), whose `settings_entry` adds a Scripts row to Settings home. Placeholder pages/rows (Password manager, Language, subscriptions, Report
   abuse, Custom Tabs, auto-hide/search toolbar, force zoom, auto sniffer) are not shown;
   Night filter, reader theme/confirmation, full-screen, orientation, custom context menus
   and the custom search URL are wired to real behaviour, and double-back exits after the
