@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.14.6] — 2026-12-23
+
+### Fixed
+- A bottom sheet now continues its own surface behind the navigation bar, so the sheet and
+  the navigation buttons read as one panel in day (white) and night (sheet background) mode
+  instead of showing the dimmed page underneath.
+- Dialog and sheet windows span the whole display and paint their own scrim, so the status
+  and navigation bars dim with the page and the navigation button icons keep their normal
+  contrast; the platform dim no longer leaves the strips bright or fades the icons.
+- Settings, Customization and Add-ons no longer draw Android's contrast scrim over the
+  navigation bar with light icons in day mode; the bar appearance is applied once the
+  window is attached.
+
 ## [0.14.5] — 2026-12-23
 
 ### Fixed

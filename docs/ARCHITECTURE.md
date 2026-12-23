@@ -389,9 +389,18 @@ from `Theme.isNight()` before `super.onCreate()` (used by `MainActivity` and
 `CustomizeActivity`) so WebView `prefers-color-scheme` matches Jump's theme.
 `Ui.edgeToEdge` keeps the status and navigation bars transparent and disables the platform
 navigation-bar contrast scrim (API 29+), so the app's own background — and any overlay dim
-drawn over it — shows through instead of Android's black scrim. `Dialogs` windows declare
-`FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS` and paint both bars with `Theme.bg` darkened by their own
-dim amount, because the window dim never reaches the system bars on its own.
+drawn over it — shows through instead of Android's black scrim. The bar icon appearance is
+applied again from a posted callback because `WindowInsetsController` only accepts it once the
+window is attached; without that Settings, Customization and Add-ons drew the platform's
+contrast scrim with light icons over the navigation bar.
+
+`Dialogs` windows (`FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS`, transparent bar colours,
+their own translucent window background and no `FLAG_DIM_BEHIND`) span the whole display, so
+their scrim also covers the strip behind the system bars. That keeps the bars dimmed together
+with the page while the navigation button icons keep their contrast — the platform dim layer
+stops at the bars and fades the icons — and lets a bottom sheet continue its own surface
+behind the navigation bar, padded by `Ui.navBlockInset` (minimum 8dp) for the buttons. Dialog
+panels add `Ui.imeBottom` so the keyboard never covers them.
 
 Launcher icons use the orange squircle kangaroo PNGs: legacy `mipmap-*/ic_launcher.png`
 (48–192 px) and adaptive layers in `drawable-xxxhdpi/ic_launcher_foreground.png` /

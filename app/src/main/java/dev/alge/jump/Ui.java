@@ -184,6 +184,13 @@ public final class Ui {
         }
         w.setBackgroundDrawable(new ColorDrawable(Theme.bg(a)));
         applySystemBarIcons(a);
+        // The insets controller only accepts the appearance once the window is attached; calling
+        // it in onCreate alone would leave the platform drawing light icons and its contrast
+        // scrim over a transparent navigation bar.
+        w.getDecorView().post(() -> {
+            if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+            applySystemBarIcons(a);
+        });
     }
 
     public static void applySystemBarIcons(Activity a) {
@@ -232,6 +239,36 @@ public final class Ui {
             }
         }
         return insets.getSystemWindowInsetBottom();
+    }
+
+    /** Full display height including the system bars (needed for full-bleed dialog windows). */
+    public static int realScreenHeight(Context c) {
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+            if (wm == null) return screenHeight(c);
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Rect b = wm.getCurrentWindowMetrics().getBounds();
+                if (b.height() > 0) return b.height();
+            }
+            android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+            wm.getDefaultDisplay().getRealMetrics(m);
+            return m.heightPixels > 0 ? m.heightPixels : screenHeight(c);
+        } catch (Throwable t) {
+            return screenHeight(c);
+        }
+    }
+
+    /** Bottom IME inset, 0 while the keyboard is hidden. */
+    public static int imeBottom(WindowInsets insets) {
+        if (insets == null) return 0;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                return Math.max(0, insets.getInsets(WindowInsets.Type.ime()).bottom);
+            } catch (Throwable t) {
+                return 0;
+            }
+        }
+        return Math.max(0, insets.getSystemWindowInsetBottom() - navBlockInset(insets));
     }
 
     public static int navBarHeight(Context c) {

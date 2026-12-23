@@ -477,28 +477,57 @@ public final class Dialogs {
             d.setContentView(root);
             Window w = d.getWindow();
             if (w != null) {
-                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                w.setGravity(Gravity.TOP | Gravity.START);
-                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-                w.setWindowAnimations(sheet ? R.style.Anim_Jump_Sheet : R.style.Anim_Jump_Dialog);
-                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                        | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-                // The platform draws the status/navigation bars while a dialog is on top, and
-                // the window dim does not reach them. Paint them with the activity background
-                // already darkened by the same amount so they dim with the rest of the screen.
+                // The window spans the whole display (system bars included) and paints the dim
+                // itself instead of using FLAG_DIM_BEHIND: the platform dim layer stops at the
+                // bars and also fades the navigation button icons, which would leave them barely
+                // visible on the light surface a bottom sheet uses.
                 float dim = sheet ? 0.35f : 0.2f;
-                int barColor = Ui.blend(Theme.bg(act), Color.BLACK, dim);
-                w.setStatusBarColor(barColor);
-                w.setNavigationBarColor(barColor);
-                if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
-                Ui.applySystemBarIcons(w, Theme.isNight(act));
+                w.setBackgroundDrawable(new ColorDrawable(Color.argb(Math.round(255 * dim), 0, 0, 0)));
+                w.setWindowAnimations(sheet ? R.style.Anim_Jump_Sheet : R.style.Anim_Jump_Dialog);
                 WindowManager.LayoutParams lp = w.getAttributes();
-                lp.dimAmount = dim;
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.height = Ui.realScreenHeight(act);
+                lp.gravity = Gravity.TOP | Gravity.START;
+                lp.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
+                lp.flags &= ~WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+                lp.dimAmount = 0f;
+                lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
                 w.setAttributes(lp);
+                if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
+                w.setStatusBarColor(Color.TRANSPARENT);
+                w.setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
             }
+            final boolean isSheet = sheet;
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                int bars = Ui.navBlockInset(insets);
+                int ime = Ui.imeBottom(insets);
+                if (isSheet) {
+                    // Keep the last row above the navigation buttons in 3-button navigation and
+                    // leave the usual 8dp breathing room under gesture navigation.
+                    int pb = Math.max(bars, Ui.dp(act, 8));
+                    if (panel.getPaddingBottom() != pb) {
+                        panel.setPadding(panel.getPaddingLeft(), panel.getPaddingTop(),
+                                panel.getPaddingRight(), pb);
+                    }
+                    FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) panel.getLayoutParams();
+                    if (plp.bottomMargin != ime) {
+                        plp.bottomMargin = ime;
+                        panel.setLayoutParams(plp);
+                    }
+                } else {
+                    int pb = bars + ime;
+                    if (v.getPaddingBottom() != pb) v.setPadding(0, 0, 0, pb);
+                }
+                return insets;
+            });
             d.setCanceledOnTouchOutside(false);
             d.setCancelable(cancelable);
             d.show();
+            // Bar icon contrast can only be applied once the window is attached.
+            if (w != null) Ui.applySystemBarIcons(w, Theme.isNight(act));
             if (editRef[0] != null) {
                 editRef[0].requestFocus();
                 if (w != null) w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);

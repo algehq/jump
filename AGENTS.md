@@ -79,7 +79,10 @@ separately because R8 can break reflection/bridge paths.
   layout with the bar at the screen edge. The status and navigation bars are transparent
   over the app background in day and night mode (no black contrast scrim), stay transparent
   under gesture navigation, and dim together with the page when the search overlay, a sheet
-  or a dialog is open.
+  or a dialog is open. An open bottom sheet continues its own background behind the
+  navigation bar (white in day, the sheet colour in night) so the sheet and the navigation
+  buttons read as one surface, while its last row stays above the buttons; a dialog dims
+  both bars with the page and keeps the navigation icon contrast.
 - Top bar right action: scan on homepage, reload on other pages, stop-while-loading; tapping
   reload/stop works and the icon returns to reload/scan when done.
 - Searching from a non-home page: search panel matches the title bar (48dp row, 16sp text,
