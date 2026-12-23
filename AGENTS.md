@@ -271,8 +271,9 @@ separately because R8 can break reflection/bridge paths.
   the `page.scripts` permission;
   `BrowserControlService` authorizes only enabled service add-ons with `browser.control`.
   Add-ons have native UI (service APK activities) — do not render add-on UI in WebViews.
-  MCP add-on binds loopback only with bearer-token auth. Keep `ADDON_PLAN.md` in sync when
-  changing manifest/repo/API formats or permissions.
+  MCP add-on binds loopback only with bearer-token auth. Keep `ADDONS.md` in sync when
+  changing manifests, repository/API formats, permissions or add-on behaviour; it is the
+  end-to-end developer guide for both add-on types.
 - **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 22dp toolbar/search icon
   content (48dp touch target with 13dp padding, 24dp touch icons elsewhere), 24dp
   dialog/sheet radius and 96-unit vector icon grid. Icons live as `ic_*.xml` vector drawables

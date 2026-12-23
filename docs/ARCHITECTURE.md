@@ -61,9 +61,9 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 ## Add-ons
 
 Add-ons come in two forms with one store (`jump://addons`, Settings -> Add-ons) and one
-manifest style; see `ADDON_PLAN.md` for the full spec.
+manifest style; see `ADDONS.md` for the full developer guide.
 
-- **Extension add-ons**: a ZIP containing `addon.json` plus JS/CSS/HTML assets. The store
+- **Extension add-ons**: a ZIP containing `addon.json` plus JS/CSS assets. The store
   downloads from a `repo.json` index, verifies SHA-256, validates entry paths/sizes, and
   extracts to `files/addons/<id>/`. Enabled extensions are read from SQLite and injected in
   `BrowserTab.onPageReady()` after page load: matching CSS gets one `<style>` element per

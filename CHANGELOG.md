@@ -163,7 +163,7 @@ versioning).
 - MCP Server service add-on (`addons/mcp-server`) that exposes a localhost-only Streamable
   HTTP MCP endpoint with bearer-token auth and browser control tools (tabs, navigation,
   page text/HTML, click, type, evaluate).
-- `ADDON_PLAN.md` documenting the add-on architecture and repository format.
+- Add-on architecture and repository format documentation (now `ADDONS.md`).
 
 ### Fixed
 - Enabling extension or service add-ons from the Add-ons screen now persists instead of

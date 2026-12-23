@@ -79,7 +79,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   browser control, UI toasts, clipboard, preferences, HTTP and add-on files); every bridge
   call is bound to the add-on's token and declared permissions. Reference extension:
   `addons/sample-extension`.
-- Service add-ons are native APK modules with their own Android UI. Their manifest can
+- Service add-ons are native APK modules with optional native UI. Their manifest can
   declare a `settings_entry` and optional built-in `icon`, adding a native row to Settings home, and expose their own
   native activity guarded by a single-use launch token from the bound service. Service
   add-ons can request
@@ -91,8 +91,9 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   match/exclude rules, enable switches, GM_* helpers and add-on-local storage. It adds a
   **Scripts** entry to Settings and can also be opened from Add-ons → Userscripts → Open
   add-on or the Scripts action in the browser menu (when enabled in Customize menu).
-- See [ADDON_PLAN.md](ADDON_PLAN.md) for the full architecture, repository format, security
-  model and roadmap.
+- See [ADDONS.md](ADDONS.md) for the complete add-on development guide: architecture,
+  extension and service APIs, manifest and repository formats, permission model, security,
+  testing and troubleshooting.
 
 ### Privacy and tools
 
