@@ -875,7 +875,7 @@ public final class InternalPages {
                     }
                 }
                 if (a.installed) {
-                    String toggle = "req('addon-toggle',0,{id:" + js(a.id) + ",enabled:" + (a.enabled ? 0 : 1) + "})";
+                    String toggle = "req('addon-toggle',0,{id:" + js(a.id) + ",enabled:" + (a.enabled ? "false" : "true") + "})";
                     body.append("<button class=\"tbtn\" onclick=\"").append(esc(toggle)).append("\">").append(a.enabled ? "Disable" : "Enable").append("</button>");
                 }
                 String uninstall = "req('addon-uninstall',0,{id:" + js(a.id) + "})";

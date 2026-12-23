@@ -24,6 +24,12 @@ versioning).
   page text/HTML, click, type, evaluate).
 - `ADDON_PLAN.md` documenting the add-on architecture and repository format.
 
+### Fixed
+- Enabling extension or service add-ons from the Add-ons page now persists instead of
+  leaving them disabled.
+- Bound service add-ons stay responsive while Jump is open on OEM builds that freeze
+  background processes.
+
 ## [0.10.0] — 2026-12-22
 
 ### Fixed

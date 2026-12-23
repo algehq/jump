@@ -1170,7 +1170,7 @@ public final class Features {
                 }
                 case "addon-toggle": {
                     String addonId = o.optString("id", "");
-                    boolean enabled = o.optBoolean("enabled", false);
+                    boolean enabled = o.optBoolean("enabled", false) || o.optInt("enabled", 0) != 0;
                     if (addonId.isEmpty()) return;
                     AddonManager.get(a).setEnabled(addonId, enabled);
                     Ui.toast(a, enabled ? "Enabled" : "Disabled");

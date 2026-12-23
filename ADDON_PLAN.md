@@ -224,6 +224,8 @@ v1 implements the shared foundation plus these two concrete add-ons:
    - Bound service with AIDL manifest/start/stop/state.
    - Optional no-UI `InitActivity` in the addon package; the host starts it before binding
      to work around OEM auto-start limits on freshly installed packages.
+   - While Jump is in the foreground, the host polls bound service add-on state over local
+     Binder so OEM power managers do not freeze the add-on process.
    - Localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with bearer-token auth.
    - Tools:
      - `browser_list_tabs`

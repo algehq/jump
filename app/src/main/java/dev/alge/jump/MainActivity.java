@@ -288,6 +288,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     protected void onResume() {
         super.onResume();
         AddonManager.get(this).reconcileServices();
+        AddonManager.get(this).startServiceHeartbeat();
         Features.applyOrientation(this, Prefs.get(this).orientation());
         boolean nowNight = Theme.isNight(this);
         if (lastAppliedNight != -1 && lastAppliedNight != (nowNight ? 1 : 0)) {
@@ -331,6 +332,7 @@ public class MainActivity extends FragmentActivity implements BrowserTab.Host, M
     @Override
     protected void onPause() {
         super.onPause();
+        AddonManager.get(this).stopServiceHeartbeat();
         flushBlockedNow();
         saveSession();
     }

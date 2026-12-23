@@ -62,6 +62,8 @@ public final class AddonManager {
     private final ExecutorService io = Executors.newCachedThreadPool();
     private final Map<String, Bound> services = new ConcurrentHashMap<>();
     private final List<Listener> listeners = new ArrayList<>();
+    private boolean heartbeatActive;
+    private static final long HEARTBEAT_MS = 2000;
 
     private static final class Bound {
         final String id;
@@ -606,6 +608,51 @@ public final class AddonManager {
             }, 350);
         });
     }
+
+    /**
+     * Keeps bound service add-ons responsive while the browser is in the foreground.
+     * Some OEM power managers freeze background processes even when a service is bound;
+     * a periodic local binder call keeps them awake without touching the network.
+     */
+    public void startServiceHeartbeat() {
+        runMain(main, () -> {
+            if (heartbeatActive) return;
+            heartbeatActive = true;
+            main.postDelayed(heartbeatTick, HEARTBEAT_MS);
+        });
+    }
+
+    public void stopServiceHeartbeat() {
+        runMain(main, () -> {
+            heartbeatActive = false;
+            main.removeCallbacks(heartbeatTick);
+        });
+    }
+
+    private final Runnable heartbeatTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!heartbeatActive) return;
+            if (services.isEmpty()) {
+                main.postDelayed(this, HEARTBEAT_MS);
+                return;
+            }
+            io.execute(() -> {
+                for (Bound b : new ArrayList<>(services.values())) {
+                    try {
+                        if (b.svc != null) {
+                            String s = b.svc.getState();
+                            if (s != null) b.state = s;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+                runMain(main, () -> {
+                    if (heartbeatActive) main.postDelayed(heartbeatTick, HEARTBEAT_MS);
+                });
+            });
+        }
+    };
 
     private void unbindServiceAddon(String id) {
         runMain(main, () -> unbindServiceAddonNow(id));
