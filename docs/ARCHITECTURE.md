@@ -311,7 +311,11 @@ tabs stay open with ghost icons and history recording off. Exiting incognito ask
 (moves them back to normal mode) or Close tabs (destroys them, clears cookies and opens a
 fresh normal home tab); Cancel stays. Session persistence saves normal tab URLs (including
 internal `jump://` pages) to `last_session` and restores them on startup by default;
-incognito tabs are never restored. The **Tabs** item in Settings → General → Clear data on
+incognito tabs are never restored. Session and browser data are local-only: the manifest
+disables Auto Backup (`allowBackup="false"`, `fullBackupContent="false"`) and
+`res/xml/data_extraction_rules.xml` excludes every domain from both cloud backup and
+device-to-device transfer, so a fresh install starts with one homepage tab rather than a
+restored backup session. The **Tabs** item in Settings → General → Clear data on
 exit (`cleardataonexit2` bit 64, `Prefs.clearTabsOnExit()`) clears the saved session and
 prevents restore on exit; leaving it unchecked keeps tabs across app closes. When the
 activity finishes normally (or is destroyed outside a configuration change / `recreate()`),

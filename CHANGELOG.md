@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.17.1] — 2026-12-24
+
+### Fixed
+- A fresh install no longer restores tabs from Android Auto Backup. Jump disables app
+  data backup and device-to-device transfer (including session preferences), so a clean
+  install always opens a single homepage tab instead of a previous session's tabs.
+
 ## [0.17.0] — 2026-12-24
 
 ### Added

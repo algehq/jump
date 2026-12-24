@@ -205,7 +205,10 @@ separately because R8 can break reflection/bridge paths.
   on browser exit by any path (toolbar/menu exit, double-back, task swipe), without a
   toast. Open normal tabs (including internal `jump://` pages) are restored after app
   closes by default; checking **Tabs** (mask bit 64 in `cleardataonexit2`) clears the saved
-  session on exit so tabs are not restored. Incognito tabs are never restored.
+  session on exit so tabs are not restored. Incognito tabs are never restored. Android
+  Auto Backup and device-to-device transfer are disabled for all app data, so a fresh
+  install never inherits `last_session` or other local browser data; it opens one
+  homepage tab.
 - Typing `https://jump.internal/` (or with no trailing slash) shows the homepage without
   a network error; unknown internal paths show a local 404 page. A failing network page
   shows the error page, and Reload retries the original URL (no unexpected URL opens).
