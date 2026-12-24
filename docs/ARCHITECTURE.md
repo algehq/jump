@@ -126,14 +126,15 @@ manifest style; see `ADDONS.md` for the full developer guide.
 theme. `CustomizeActivity` applies the same activity theme for its preview WebView.
 
 The manifest gives `MainActivity` the `Theme.Jump.Launch` alias (light in `values`, dark
-in `values-night`) so the pre-draw starting window and Android 12+ system splash match the
-system palette without painting the default launcher icon (`windowSplashScreenAnimatedIcon`
-is a transparent shape). On a fresh launch (`savedInstanceState == null`) `Splash.show()`
-adds a full-screen overlay above the built browser with the launcher mark, `Jump` title and
-`From Alge.dev` line, holds it for 550 ms and fades it out over 180 ms (or removes it
+in `values-night`) so the pre-draw starting window and Android 12+ system splash use the
+standard launcher icon on a background matching the system palette. On a fresh launch
+(`savedInstanceState == null`) `Splash.show()` adds a full-screen overlay above the built
+browser with the launcher mark, `Jump` title and `From Alge.dev` line. It takes over the
+Android 12+ system splash exit so its minimum visibility starts once the system splash is
+gone, keeps the overlay for at least 1000 ms and fades it out over 180 ms (or removes it
 immediately when animators are disabled). The browser loads underneath; recreations,
-resumes and `onNewIntent` transitions do not replay the splash, and `onDestroy` cancels
-and removes it.
+resumes and `onNewIntent` transitions do not replay the splash, and `onDestroy` cancels and
+removes it.
 
 `buildUi()` creates:
 

@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.15.1] — 2026-12-24
+
+### Changed
+- The branded launch splash now enforces a standard one-second (1000 ms) minimum visible
+  duration after the Android 12+ system splash exits before fading into the browser, so the
+  Jump mark and "From Alge.dev" line are readable on fast cold starts.
+- The system launch screen keeps the standard launcher icon on the matching day/night
+  background instead of showing a blank window while the browser starts.
+
 ## [0.15.0] — 2026-12-24
 
 ### Added

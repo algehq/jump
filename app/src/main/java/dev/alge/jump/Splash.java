@@ -2,9 +2,11 @@ package dev.alge.jump;
 
 import android.animation.ValueAnimator;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.animation.AccelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -16,7 +18,8 @@ import android.widget.TextView;
  * already-built browser for a short moment on a fresh launch and then faded away.
  */
 final class Splash {
-    private static final long HOLD_MS = 550L;
+    /** Standard one-second minimum so the branding is readable even on fast starts. */
+    private static final long MIN_VISIBLE_MS = 1000L;
     private static final long FADE_MS = 180L;
 
     private Splash() {
@@ -66,7 +69,43 @@ final class Splash {
 
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        overlay.postDelayed(() -> dismiss(activity, root, overlay), HOLD_MS);
+
+        final Runnable[] dismissTask = new Runnable[1];
+        final Runnable startTimer = () -> {
+            if (overlay.getParent() != root) return;
+            if (dismissTask[0] != null) overlay.removeCallbacks(dismissTask[0]);
+            Runnable task = () -> dismiss(activity, root, overlay);
+            dismissTask[0] = task;
+            overlay.postDelayed(task, MIN_VISIBLE_MS);
+        };
+
+        // Start the minimum visibility clock when the overlay is actually drawn. On Android 12+
+        // also take over the system splash exit so the timer begins once it is gone.
+        overlay.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (overlay.getViewTreeObserver().isAlive()) {
+                    overlay.getViewTreeObserver().removeOnPreDrawListener(this);
+                }
+                startTimer.run();
+                return true;
+            }
+        });
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                android.window.SplashScreen systemSplash = activity.getSplashScreen();
+                if (systemSplash != null) {
+                    systemSplash.setOnExitAnimationListener(provider -> {
+                        try {
+                            provider.remove();
+                        } catch (Throwable ignored) {
+                        }
+                        startTimer.run();
+                    });
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         return overlay;
     }
 
