@@ -147,6 +147,20 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         return sInstance;
     }
 
+    /** Opens a link in Jump (new foreground tab), never in another browser. */
+    public static void openInJump(Activity from, String url) {
+        if (from == null || url == null || url.isEmpty()) return;
+        try {
+            Intent i = new Intent(from, MainActivity.class);
+            i.setAction(Intent.ACTION_VIEW);
+            i.setData(Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            from.startActivity(i);
+        } catch (Throwable t) {
+            Ui.toast(from, "Operation failed");
+        }
+    }
+
     public final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService io = Executors.newCachedThreadPool();
 

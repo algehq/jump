@@ -246,19 +246,28 @@ public final class InternalPages {
             if (act.startsWith("intent:")) {
                 try {
                     android.content.Intent i = android.content.Intent.parseUri(act, android.content.Intent.URI_INTENT_SCHEME);
-                    if (i != null) {
+                    String target = i == null ? null : i.getDataString();
+                    if (target != null && Urls.isHttp(target)) {
+                        if (tab != null) tab.load(target);
+                        else a.newTab(target, a.inIncognito, true);
+                    } else if (i != null) {
                         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                         a.startActivity(i);
                     }
                 } catch (Throwable t) {
                     String u = Uri.parse(act).getQueryParameter("browser_fallback_url");
-                    if (u != null) tab.load(u);
+                    if (u != null && Urls.isHttp(u)) tab.load(u);
                     else Ui.toast(a, "Unable to find associated app to open the link");
                 }
                 return;
             }
             if (act.startsWith("external:")) {
                 String url = act.substring("external:".length());
+                if (Urls.isHttp(url)) {
+                    if (tab != null) tab.load(url);
+                    else a.newTab(url, a.inIncognito, true);
+                    return;
+                }
                 try {
                     android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url));
                     i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);

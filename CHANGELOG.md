@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.17.0] — 2026-12-24
+
+### Added
+- The "Alge.dev" wordmark on Settings → About is now clickable and opens
+  `https://alge.dev` in a new Jump tab.
+- In-app web links (About → GitHub, `intent://` and external http/https links handled by
+  internal pages) now open inside Jump instead of handing off to a browser chooser.
+
+### Fixed
+- The launcher mark in the splash and Settings → About now loads the full-resolution
+  432px artwork without density-bucket downscaling, so it renders sharp instead of
+  pixelated.
+
 ## [0.16.4] — 2026-12-24
 
 ### Changed

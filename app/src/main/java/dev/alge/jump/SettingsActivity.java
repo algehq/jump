@@ -12,6 +12,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -1006,7 +1007,9 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         LinearLayout c = column();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
+        android.graphics.Bitmap logoBmp = Brand.mark(this);
+        if (logoBmp != null) logo.setImageBitmap(logoBmp);
+        else logo.setImageResource(R.mipmap.ic_launcher);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120));
         llp.topMargin = Ui.dp(this, 26);
         c.addView(logo, llp);
@@ -1016,7 +1019,9 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         nlp.topMargin = Ui.dp(this, 12);
         c.addView(name, nlp);
         TextView brand = Ui.text(this, "", 12, Theme.subText(this));
-        brand.setText(Brand.fromAlge(this));
+        brand.setText(Brand.fromAlge(this, () -> openUrl("https://alge.dev")));
+        brand.setMovementMethod(LinkMovementMethod.getInstance());
+        brand.setHighlightColor(android.graphics.Color.TRANSPARENT);
         brand.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.topMargin = Ui.dp(this, 4);
@@ -1049,11 +1054,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
     }
 
     private void openUrl(String url) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (Throwable t) {
-            toast("Operation failed");
-        }
+        MainActivity.openInJump(this, url);
     }
 
     // ---- ad blocking --------------------------------------------------------------------

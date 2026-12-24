@@ -39,7 +39,9 @@ final class Splash {
         group.setGravity(Gravity.CENTER_HORIZONTAL);
 
         ImageView mark = new ImageView(activity);
-        mark.setImageResource(R.drawable.ic_launcher_foreground);
+        android.graphics.Bitmap markBmp = Brand.mark(activity);
+        if (markBmp != null) mark.setImageBitmap(markBmp);
+        else mark.setImageResource(R.drawable.ic_launcher_foreground);
         mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         group.addView(mark, new LinearLayout.LayoutParams(Ui.dp(activity, 120), Ui.dp(activity, 120)));

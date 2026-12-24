@@ -49,7 +49,7 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 | `Engines` / `Urls` / `Ua` | Search engine templates/suggestions, search-query extraction from result URLs (including image/vertical pages), URL normalization/display, user-agent presets |
 | `Theme` | Palette tokens for day/night, accent colours, derived colours |
 | `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples; `Ui.toast`/`toastLong` delegate to `JumpToast` |
-| `Brand` | Shared Alge.dev credit (`From Alge.dev` with accent Fraunces Semibold wordmark) used by splash and About |
+| `Brand` | Shared Alge.dev credit (`From Alge.dev` with accent Fraunces Semibold wordmark) used by splash and About; Alge.dev span is clickable in About; `Brand.mark()` loads the 432px icon unscaled |
 | `Splash` | Branded cold-launch overlay: Jump mark, Fraunces Semibold "Jump Browser" title, "From Alge.dev" credit (Alge.dev in the same subset Fraunces Semibold), short hold then fade-out |
 | `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
 | `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
@@ -499,8 +499,11 @@ expanded search state and suggestion fill-in button.
   abuse, Custom Tabs, auto-hide/search toolbar, force zoom, auto sniffer) are not shown;
   Night filter, reader theme/confirmation, full-screen, orientation, custom context menus
   and the custom search URL are wired to real behaviour, and double-back exits after the
-  second press. About shows Jump Browser, the From Alge.dev credit, version, accurate terms/privacy
-  copy and the GPL-3.0-or-later plus dependency/font (Fraunces OFL) license notices.
+  second press. About shows Jump Browser, the From Alge.dev credit (the Alge.dev wordmark
+  opens `https://alge.dev` in a new Jump tab), version, accurate terms/privacy copy and the
+  GPL-3.0-or-later plus dependency/font (Fraunces OFL) license notices. About's GitHub row
+  and internal-page `intent://` / `external:` http(s) links open inside Jump, not in
+  another browser.
 - Toolbars settings includes "Long-press actions": five rows (Back, Forward, Home, Tab,
   Menu buttons) showing the current action label; each opens a scrollable single-choice
   dialog listing `LongPressActions` labels and persists the chosen id through `Prefs` before
