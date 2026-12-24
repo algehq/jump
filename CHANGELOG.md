@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.6] — 2026-12-24
+
+### Changed
+- Reduced the release APK footprint again. R8 now only pins manifest entry points by
+  class name and constructor instead of keeping every field and method on the activities,
+  and the bundled launcher icons and homepage logo are stored as pixel-identical lossless
+  WebP images instead of PNG.
+
 ## [0.18.5] — 2026-12-24
 
 ### Changed

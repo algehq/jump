@@ -24,12 +24,12 @@ public final class HomePage {
 
     private static String logoDataUri(Context ctx) {
         if (sLogoDataUri != null) return sLogoDataUri;
-        try (InputStream in = ctx.getAssets().open("jump_logo.png")) {
+        try (InputStream in = ctx.getAssets().open("jump_logo.webp")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            sLogoDataUri = "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            sLogoDataUri = "data:image/webp;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
             return sLogoDataUri;
         } catch (Throwable t) {
             return "";

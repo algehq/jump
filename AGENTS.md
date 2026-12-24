@@ -180,9 +180,10 @@ separately because R8 can break reflection/bridge paths.
 - Light and dark themes keep consistent chrome, WebView color-scheme, status/nav icon
   contrast and accent colour: restrained logo-derived orange (`#C43E18` light /
   `#E06B47` dark) on controls/selection only, with neutral surfaces unchanged.
-- Launcher icon uses the orange squircle kangaroo PNGs (legacy mipmaps + adaptive
-  foreground/background); the homepage default logo uses the compressed wide 5:3
-  `assets/jump_logo.png` (640×384, ~11 KB) rendered at 160×96dp as a data URI. The logo
+- Launcher icon uses pixel-identical lossless WebP versions of the orange squircle
+  kangaroo assets (legacy mipmaps + adaptive foreground/background); the homepage default
+  logo uses the compressed wide 5:3 `assets/jump_logo.webp` (640×384, ~8 KB) rendered at
+  160×96dp as a data URI. The logo
   ignores image hit-testing and its homepage anchor is excluded from long-press menus
   (tapping still opens Bookmarks).
 - Bookmarks, History, Downloads, Saved pages and other internal pages (resources, log,
@@ -309,7 +310,8 @@ separately because R8 can break reflection/bridge paths.
 - **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 22dp toolbar/search icon
   content (48dp touch target with 13dp padding, 24dp touch icons elsewhere), 24dp
   dialog/sheet radius and 96-unit vector icon grid. Icons live as `ic_*.xml` vector drawables
-  exposed through `Icons`; generated HTML icons live in `HtmlIcons`.
+  exposed through `Icons`; generated HTML icons live in `HtmlIcons`. Raster launcher and
+  homepage logo assets use lossless WebP.
 - **No invented bright colours:** use semantic `Theme` tokens; fallback tiles use the muted
   deterministic pastel helper; generated internal pages stay monochrome.
 - **License:** Jump Browser is licensed under GPL-3.0-or-later (`LICENSE`). Keep README,

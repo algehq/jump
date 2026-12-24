@@ -5,21 +5,21 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 -keepattributes JavascriptInterface
--keepattributes *Annotation*
 
 -dontwarn com.google.zxing.**
 -dontwarn javax.xml.**
 -dontwarn org.w3c.dom.**
 -dontwarn org.xmlpull.v1.**
 
-# Keep the app's Application/Activity/Provider entry points referenced from the manifest.
--keep class dev.alge.jump.JumpApp { *; }
--keep class dev.alge.jump.MainActivity { *; }
--keep class dev.alge.jump.SettingsActivity { *; }
--keep class dev.alge.jump.CustomizeActivity { *; }
--keep class dev.alge.jump.AddonsActivity { *; }
--keep class dev.alge.jump.QrScanActivity { *; }
+# Manifest entry points need their class names and no-arg constructors. AGP's generated
+# aapt rules cover these too; keeping them here documents the boundary without pinning
+# every activity field/method so R8 can strip unreachable code.
+-keep class dev.alge.jump.JumpApp { <init>(); }
+-keep class dev.alge.jump.MainActivity { <init>(); }
+-keep class dev.alge.jump.SettingsActivity { <init>(); }
+-keep class dev.alge.jump.CustomizeActivity { <init>(); }
+-keep class dev.alge.jump.AddonsActivity { <init>(); }
+-keep class dev.alge.jump.QrScanActivity { <init>(); }
 
-# Add-on AIDL interfaces and browser-control service entry point.
+# Add-on AIDL interfaces cross the app/add-on process boundary.
 -keep class dev.alge.jump.addon.** { *; }
--keep class dev.alge.jump.BrowserControlService { *; }

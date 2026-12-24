@@ -409,7 +409,7 @@ Home page highlights:
   (90% width, max 600px), 46px search input with overlay trigger, swipe-down gesture
   threshold 88.2px, favorites grid with configurable icon size/radius.
 - Styling uses CSS variables for day/night text, hints and borders; the default Jump logo
-  is the compressed 640×384 wide 5:3 orange kangaroo banner at `assets/jump_logo.png`,
+  is the compressed 640×384 wide 5:3 orange kangaroo banner at `assets/jump_logo.webp`,
   embedded as a base64 data URI and displayed at 160×96dp with `pointer-events:none`.
   The homepage logo anchor (`jump://bookmarks`) is suppressed from long-press menus, and
   context-menu sheets shorten/avoid full `data:` URLs in titles and headers.
@@ -454,9 +454,10 @@ stops at the bars and fades the icons — and lets a bottom sheet continue its o
 behind the navigation bar, padded by `Ui.navBlockInset` (minimum 8dp) for the buttons. Dialog
 panels add `Ui.imeBottom` so the keyboard never covers them.
 
-Launcher icons use the orange squircle kangaroo PNGs: legacy `mipmap-*/ic_launcher.png`
-(48–192 px) and adaptive layers in `drawable-xxxhdpi/ic_launcher_foreground.png` /
-`ic_launcher_background.png` referenced by `mipmap-anydpi-v26/ic_launcher.xml`.
+Launcher icons use pixel-identical lossless WebP versions of the orange squircle kangaroo
+artwork: legacy `mipmap-*/ic_launcher.webp` (48–192 px) and adaptive layers in
+`drawable-xxxhdpi/ic_launcher_foreground.webp` / `ic_launcher_background.webp` referenced
+by `mipmap-anydpi-v26/ic_launcher.xml`.
 
 Icons are vector XML files in `app/src/main/res/drawable/ic_*.xml` on a 96×96 viewport with
 a 5.923-unit round stroke (the forward chevron and down chevron are rotated variants of the
@@ -558,9 +559,12 @@ expanded search state and suggestion fill-in button.
   unused Kotlin metadata resources are excluded from packaging.
 - Release build: `minifyEnabled true`, `shrinkResources true`,
   `proguard-android-optimize.txt` + `app/proguard-rules.pro`. Keep rules preserve
-  `@JavascriptInterface` methods, app entry points and AIDL interfaces. R8 keep rules stay
-  narrow (no package-wide ZXing or WebKit keeps); the QR scanner uses ZXing's QR reader
-  directly so unused barcode formats are stripped.
+  `@JavascriptInterface` methods, manifest entry points by class name/constructor, and
+  AIDL interfaces, without pinning activity fields or methods. R8 keep rules stay narrow
+  (no package-wide ZXing or WebKit keeps); the QR scanner uses ZXing's QR reader directly
+  so unused barcode formats are stripped.
+- Bundled raster assets (launcher icons and homepage logo) are pixel-identical lossless
+  WebP files; `resources.arsc` and the baseline profile stay stored as Android requires.
 - `packaging.resources.excludes` removes `META-INF/*.version`, license and notice files.
 - `resourceConfigurations += ["en"]` keeps only English resources.
 - Optional `keystore.properties` in the repo root (`storeFile`, `storePassword`, `keyAlias`,

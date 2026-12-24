@@ -1,12 +1,12 @@
 <div align="center">
-  <img src="app/src/main/assets/jump_logo.png" alt="Jump Browser" width="420">
+  <img src="app/src/main/assets/jump_logo.webp" alt="Jump Browser" width="420">
   <h1>Jump Browser</h1>
   <p><strong>A small Android browser built on the system WebView.</strong></p>
   <p>
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 700 KB" src="https://img.shields.io/badge/APK-%3C%20700%20KB-E63B12?style=flat-square">
-    <img alt="Version 0.18.5" src="https://img.shields.io/badge/version-0.18.5-111214?style=flat-square">
+    <img alt="Version 0.18.6" src="https://img.shields.io/badge/version-0.18.6-111214?style=flat-square">
     <img alt="CI" src="https://github.com/algehq/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/algehq/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -133,7 +133,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.18.5` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.18.6` — see [CHANGELOG.md](CHANGELOG.md) |
 | License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |
