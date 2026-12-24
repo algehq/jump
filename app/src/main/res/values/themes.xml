@@ -2,6 +2,9 @@
 <resources>
     <style name="Theme.Jump" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/window_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
@@ -15,6 +18,9 @@
 
     <style name="Theme.Jump.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_light</item>
+        <item name="android:windowSplashScreenBackground">@color/window_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
@@ -25,6 +31,10 @@
         <item name="android:windowAnimationStyle">@style/Anim.Jump</item>
         <item name="android:colorAccent">@color/accent</item>
     </style>
+
+    <!-- Launch-only alias resolved through values/values-night before MainActivity applies
+         Jump's own day/night theme in onCreate. -->
+    <style name="Theme.Jump.Launch" parent="@style/Theme.Jump.Light" />
 
     <style name="Theme.Jump.Black" parent="@style/Theme.Jump">
         <item name="android:windowBackground">@android:color/black</item>

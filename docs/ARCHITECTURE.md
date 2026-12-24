@@ -49,6 +49,7 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 | `Engines` / `Urls` / `Ua` | Search engine templates/suggestions, search-query extraction from result URLs (including image/vertical pages), URL normalization/display, user-agent presets |
 | `Theme` | Palette tokens for day/night, accent colours, derived colours |
 | `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples; `Ui.toast`/`toastLong` delegate to `JumpToast` |
+| `Splash` | Branded cold-launch overlay: Jump mark, "From Alge.dev" subtitle, short hold then fade-out |
 | `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
 | `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
 | `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
@@ -123,6 +124,16 @@ manifest style; see `ADDONS.md` for the full developer guide.
 `Theme.Jump.Light` (day) before `super.onCreate()` so WebView's `prefers-color-scheme`
 (and adaptive sites such as Google) follow Jump's day/night setting rather than the system
 theme. `CustomizeActivity` applies the same activity theme for its preview WebView.
+
+The manifest gives `MainActivity` the `Theme.Jump.Launch` alias (light in `values`, dark
+in `values-night`) so the pre-draw starting window and Android 12+ system splash match the
+system palette without painting the default launcher icon (`windowSplashScreenAnimatedIcon`
+is a transparent shape). On a fresh launch (`savedInstanceState == null`) `Splash.show()`
+adds a full-screen overlay above the built browser with the launcher mark, `Jump` title and
+`From Alge.dev` line, holds it for 550 ms and fades it out over 180 ms (or removes it
+immediately when animators are disabled). The browser loads underneath; recreations,
+resumes and `onNewIntent` transitions do not replay the splash, and `onDestroy` cancels
+and removes it.
 
 `buildUi()` creates:
 

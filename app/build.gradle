@@ -21,8 +21,8 @@ android {
         applicationId "dev.alge.jump"
         minSdk 26
         targetSdk 36
-        versionCode 54
-        versionName "0.14.6"
+        versionCode 55
+        versionName "0.15.0"
         resourceConfigurations += ["en"]
     }
 

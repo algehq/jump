@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keeps the pre-draw launch window dark when the system is in night mode. The
+         in-app splash follows Jump's own day/night preference once the activity starts. -->
+    <style name="Theme.Jump.Launch" parent="@style/Theme.Jump" />
+</resources>

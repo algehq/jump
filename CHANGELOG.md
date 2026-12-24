@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.15.0] — 2026-12-24
+
+### Added
+- Branded launch splash screen with the Jump mark, title and "From Alge.dev" line over
+  the day/night background. It appears briefly on fresh launches and fades into the
+  browser while the app loads underneath.
+- Android 12+ launch themes now use the matching day/night splash background with the
+  platform's default icon hidden, so startup flows cleanly into the in-app splash.
+
 ## [0.14.6] — 2026-12-23
 
 ### Fixed

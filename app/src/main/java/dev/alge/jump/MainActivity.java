@@ -101,6 +101,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     public TabPanel tabPanel;
     public SearchOverlay searchOverlay;
     View tabPanelSpacer;
+    private View splashView;
     private PopupWindow titlePopup;
     private int actionMode = -1;
 
@@ -220,6 +221,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         }
         applyTheme();
         if (fullscreen) hideSystemBars();
+        if (savedInstanceState == null) splashView = Splash.show(this, root);
         lastAppliedNight = Theme.isNight(this) ? 1 : 0;
         Downloader.get(this).resumePolling();
         getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
@@ -333,6 +335,11 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         flushBlockedNow();
         destroyed = true;
         saveSession();
+        if (splashView != null) {
+            splashView.animate().cancel();
+            if (root != null && splashView.getParent() == root) root.removeView(splashView);
+            splashView = null;
+        }
         if (titlePopup != null) {
             try {
                 titlePopup.dismiss();
