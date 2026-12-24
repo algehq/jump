@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.16.2] — 2026-12-24
+
+### Changed
+- The splash credit's "Alge.dev" text now uses the Alge.dev palette: Bloom (`#86C25E`)
+  in night mode and Frond (`#4E862E`) in day mode for contrast.
+
 ## [0.16.1] — 2026-12-24
 
 ### Changed

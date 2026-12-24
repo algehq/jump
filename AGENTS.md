@@ -71,7 +71,8 @@ separately because R8 can break reflection/bridge paths.
   The Android 12+ system launch window uses the matching background with no default icon,
   and the branded overlay is the first content drawn while the initial WebView loads behind
   it; the splash title "Jump Browser" and "Alge.dev" in the credit use the subset Fraunces
-  Semibold font, while "From" stays regular system text and Alge.dev uses the theme accent.
+  Semibold font, while "From" stays regular system text and Alge.dev uses the Alge brand
+  green (Bloom `#86C25E` night / Frond `#4E862E` day).
 - Tab panel is confined to the page area above the bottom chrome, has 24dp top corners and
   8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
   outside/back/the tab button closes it; closing a tab from the panel keeps the sheet open

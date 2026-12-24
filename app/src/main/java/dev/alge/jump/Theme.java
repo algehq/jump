@@ -84,6 +84,11 @@ public final class Theme {
         return isNight(c) ? 0xFFE06B47 : 0xFFC43E18;
     }
 
+    /** Alge.dev brand green for its credit: Bloom on dark, Frond on light. */
+    public static int algeAccent(Context c) {
+        return isNight(c) ? 0xFF86C25E : 0xFF4E862E;
+    }
+
     public static int pressed(Context c) {
         return isNight(c) ? 0x33FFFFFF : 0x1F000000;
     }

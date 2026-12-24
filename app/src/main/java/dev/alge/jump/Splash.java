@@ -67,7 +67,7 @@ final class Splash {
         SpannableStringBuilder credit = new SpannableStringBuilder("From Alge.dev");
         credit.setSpan(new ForegroundColorSpan(Theme.subText(activity)),
                 0, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        credit.setSpan(new ForegroundColorSpan(Theme.accent(activity)),
+        credit.setSpan(new ForegroundColorSpan(Theme.algeAccent(activity)),
                 5, credit.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         credit.setSpan(new FontSpan(fraunces),
                 5, credit.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

@@ -133,7 +133,8 @@ is drawn before the branded splash. On a fresh launch (`savedInstanceState == nu
 `Jump Browser` title and a `From Alge.dev` credit; `Jump Browser` and `Alge.dev` use a
 subset of Fraunces Semibold (`res/font/fraunces_semibold.ttf`, OFL in
 `assets/licenses/Fraunces-OFL.txt`) while `From` stays in the regular system font, and only
-`Alge.dev` uses the accent colour. Initial tab/WebView setup is deferred until after the
+`Alge.dev` uses the Alge brand green (`Theme.algeAccent`: Bloom `#86C25E` night / Frond
+`#4E862E` day). Initial tab/WebView setup is deferred until after the
 first frame so the overlay is the first visible content. It takes
 over the Android 12+ system splash exit so its minimum visibility starts once the system
 splash is gone, keeps the overlay for at least 1000 ms and fades it out over 180 ms (or
