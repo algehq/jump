@@ -199,7 +199,7 @@ public final class InternalPages {
         String act = normalize(action);
         try {
             if (jumpPath(act).equals("addons")) {
-                MainActivity.startAddons(a);
+                MainActivity.startAddons(a, act.startsWith("jump://") ? Uri.parse(act) : null);
                 return;
             }
             if (act.startsWith("jump://open?")) {

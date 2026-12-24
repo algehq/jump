@@ -1,8 +1,10 @@
 package dev.alge.jump;
 
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -39,6 +41,7 @@ import java.util.Set;
 public class AddonsActivity extends ComponentActivity implements AddonManager.Listener {
     private static final int TAB_INSTALLED = 0;
     private static final int TAB_STORE = 1;
+    private static final int REQ_INSTALL_ZIP = 4101;
     private static final int KIND_EXTENSION = 0;
     private static final int KIND_SERVICE = 1;
 
@@ -52,6 +55,8 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private boolean firstResume = true;
     private boolean refreshing;
     private boolean addingRepo;
+    private boolean installingFromFile;
+    private Uri pendingDeepLink;
     private boolean swipeAnimating;
     private boolean finishing;
     private Object backToken;
@@ -117,6 +122,8 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         }
         buildLayout();
         mgr.addListener(this);
+        Uri link = getIntent() == null ? null : addonsLink(getIntent().getData());
+        if (link != null) pendingDeepLink = link;
         if (Build.VERSION.SDK_INT < 34) {
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
@@ -179,8 +186,30 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         if (firstResume) {
             firstResume = false;
             renderAndRestoreScroll(scrollPositions[currentTab]);
+            Uri link = pendingDeepLink;
+            pendingDeepLink = null;
+            if (link != null) handleDeepLink(link);
         } else {
             renderPreservingScroll();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Uri link = intent == null ? null : addonsLink(intent.getData());
+        if (link == null) return;
+        if (resumed && !isFinishing() && !isDestroyed()) handleDeepLink(link);
+        else pendingDeepLink = link;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_INSTALL_ZIP && resultCode == Activity.RESULT_OK
+                && data != null && data.getData() != null) {
+            installExtensionFile(data.getData());
         }
     }
 
@@ -682,6 +711,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         content.addView(actionRow(Icons.PLUS, "Add repository",
                 addingRepo ? "Adding repository…" : "GitHub repo or repo.json URL",
                 addingRepo, this::showAddRepoDialog));
+        content.addView(actionRow(Icons.FOLDER, "Install from file",
+                installingFromFile ? "Installing extension…" : "Choose a ZIP extension; installed as restricted",
+                installingFromFile, this::pickExtensionZip));
         content.addView(actionRow(Icons.RELOAD, "Refresh repositories",
                 refreshing ? "Refreshing repositories…" : "Update cached add-on lists",
                 refreshing, this::doRefresh));
@@ -952,6 +984,126 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             if (!ok) Ui.toast(this, msg);
             renderPreservingScroll();
         });
+    }
+
+    private static Uri addonsLink(Uri uri) {
+        if (uri == null) return null;
+        String scheme = uri.getScheme();
+        if (!"jump".equalsIgnoreCase(scheme) && !"v".equalsIgnoreCase(scheme)) return null;
+        if (!"addons".equalsIgnoreCase(uri.getHost())) return null;
+        return uri;
+    }
+
+    private static String trim(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    private void handleDeepLink(Uri uri) {
+        if (uri == null) return;
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        if (path.equals("/install") || path.equals("install")) handleInstallLink(uri);
+    }
+
+    private void handleInstallLink(Uri uri) {
+        final String repo = trim(uri.getQueryParameter("repo"));
+        final String id = trim(uri.getQueryParameter("id"));
+        if (repo.isEmpty() || id.isEmpty()) {
+            Ui.toast(this, "Invalid add-on install link");
+            return;
+        }
+        if (busy.contains(id)) return;
+        busy.add(id);
+        currentTab = TAB_STORE;
+        updateChrome(false);
+        renderAndRestoreScroll(0);
+        final Dialogs.D loading = Dialogs.build(this)
+                .title("Install add-on")
+                .message("Fetching add-on from repository…")
+                .noPositive().cancelable(false).show();
+        mgr.resolveFromRepo(repo, id, (ok, addon, ver, message) -> {
+            busy.remove(id);
+            try {
+                loading.dismiss();
+            } catch (Throwable ignored) {
+            }
+            if (isFinishing() || isDestroyed()) return;
+            if (!ok || addon == null || ver == null) {
+                Ui.toast(this, "Install failed: " + safe(message, "Add-on not found"));
+                renderPreservingScroll();
+                return;
+            }
+            renderPreservingScroll();
+            showResolvedInstallConfirm(addon, ver);
+        });
+    }
+
+    private void showResolvedInstallConfirm(AddonRepo.Addon ad, AddonRepo.Version latest) {
+        Data.Addon existing = mgr.addon(ad.id);
+        boolean update = existing != null && existing.installed && !existing.restricted;
+        String message = "This add-on requests:\n\n"
+                + permissionsDetail(latest.permissions)
+                + "\n\n" + (update ? "Update " : "Install ") + safe(ad.name, ad.id) + "?";
+        Dialogs.confirm(this, update ? "Update add-on" : "Install add-on", message,
+                update ? "Update" : "Install", () -> {
+                    if (busy.contains(ad.id)) return;
+                    busy.add(ad.id);
+                    final Dialogs.D installing = Dialogs.build(this)
+                            .title(update ? "Updating add-on" : "Installing add-on")
+                            .message("Downloading and verifying " + safe(ad.name, ad.id) + "…")
+                            .noPositive().cancelable(false).show();
+                    mgr.installResolved(ad, latest, (ok, msg) -> {
+                        busy.remove(ad.id);
+                        try {
+                            installing.dismiss();
+                        } catch (Throwable ignored) {
+                        }
+                        if (isFinishing() || isDestroyed()) return;
+                        if (!ok) {
+                            Ui.toast(this, msg);
+                            renderPreservingScroll();
+                            return;
+                        }
+                        openInstalledKind(AddonManifest.TYPE_SERVICE.equals(ad.type) ? KIND_SERVICE : KIND_EXTENSION);
+                    });
+                });
+    }
+
+    private void pickExtensionZip() {
+        if (installingFromFile) return;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        try {
+            startActivityForResult(i, REQ_INSTALL_ZIP);
+        } catch (Throwable t) {
+            Ui.toast(this, "Unable to open file picker");
+        }
+    }
+
+    private void installExtensionFile(Uri uri) {
+        if (installingFromFile) return;
+        installingFromFile = true;
+        renderPreservingScroll();
+        mgr.installExtensionFromUri(uri, (ok, msg) -> {
+            installingFromFile = false;
+            if (isFinishing() || isDestroyed()) return;
+            if (!ok) {
+                Ui.toast(this, msg);
+                renderPreservingScroll();
+                return;
+            }
+            Ui.toast(this, msg);
+            openInstalledKind(KIND_EXTENSION);
+        });
+    }
+
+    private void openInstalledKind(int kind) {
+        installedKind = kind;
+        currentTab = TAB_INSTALLED;
+        scrollPositions[TAB_INSTALLED] = 0;
+        updateChrome(false);
+        renderAndRestoreScroll(0);
     }
 
     private void startInstall(String repoUrl, String addonId) {

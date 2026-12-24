@@ -238,7 +238,9 @@ separately because R8 can break reflection/bridge paths.
   or separate installs) and leftover extension folders are discovered and flagged
   **Restricted** (disabled, not bound/injected/authorized); the user must explicitly
   Unrestrict them before use, and installing/updating the same id from a repository clears
-  the restriction.
+  the restriction. Direct `jump://addons/install?repo=...&id=...` links install add-ons
+  without saving the repository, and Store → Install from file installs a picked extension
+  ZIP as restricted/disabled.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
   pages, toggling it off stops injection on reload, and uninstalling removes its files.
 - Extension add-ons are content scripts/CSS only (no web UI); their `JumpAddonHost` bridge

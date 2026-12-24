@@ -497,7 +497,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             if (InternalPages.isPageUrl(url, "addons") || url.startsWith("jump://addons")
                     || url.startsWith("v://addons")) {
                 if (normalTabs.isEmpty() && incogTabs.isEmpty()) newTab("about:home", false, true);
-                startAddons(this);
+                startAddons(this, data);
                 return true;
             }
             if (url.startsWith("jump://search")) {
@@ -2581,8 +2581,14 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     public static void startAddons(Activity a) {
+        startAddons(a, null);
+    }
+
+    public static void startAddons(Activity a, Uri uri) {
         PageTransitions.prepareBelow(a);
-        a.startActivity(new Intent(a, AddonsActivity.class));
+        Intent i = new Intent(a, AddonsActivity.class);
+        if (uri != null) i.setData(uri);
+        a.startActivity(i);
         a.overridePendingTransition(0, 0);
     }
 

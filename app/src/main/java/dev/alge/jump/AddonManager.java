@@ -58,6 +58,10 @@ public final class AddonManager {
         void done(boolean ok, String message);
     }
 
+    public interface ResolveCallback {
+        void done(boolean ok, AddonRepo.Addon addon, AddonRepo.Version version, String message);
+    }
+
     public interface Listener {
         void onAddonsChanged();
     }
@@ -122,6 +126,16 @@ public final class AddonManager {
         main.post(() -> {
             try {
                 cb.done(ok, message == null ? "" : message);
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private void resolveCb(ResolveCallback cb, boolean ok, AddonRepo.Addon addon, AddonRepo.Version ver, String message) {
+        if (cb == null) return;
+        main.post(() -> {
+            try {
+                cb.done(ok, addon, ver, message == null ? "" : message);
             } catch (Throwable ignored) {
             }
         });
@@ -204,6 +218,52 @@ public final class AddonManager {
     }
 
     // ---- installation -------------------------------------------------------------------
+    /** Fetches one repository transiently to install an add-on by direct link. */
+    public void resolveFromRepo(String repoUrl, String addonId, ResolveCallback cb) {
+        io.execute(() -> {
+            try {
+                AddonRepo.Fetched fetched = AddonRepo.fetch(repoUrl);
+                AddonRepo.Index idx = AddonRepo.parse(fetched.json, fetched.url);
+                AddonRepo.Addon addon = null;
+                if (addonId != null) {
+                    for (AddonRepo.Addon a : idx.addons) {
+                        if (a.id.equals(addonId)) {
+                            addon = a;
+                            break;
+                        }
+                    }
+                }
+                if (addon == null) throw new IllegalArgumentException("Add-on not found in repository");
+                AddonRepo.Version ver = addon.latest();
+                if (ver == null) throw new IllegalArgumentException("Add-on has no version");
+                if (ver.apiVersion > AddonManifest.API_VERSION) {
+                    throw new IllegalArgumentException("Add-on requires a newer Jump API");
+                }
+                resolveCb(cb, true, addon, ver, "");
+            } catch (Throwable t) {
+                resolveCb(cb, false, null, null, msg(t));
+            }
+        });
+    }
+
+    public void installResolved(AddonRepo.Addon addon, AddonRepo.Version ver, Callback cb) {
+        if (addon == null || ver == null) {
+            callback(cb, false, "Add-on not found");
+            return;
+        }
+        io.execute(() -> {
+            try {
+                if (AddonManifest.TYPE_EXTENSION.equals(addon.type)) {
+                    installExtension(addon, ver, cb);
+                } else {
+                    installService(addon, ver, cb);
+                }
+            } catch (Throwable t) {
+                callback(cb, false, msg(t));
+            }
+        });
+    }
+
     public void installFromRepo(String repoUrl, String addonId, Callback cb) {
         io.execute(() -> {
             try {
@@ -235,32 +295,58 @@ public final class AddonManager {
     }
 
     private void installExtension(AddonRepo.Addon addon, AddonRepo.Version ver, Callback cb) {
-        File addonsDir = new File(ctx.getFilesDir(), "addons");
-        if (!addonsDir.exists()) addonsDir.mkdirs();
         String safe = safeName(addon.id);
         File tmpZip = new File(ctx.getCacheDir(), "addon_" + safe + ".zip");
-        File tmpDir = new File(addonsDir, safe + ".tmp");
         try {
-            Data.Addon existing = data.addonById(addon.id);
-            if (existing != null && !AddonManifest.TYPE_EXTENSION.equals(existing.type)) {
-                throw new IllegalArgumentException("Add-on id conflicts with a service add-on");
-            }
             downloadVerified(ver.url, ver.sha256, tmpZip, 20L * 1024 * 1024);
-            deleteRecursive(tmpDir);
+            installExtensionArchive(tmpZip, addon.id, addon.repoUrl, false, cb);
+        } catch (Throwable t) {
+            callback(cb, false, "Install failed: " + msg(t));
+        } finally {
+            deleteQuietly(tmpZip);
+        }
+    }
+
+    /** Installs a locally picked extension ZIP. Manual installs are restricted until trusted. */
+    public void installExtensionFromUri(Uri uri, Callback cb) {
+        io.execute(() -> {
+            File tmpZip = new File(ctx.getCacheDir(), "addon_manual_" + System.nanoTime() + ".zip");
+            try {
+                copyUriToFile(uri, tmpZip, 20L * 1024 * 1024);
+                installExtensionArchive(tmpZip, null, "", true, cb);
+            } catch (Throwable t) {
+                callback(cb, false, "Install failed: " + msg(t));
+            } finally {
+                deleteQuietly(tmpZip);
+            }
+        });
+    }
+
+    private void installExtensionArchive(File zip, String expectedId, String repoUrl, boolean restricted, Callback cb) {
+        File addonsDir = new File(ctx.getFilesDir(), "addons");
+        if (!addonsDir.exists()) addonsDir.mkdirs();
+        File tmpDir = new File(addonsDir, "install_" + System.nanoTime() + ".tmp");
+        try {
             if (!tmpDir.mkdirs()) throw new IOException("Unable to create add-on directory");
-            extractZip(tmpZip, tmpDir);
+            extractZip(zip, tmpDir);
             File mf = new File(tmpDir, "addon.json");
             if (!mf.isFile()) throw new IllegalArgumentException("Missing addon.json");
             String manifestJson = readFile(mf);
             AddonManifest m = AddonManifest.parse(manifestJson);
             if (!AddonManifest.TYPE_EXTENSION.equals(m.type)) throw new IllegalArgumentException("Not an extension add-on");
             if (m.apiVersion > AddonManifest.API_VERSION) throw new IllegalArgumentException("Add-on requires a newer Jump API");
-            if (!addon.id.equals(m.id)) throw new IllegalArgumentException("Manifest id does not match repository id");
+            if (expectedId != null && !expectedId.equals(m.id)) {
+                throw new IllegalArgumentException("Manifest id does not match repository id");
+            }
             for (AddonManifest.ContentScript cs : m.contentScripts) {
                 for (String p : cs.js) requireInside(tmpDir, p);
                 for (String p : cs.css) requireInside(tmpDir, p);
             }
-            File finalDir = new File(addonsDir, safe);
+            Data.Addon existing = data.addonById(m.id);
+            if (existing != null && !AddonManifest.TYPE_EXTENSION.equals(existing.type)) {
+                throw new IllegalArgumentException("Add-on id conflicts with a service add-on");
+            }
+            File finalDir = new File(addonsDir, safeName(m.id));
             deleteRecursive(finalDir);
             if (!tmpDir.renameTo(finalDir)) throw new IOException("Unable to install add-on files");
             Data.Addon rec = new Data.Addon();
@@ -271,22 +357,38 @@ public final class AddonManager {
             rec.versionCode = m.versionCode;
             rec.packageName = "";
             rec.path = finalDir.getAbsolutePath();
-            rec.enabled = existing == null || existing.enabled || existing.restricted;
+            rec.enabled = !restricted && (existing == null || existing.enabled || existing.restricted);
             rec.permissions = joinPermissions(m.permissions);
-            rec.repoUrl = addon.repoUrl;
+            rec.repoUrl = restricted ? "" : (repoUrl == null ? "" : repoUrl);
             rec.signer = "";
             rec.manifest = manifestJson;
             rec.installed = true;
-            rec.restricted = false;
+            rec.restricted = restricted;
             rec.updated = System.currentTimeMillis();
+            if (restricted && existing != null) data.addonStorageClear(m.id);
             data.saveAddon(rec);
-            deleteQuietly(tmpZip);
-            callback(cb, true, "Installed " + m.name);
+            callback(cb, true, restricted ? "Installed " + m.name + " (restricted)" : "Installed " + m.name);
             notifyChanged();
         } catch (Throwable t) {
-            deleteQuietly(tmpZip);
             deleteRecursive(tmpDir);
             callback(cb, false, "Install failed: " + msg(t));
+        }
+    }
+
+    private void copyUriToFile(Uri uri, File dest, long maxBytes) throws Exception {
+        if (uri == null) throw new IllegalArgumentException("No file selected");
+        try (InputStream in = ctx.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("Unable to open file");
+            long total = 0;
+            try (FileOutputStream out = new FileOutputStream(dest)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > maxBytes) throw new IllegalArgumentException("File is too large");
+                    out.write(buf, 0, n);
+                }
+            }
         }
     }
 

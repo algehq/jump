@@ -360,7 +360,8 @@ public final class BrowserTab {
     public void load(String target) {
         if (target == null || target.isEmpty()) target = "about:home";
         if (InternalPages.isPageUrl(target, "addons")) {
-            host.onInternalAction(this, "jump://addons", null);
+            String act = target.startsWith("jump://") || target.startsWith("v://") ? target : "jump://addons";
+            host.onInternalAction(this, act, null);
             return;
         }
         if ((target.startsWith("jump://") || target.startsWith("v://"))

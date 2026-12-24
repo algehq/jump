@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.1] — 2026-12-24
+
+### Added
+- Direct add-on install links (`jump://addons/install?repo=<repo>&id=<id>`) fetch the
+  repository transiently, verify the add-on and show the normal permission confirmation
+  without adding the repository to the Store.
+- Store → **Install from file** lets users pick an extension ZIP from device storage. The
+  extension is validated and installed as a restricted, disabled add-on until the user
+  reviews it and chooses Unrestrict.
+
 ## [0.18.0] — 2026-12-24
 
 ### Added
