@@ -1239,6 +1239,8 @@ Entry points:
 - **Direct install links**: `jump://addons/install?repo=<repo.json URL>&id=<add-on id>`
   resolves the repository transiently, verifies the artifact and shows the permission
   confirmation without saving the repository to the Store.
+- **Repository links**: `jump://addons/repo?url=<repo.json URL>` (or
+  `jump://addons?repo=<URL>`) opens the Store and asks before adding the repository.
 - **Refresh repositories** re-fetches all indexes; failures keep their cached URL.
 - Add-ons are grouped by repository/provider with a remove button per repository.
 - Each row shows icon, name, version/type, description, and Install/Update/Installed.

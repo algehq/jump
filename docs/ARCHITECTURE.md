@@ -120,7 +120,8 @@ manifest style; see `ADDONS.md` for the full developer guide.
   has **Install from file** for extension ZIPs picked through the system document picker
   (installed as restricted/disabled) and handles `jump://addons/install?repo=...&id=...`
   by resolving the repository transiently, confirming permissions and installing without
-  adding the repository. Install/update opens a confirmation listing requested
+  adding the repository. Repository deep links (`jump://addons/repo?url=...`) open the Store
+  and prompt to add the repository after confirmation. Install/update opens a confirmation listing requested
   permissions with descriptions. Add repository / Remove repository / Refresh use native
   `Dialogs.build` inputs/confirmations and `AddonManager`. The activity rebuilds through
   `AddonManager.Listener` when state changes. Store cards tolerate pending or freshly

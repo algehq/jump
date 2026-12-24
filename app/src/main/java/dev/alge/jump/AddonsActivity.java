@@ -1002,7 +1002,44 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         if (uri == null) return;
         String path = uri.getPath() == null ? "" : uri.getPath();
         while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        if (path.equals("/install") || path.equals("install")) handleInstallLink(uri);
+        if (path.equals("/install") || path.equals("install")) {
+            handleInstallLink(uri);
+            return;
+        }
+        String repo = "";
+        if (path.equals("/repo") || path.equals("repo")) {
+            repo = trim(uri.getQueryParameter("url"));
+        } else if (path.isEmpty()) {
+            repo = trim(uri.getQueryParameter("repo"));
+        }
+        if (!repo.isEmpty()) handleRepoLink(repo);
+    }
+
+    private void handleRepoLink(String repo) {
+        if (repo.isEmpty()) {
+            Ui.toast(this, "Invalid repository link");
+            return;
+        }
+        currentTab = TAB_STORE;
+        updateChrome(false);
+        renderAndRestoreScroll(0);
+        if (data.addonRepo(repo) != null) {
+            Ui.toast(this, "Repository already added");
+            return;
+        }
+        Dialogs.confirm(this, "Add repository", "Add this repository to Jump?\n\n" + repo, "Add", () -> {
+            if (addingRepo) return;
+            addingRepo = true;
+            renderPreservingScroll();
+            mgr.addRepo(repo, (ok, msg) -> {
+                addingRepo = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (!ok) Ui.toast(this, msg);
+                currentTab = TAB_STORE;
+                updateChrome(false);
+                renderAndRestoreScroll(0);
+            });
+        });
     }
 
     private void handleInstallLink(Uri uri) {

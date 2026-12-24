@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.2] — 2026-12-24
+
+### Added
+- Repository links can open Jump directly (`jump://addons/repo?url=<repo.json URL>`, or
+  `jump://addons?repo=<URL>`). Jump opens the Store and asks for confirmation before adding
+  the repository; already-added repositories just open the Store.
+
 ## [0.18.1] — 2026-12-24
 
 ### Added

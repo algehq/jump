@@ -240,7 +240,8 @@ separately because R8 can break reflection/bridge paths.
   Unrestrict them before use, and installing/updating the same id from a repository clears
   the restriction. Direct `jump://addons/install?repo=...&id=...` links install add-ons
   without saving the repository, and Store → Install from file installs a picked extension
-  ZIP as restricted/disabled.
+  ZIP as restricted/disabled. `jump://addons/repo?url=...` opens the Store and adds the
+  repository after a confirmation dialog.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
   pages, toggling it off stops injection on reload, and uninstalling removes its files.
 - Extension add-ons are content scripts/CSS only (no web UI); their `JumpAddonHost` bridge
