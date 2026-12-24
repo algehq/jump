@@ -208,7 +208,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     @Override
     public void onAddonsChanged() {
         runOnUiThread(() -> {
-            if (resumed) renderPreservingScroll();
+            if (resumed && !isFinishing() && !isDestroyed()) renderPreservingScroll();
         });
     }
 
@@ -461,6 +461,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     }
 
     private void renderAndRestoreScroll(final int y) {
+        if (isFinishing() || isDestroyed() || content == null || scrollView == null) return;
         render();
         scrollView.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
@@ -952,6 +953,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         renderPreservingScroll();
         mgr.installFromRepo(repoUrl, addonId, (ok, msg) -> {
             busy.remove(addonId);
+            if (isFinishing() || isDestroyed()) return;
             if (!ok) Ui.toast(this, msg);
             renderPreservingScroll();
         });
@@ -980,7 +982,10 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
     private int storeIconId(AddonRepo.Addon ad, Data.Addon inst, boolean service) {
         if (inst != null) {
-            int icon = Icons.byName(AddonManager.parseManifest(inst).icon);
+            // Pending services and installed services awaiting their first bind have no
+            // persisted manifest yet; fall back to the repository icon instead of crashing.
+            AddonManifest am = AddonManager.parseManifest(inst);
+            int icon = am == null ? 0 : Icons.byName(am.icon);
             if (icon != 0) return icon;
         }
         int icon = ad == null ? 0 : Icons.byName(ad.icon);

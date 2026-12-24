@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.17.3] — 2026-12-24
+
+### Fixed
+- The add-on store no longer blanks a provider's list or crashes when installing a service
+  add-on. Pending and freshly installed service records without a persisted manifest now
+  fall back to the repository icon instead of throwing a `NullPointerException` while
+  rebuilding the store list, and install callbacks no longer render into a closing screen.
+
 ## [0.17.2] — 2026-12-24
 
 ### Fixed

@@ -115,8 +115,11 @@ manifest style; see `ADDONS.md` for the full developer guide.
   offers install/update actions. Install/update opens a confirmation listing requested
   permissions with descriptions. Add repository / Remove repository / Refresh use native
   `Dialogs.build` inputs/confirmations and `AddonManager`. The activity rebuilds through
-  `AddonManager.Listener` when state changes. Network fetches happen only on Add
-  repository, Refresh, and Install actions.
+  `AddonManager.Listener` when state changes. Store cards tolerate pending or freshly
+  installed service records whose manifest is not bound/persisted yet (falling back to the
+  repository/default icon) and stale install callbacks do not render into a closing screen,
+  so installing or cancelling a service never empties the provider list. Network fetches
+  happen only on Add repository, Refresh, and Install actions.
 
 ## Activity and chrome
 

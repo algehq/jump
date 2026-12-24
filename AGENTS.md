@@ -227,10 +227,12 @@ separately because R8 can break reflection/bridge paths.
   navigation; browser pages are unaffected. Dialogs close normally on back/outside tap
   without sideways swiping; bottom sheets close by dragging down, outside tap or back.
 - Settings -> Add-ons and `jump://addons` open the native Add-ons screen (no WebView page)
-  using Jump's flat Via-style lists (no card boxes; header/rows/detail sheets match Settings):
-  Installed and Store tabs, Installed splits Extensions and Services with accent text
-  filters, switches/status lines and detail sheets, Store groups add-ons by
-  repository/provider and supports add/remove/refresh repository plus
+  using Jump's flat Via-style lists (no card boxes; header/rows/detail sheets match Settings).
+  Store cards for pending or freshly installed service add-ons without a bound manifest
+  still render with the repository/default icon, so the provider list stays intact on
+  install/resume. It has Installed and Store tabs; Installed splits Extensions and Services
+  with accent text filters, switches/status lines and detail sheets; Store groups add-ons
+  by repository/provider and supports add/remove/refresh repository plus
   install/update/uninstall; detail sheets copy service endpoint/token. Adding a `repo.json`
   repository lists add-ons.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
