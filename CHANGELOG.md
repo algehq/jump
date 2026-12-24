@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.0] — 2026-12-24
+
+### Added
+- Jump now discovers service add-ons that are already installed on the device (leftover
+  packages or separate APK installs) and extension folders left without a database record.
+  Externally installed add-ons are listed as **Restricted** and stay disabled and
+  unauthorized until the user explicitly unrestricts and trusts them.
+
 ## [0.17.3] — 2026-12-24
 
 ### Fixed

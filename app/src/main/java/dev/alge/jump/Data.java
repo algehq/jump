@@ -29,7 +29,7 @@ public final class Data {
 
     private static final class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "jump.db", null, 6);
+            super(c, "jump.db", null, 7);
         }
 
         @Override
@@ -52,6 +52,9 @@ public final class Data {
             if (oldVersion < 4) createSniffedTable(db);
             if (oldVersion < 5) createAddonTables(db);
             if (oldVersion < 6) createAddonStorageTable(db);
+            if (oldVersion >= 5 && oldVersion < 7) {
+                db.execSQL("ALTER TABLE addons ADD COLUMN restricted INTEGER DEFAULT 0");
+            }
             if (oldVersion < 2) createIndexes(db);
             else {
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_passwords_site ON passwords(site)");
@@ -69,7 +72,7 @@ public final class Data {
 
         private static void createAddonTables(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE IF NOT EXISTS addon_repos(url TEXT PRIMARY KEY, name TEXT, index_json TEXT, added INTEGER, fetched INTEGER)");
-            db.execSQL("CREATE TABLE IF NOT EXISTS addons(id TEXT PRIMARY KEY, type TEXT, name TEXT, version TEXT, version_code INTEGER, package_name TEXT, path TEXT, enabled INTEGER DEFAULT 0, permissions TEXT, repo_url TEXT, signer TEXT, manifest TEXT, installed INTEGER DEFAULT 0, updated INTEGER)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS addons(id TEXT PRIMARY KEY, type TEXT, name TEXT, version TEXT, version_code INTEGER, package_name TEXT, path TEXT, enabled INTEGER DEFAULT 0, permissions TEXT, repo_url TEXT, signer TEXT, manifest TEXT, installed INTEGER DEFAULT 0, updated INTEGER, restricted INTEGER DEFAULT 0)");
         }
 
         private static void createAddonStorageTable(SQLiteDatabase db) {
@@ -137,7 +140,7 @@ public final class Data {
     public static final class Addon {
         public String id, type, name, version, packageName, path, permissions, repoUrl, signer, manifest;
         public int versionCode;
-        public boolean enabled, installed;
+        public boolean enabled, installed, restricted;
         public long updated;
     }
 
@@ -564,13 +567,14 @@ public final class Data {
         a.manifest = c.getString(11);
         a.installed = c.getInt(12) == 1;
         a.updated = c.getLong(13);
+        a.restricted = c.getInt(14) == 1;
         return a;
     }
 
     public List<Addon> addons() {
         List<Addon> out = new ArrayList<>();
         Cursor c = helper.getReadableDatabase().rawQuery(
-                "SELECT id,type,name,version,version_code,package_name,path,enabled,permissions,repo_url,signer,manifest,installed,updated FROM addons ORDER BY name COLLATE NOCASE", null);
+                "SELECT id,type,name,version,version_code,package_name,path,enabled,permissions,repo_url,signer,manifest,installed,updated,restricted FROM addons ORDER BY name COLLATE NOCASE", null);
         while (c.moveToNext()) out.add(readAddon(c));
         c.close();
         return out;
@@ -579,7 +583,7 @@ public final class Data {
     public Addon addonById(String id) {
         if (id == null) return null;
         Cursor c = helper.getReadableDatabase().rawQuery(
-                "SELECT id,type,name,version,version_code,package_name,path,enabled,permissions,repo_url,signer,manifest,installed,updated FROM addons WHERE id=? LIMIT 1", new String[]{id});
+                "SELECT id,type,name,version,version_code,package_name,path,enabled,permissions,repo_url,signer,manifest,installed,updated,restricted FROM addons WHERE id=? LIMIT 1", new String[]{id});
         Addon a = c.moveToFirst() ? readAddon(c) : null;
         c.close();
         return a;
@@ -601,6 +605,7 @@ public final class Data {
         v.put("signer", a.signer == null ? "" : a.signer);
         v.put("manifest", a.manifest == null ? "" : a.manifest);
         v.put("installed", a.installed ? 1 : 0);
+        v.put("restricted", a.restricted ? 1 : 0);
         v.put("updated", a.updated);
         helper.getWritableDatabase().insertWithOnConflict("addons", null, v, SQLiteDatabase.CONFLICT_REPLACE);
     }
@@ -611,6 +616,14 @@ public final class Data {
 
     public void setAddonEnabled(String id, boolean enabled) {
         ContentValues v = new ContentValues();
+        v.put("enabled", enabled ? 1 : 0);
+        v.put("updated", System.currentTimeMillis());
+        helper.getWritableDatabase().update("addons", v, "id=?", new String[]{id == null ? "" : id});
+    }
+
+    public void setAddonRestricted(String id, boolean restricted, boolean enabled) {
+        ContentValues v = new ContentValues();
+        v.put("restricted", restricted ? 1 : 0);
         v.put("enabled", enabled ? 1 : 0);
         v.put("updated", System.currentTimeMillis());
         helper.getWritableDatabase().update("addons", v, "id=?", new String[]{id == null ? "" : id});

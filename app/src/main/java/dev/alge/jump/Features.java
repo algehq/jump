@@ -146,7 +146,8 @@ public final class Features {
                     if (!am.openServiceUi(a, scriptAddon.id)) Ui.toast(a, "Userscripts is starting…");
                 } else {
                     Ui.toast(a, scriptAddon != null && scriptAddon.installed
-                            ? "Enable Userscripts in Add-ons" : "Install Userscripts from Add-ons");
+                            ? (scriptAddon.restricted ? "Unrestrict Userscripts in Add-ons" : "Enable Userscripts in Add-ons")
+                            : "Install Userscripts from Add-ons");
                     MainActivity.startAddons(a);
                 }
                 break;

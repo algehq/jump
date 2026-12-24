@@ -713,7 +713,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         List<Data.Addon> out = new ArrayList<>();
         AddonManager mgr = AddonManager.get(this);
         for (Data.Addon a : mgr.installed()) {
-            if (!AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled) continue;
+            if (!AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled || a.restricted) continue;
             AddonManifest am = AddonManager.parseManifest(a);
             if (am != null && !am.settingsEntry.isEmpty()) out.add(a);
         }

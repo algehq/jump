@@ -46,6 +46,7 @@ public final class AddonBridge {
             if (a == null || !AddonManifest.TYPE_EXTENSION.equals(a.type) || !a.installed || !a.enabled) {
                 return error("Add-on is not installed or enabled");
             }
+            if (a.restricted) return error("Add-on is restricted");
             if (token == null || !token.equals(AddonManager.bridgeToken(ctx, addonId))) {
                 return error("Not authorized");
             }

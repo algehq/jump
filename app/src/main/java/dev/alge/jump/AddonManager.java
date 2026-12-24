@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
@@ -31,9 +32,11 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -268,12 +271,13 @@ public final class AddonManager {
             rec.versionCode = m.versionCode;
             rec.packageName = "";
             rec.path = finalDir.getAbsolutePath();
-            rec.enabled = existing == null || existing.enabled;
+            rec.enabled = existing == null || existing.enabled || existing.restricted;
             rec.permissions = joinPermissions(m.permissions);
             rec.repoUrl = addon.repoUrl;
             rec.signer = "";
             rec.manifest = manifestJson;
             rec.installed = true;
+            rec.restricted = false;
             rec.updated = System.currentTimeMillis();
             data.saveAddon(rec);
             deleteQuietly(tmpZip);
@@ -323,6 +327,7 @@ public final class AddonManager {
             rec.signer = signer;
             rec.manifest = "";
             rec.installed = false;
+            rec.restricted = false;
             rec.updated = System.currentTimeMillis();
             data.saveAddon(rec);
             try {
@@ -434,6 +439,7 @@ public final class AddonManager {
     public void setEnabled(String id, boolean enabled) {
         Data.Addon a = data.addonById(id);
         if (a == null) return;
+        if (a.restricted) return;
         if (AddonManifest.TYPE_SERVICE.equals(a.type)) {
             serviceErrors.remove(id);
             data.setAddonEnabled(id, enabled);
@@ -448,6 +454,19 @@ public final class AddonManager {
             data.setAddonEnabled(id, enabled);
             // Extension rows update in place (so the switch animates without a full list rebuild).
         }
+    }
+
+    /** Trusts a manually installed or externally present add-on and enables it. */
+    public void unrestrict(String id) {
+        Data.Addon a = data.addonById(id);
+        if (a == null || !a.restricted) return;
+        data.setAddonRestricted(id, false, true);
+        if (AddonManifest.TYPE_SERVICE.equals(a.type)) {
+            serviceErrors.remove(id);
+            Data.Addon fresh = data.addonById(id);
+            if (fresh != null && fresh.installed) bindServiceAddon(fresh);
+        }
+        notifyChanged();
     }
 
     public void uninstall(String id, Callback cb) {
@@ -489,9 +508,20 @@ public final class AddonManager {
     public void reconcileServices() {
         runMain(main, () -> {
             boolean changed = false;
-            for (Data.Addon a : data.addons()) {
+            Set<String> knownServices = new HashSet<>();
+            for (Data.Addon a : new ArrayList<>(data.addons())) {
+                if (AddonManifest.TYPE_EXTENSION.equals(a.type)) {
+                    File dir = addonDir(ctx, a);
+                    if (a.installed && dir != null && !dir.isDirectory()) {
+                        data.deleteAddon(a.id);
+                        changed = true;
+                    }
+                    continue;
+                }
                 if (!AddonManifest.TYPE_SERVICE.equals(a.type)) continue;
-                PackageInfo pi = installedPackage(a.packageName);
+                String pkg = a.packageName == null || a.packageName.isEmpty() ? a.id : a.packageName;
+                knownServices.add(pkg);
+                PackageInfo pi = installedPackage(pkg);
                 if (pi == null) {
                     // Package disappeared (uninstalled externally, or installer was cancelled).
                     unbindServiceAddonNow(a.id);
@@ -501,6 +531,31 @@ public final class AddonManager {
                     continue;
                 }
                 String signer = signerFingerprint(pi);
+                if (a.restricted) {
+                    if (a.enabled) {
+                        data.setAddonEnabled(a.id, false);
+                        unbindServiceAddonNow(a.id);
+                        changed = true;
+                    }
+                    String name = appLabel(pi, a.id);
+                    String version = pi.versionName == null ? "" : pi.versionName;
+                    int versionCode = (int) versionCodeOf(pi);
+                    if (!name.equals(a.name) || !version.equals(a.version) || a.versionCode != versionCode
+                            || !signer.equals(a.signer) || !a.installed || !pkg.equals(a.packageName)) {
+                        a.name = name;
+                        a.version = version;
+                        a.versionCode = versionCode;
+                        a.packageName = pkg;
+                        a.signer = signer;
+                        a.installed = true;
+                        a.restricted = true;
+                        a.enabled = false;
+                        a.updated = System.currentTimeMillis();
+                        data.saveAddon(a);
+                        changed = true;
+                    }
+                    continue;
+                }
                 if (a.signer != null && !a.signer.isEmpty() && !a.signer.equals(signer)) {
                     if (a.enabled) {
                         data.setAddonEnabled(a.id, false);
@@ -515,10 +570,110 @@ public final class AddonManager {
                     serviceErrors.remove(a.id);
                     changed = true;
                     Data.Addon fresh = data.addonById(a.id);
-                    if (fresh != null) bindServiceAddon(fresh);
+                    if (fresh != null && !fresh.restricted) bindServiceAddon(fresh);
                 } else if (a.enabled) {
                     serviceErrors.remove(a.id);
                     bindServiceAddon(a);
+                }
+            }
+
+            // Discover service add-ons that are already installed on the device without a
+            // Jump record (leftover after clearing app data, or installed separately).
+            PackageManager pm = ctx.getPackageManager();
+            List<ResolveInfo> found = null;
+            try {
+                found = pm.queryIntentServices(new Intent(ACTION_ADDON_SERVICE), 0);
+            } catch (Throwable ignored) {
+            }
+            if (found != null) {
+                Set<String> seen = new HashSet<>();
+                for (ResolveInfo ri : found) {
+                    if (ri == null || ri.serviceInfo == null) continue;
+                    String pkg = ri.serviceInfo.packageName;
+                    if (pkg == null || pkg.isEmpty() || pkg.equals(HOST_PACKAGE)) continue;
+                    if (!seen.add(pkg) || knownServices.contains(pkg)) continue;
+                    if (data.addonById(pkg) != null) continue;
+                    PackageInfo pi = installedPackage(pkg);
+                    if (pi == null) continue;
+                    Data.Addon rec = new Data.Addon();
+                    rec.id = pkg;
+                    rec.type = AddonManifest.TYPE_SERVICE;
+                    rec.name = appLabel(pi, pkg);
+                    rec.version = pi.versionName == null ? "" : pi.versionName;
+                    rec.versionCode = (int) versionCodeOf(pi);
+                    rec.packageName = pkg;
+                    rec.path = "";
+                    rec.enabled = false;
+                    rec.permissions = "";
+                    rec.repoUrl = "";
+                    rec.signer = signerFingerprint(pi);
+                    rec.manifest = "";
+                    rec.installed = true;
+                    rec.restricted = true;
+                    rec.updated = System.currentTimeMillis();
+                    data.saveAddon(rec);
+                    changed = true;
+                }
+            }
+
+            // Discover extension folders that exist without a database record.
+            File addonsDir = new File(ctx.getFilesDir(), "addons");
+            File[] dirs = addonsDir.isDirectory() ? addonsDir.listFiles() : null;
+            if (dirs != null) {
+                for (File dir : dirs) {
+                    if (dir == null || !dir.isDirectory()) continue;
+                    String dirName = dir.getName();
+                    if (dirName.startsWith(".") || dirName.endsWith(".tmp")) continue;
+                    File mf = new File(dir, "addon.json");
+                    if (!mf.isFile()) continue;
+                    try {
+                        String manifestJson = readFile(mf);
+                        AddonManifest m = AddonManifest.parse(manifestJson);
+                        if (!AddonManifest.TYPE_EXTENSION.equals(m.type)) continue;
+                        if (m.apiVersion > AddonManifest.API_VERSION) continue;
+                        if (data.addonById(m.id) != null) continue;
+                        boolean valid = true;
+                        for (AddonManifest.ContentScript cs : m.contentScripts) {
+                            for (String p : cs.js) {
+                                try {
+                                    requireInside(dir, p);
+                                } catch (Throwable t) {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                            if (!valid) break;
+                            for (String p : cs.css) {
+                                try {
+                                    requireInside(dir, p);
+                                } catch (Throwable t) {
+                                    valid = false;
+                                    break;
+                                }
+                            }
+                            if (!valid) break;
+                        }
+                        if (!valid) continue;
+                        Data.Addon rec = new Data.Addon();
+                        rec.id = m.id;
+                        rec.type = AddonManifest.TYPE_EXTENSION;
+                        rec.name = m.name;
+                        rec.version = m.version;
+                        rec.versionCode = m.versionCode;
+                        rec.packageName = "";
+                        rec.path = dir.getAbsolutePath();
+                        rec.enabled = false;
+                        rec.permissions = joinPermissions(m.permissions);
+                        rec.repoUrl = "";
+                        rec.signer = "";
+                        rec.manifest = manifestJson;
+                        rec.installed = true;
+                        rec.restricted = true;
+                        rec.updated = System.currentTimeMillis();
+                        data.saveAddon(rec);
+                        changed = true;
+                    } catch (Throwable ignored) {
+                    }
                 }
             }
             if (changed) notifyChanged();
@@ -528,14 +683,16 @@ public final class AddonManager {
     public void bindEnabledServices() {
         runMain(main, () -> {
             for (Data.Addon a : data.addons()) {
-                if (AddonManifest.TYPE_SERVICE.equals(a.type) && a.installed && a.enabled) bindServiceAddon(a);
+                if (AddonManifest.TYPE_SERVICE.equals(a.type) && a.installed && a.enabled && !a.restricted) {
+                    bindServiceAddon(a);
+                }
             }
         });
     }
 
     private void bindServiceAddon(Data.Addon a) {
         runMain(main, () -> {
-            if (a == null || !AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled) return;
+            if (a == null || !AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled || a.restricted) return;
             if (a.packageName == null || a.packageName.isEmpty()) return;
             if (services.containsKey(a.id)) return;
             if (!isPackageTrusted(a)) {
@@ -559,10 +716,32 @@ public final class AddonManager {
                                 try {
                                     AddonManifest m = AddonManifest.parse(mf);
                                     if (!a.id.equals(m.id)) throw new IllegalArgumentException("Service manifest id mismatch");
-                                    if (!mf.equals(a.manifest)) {
-                                        Data.Addon rec = data.addonById(a.id);
-                                        if (rec != null) {
+                                    Data.Addon rec = data.addonById(a.id);
+                                    if (rec != null && !rec.restricted) {
+                                        boolean dirty = false;
+                                        if (!mf.equals(rec.manifest)) {
                                             rec.manifest = mf;
+                                            dirty = true;
+                                        }
+                                        if (!m.name.isEmpty() && !m.name.equals(rec.name)) {
+                                            rec.name = m.name;
+                                            dirty = true;
+                                        }
+                                        if (!m.version.isEmpty() && !m.version.equals(rec.version)) {
+                                            rec.version = m.version;
+                                            dirty = true;
+                                        }
+                                        if (m.versionCode > 0 && m.versionCode != rec.versionCode) {
+                                            rec.versionCode = m.versionCode;
+                                            dirty = true;
+                                        }
+                                        String perms = joinPermissions(m.permissions);
+                                        if (!perms.equals(rec.permissions == null ? "" : rec.permissions)) {
+                                            rec.permissions = perms;
+                                            dirty = true;
+                                        }
+                                        if (dirty) {
+                                            rec.updated = System.currentTimeMillis();
                                             data.saveAddon(rec);
                                         }
                                     }
@@ -732,7 +911,7 @@ public final class AddonManager {
     public boolean isServiceAddonAuthorized(String packageName, String permission) {
         if (packageName == null || packageName.isEmpty()) return false;
         for (Data.Addon a : data.addons()) {
-            if (!AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled) continue;
+            if (!AddonManifest.TYPE_SERVICE.equals(a.type) || !a.installed || !a.enabled || a.restricted) continue;
             if (!packageName.equals(a.packageName)) continue;
             if (!csvContains(a.permissions, permission)) continue;
             PackageInfo pi = installedPackage(a.packageName);
@@ -749,6 +928,22 @@ public final class AddonManager {
         if (pi == null) return false;
         String signer = signerFingerprint(pi);
         return a.signer == null || a.signer.isEmpty() || a.signer.equals(signer);
+    }
+
+    private static long versionCodeOf(PackageInfo pi) {
+        if (pi == null) return 0;
+        return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+    }
+
+    private String appLabel(PackageInfo pi, String fallback) {
+        try {
+            if (pi != null && pi.applicationInfo != null) {
+                CharSequence label = ctx.getPackageManager().getApplicationLabel(pi.applicationInfo);
+                if (label != null && label.length() > 0) return label.toString();
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback == null ? "" : fallback;
     }
 
     private PackageInfo installedPackage(String pkg) {
@@ -810,7 +1005,7 @@ public final class AddonManager {
         if (url == null || url.isEmpty()) return;
         File base = new File(ctx.getFilesDir(), "addons");
         for (Data.Addon a : data.addons()) {
-            if (!AddonManifest.TYPE_EXTENSION.equals(a.type) || !a.enabled || !a.installed) continue;
+            if (!AddonManifest.TYPE_EXTENSION.equals(a.type) || !a.enabled || !a.installed || a.restricted) continue;
             AddonManifest m;
             try {
                 m = AddonManifest.parse(a.manifest == null ? "" : a.manifest);
@@ -881,8 +1076,9 @@ public final class AddonManager {
         Bound b = services.get(id);
         if (b == null || b.svc == null) return false;
         Data.Addon rec = data.addonById(id);
+        if (rec == null || rec.restricted) return false;
         AddonManifest m = parseManifest(rec);
-        if (rec == null || m == null || m.uiActivity.isEmpty()) return false;
+        if (m == null || m.uiActivity.isEmpty()) return false;
         try {
             String token = b.svc.createUiToken();
             if (token == null || token.isEmpty()) return false;
@@ -921,7 +1117,7 @@ public final class AddonManager {
                 try {
                     if (b.svc == null) continue;
                     Data.Addon rec = data.addonById(b.id);
-                    if (rec == null || !rec.enabled || !csvContains(rec.permissions, PERM_PAGE_SCRIPTS)) continue;
+                    if (rec == null || !rec.enabled || rec.restricted || !csvContains(rec.permissions, PERM_PAGE_SCRIPTS)) continue;
                     String raw = b.svc.getPageScripts(url);
                     if (raw == null || raw.isEmpty()) continue;
                     JSONObject o = new JSONObject(raw);

@@ -532,7 +532,12 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         st.setEllipsize(TextUtils.TruncateAt.END);
         mid.addView(st);
 
-        if (pending) {
+        if (a.restricted) {
+            TextView unrestrict = pillButton("Unrestrict", true, () -> confirmUnrestrict(a));
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 44));
+            ulp.leftMargin = Ui.dp(this, 4);
+            card.addView(unrestrict, ulp);
+        } else if (pending) {
             TextView check = pillButton("Check", true, () -> {
                 mgr.reconcileServices();
                 renderPreservingScroll();
@@ -581,6 +586,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         String desc = descriptionOf(a);
         if (!desc.isEmpty()) detail.append(desc).append("\n\n");
         detail.append("ID: ").append(a.id).append('\n');
+        if (a.restricted) {
+            detail.append("Source: Not installed from a repository. Restricted until you unrestrict it.\n");
+        }
         detail.append("Permissions:\n").append(permissionsDetail(AddonManager.permissionsOf(a.permissions))).append('\n');
         detail.append("Status: ").append(status.label).append('\n');
         if (service && si.running) {
@@ -613,7 +621,10 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
                 renderPreservingScroll();
             });
         }
-        if (a.installed) {
+        if (a.restricted) {
+            addRow(rows, actions, Icons.SHIELD_CHECK, "Unrestrict add-on",
+                    "Trust this add-on and enable it", 0, () -> confirmUnrestrict(a));
+        } else if (a.installed) {
             final boolean serviceType = service;
             addRow(rows, actions, Icons.POWER, a.enabled ? "Disable" : "Enable", null, 0,
                     () -> {
@@ -644,6 +655,16 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private void openServiceUi(Data.Addon a) {
         if (a == null) return;
         if (!mgr.openServiceUi(this, a.id)) Ui.toast(this, "Add-on is not ready yet");
+    }
+
+    private void confirmUnrestrict(Data.Addon a) {
+        String name = safe(a.name, a.id);
+        String message = name + " was not installed from a repository. Jump cannot verify where it came from or that it is safe.\n\nOnly unrestrict add-ons you trust.";
+        Dialogs.confirm(this, "Unrestrict add-on", message, "Unrestrict", () -> {
+            mgr.unrestrict(a.id);
+            Ui.toast(this, "Add-on unrestricted");
+            renderPreservingScroll();
+        });
     }
 
     private void confirmUninstall(Data.Addon a) {
@@ -757,7 +778,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private View storeCard(AddonRepo.Addon ad, AddonRepo.Version latest, Data.Addon inst) {
         boolean service = AddonManifest.TYPE_SERVICE.equals(ad.type);
         boolean busyNow = busy.contains(ad.id);
-        boolean installedCurrent = inst != null && inst.installed && inst.versionCode >= latest.versionCode;
+        boolean installedCurrent = inst != null && inst.installed && !inst.restricted && inst.versionCode >= latest.versionCode;
         LinearLayout card = row();
         card.setOnClickListener(v -> openStoreSheet(ad, latest, inst == null ? "" : inst.repoUrl));
         ImageView icon = addonIcon(storeIconId(ad, inst, service));
@@ -776,6 +797,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         mid.addView(name);
         String metaText = "v" + safe(latest.version, "?") + " · " + (service ? "Service" : "Extension");
         if (inst != null && !inst.installed) metaText += " · Pending";
+        else if (inst != null && inst.restricted) metaText += " · Restricted";
         TextView meta = Ui.text(this, metaText, 12, Theme.subText(this));
         meta.setPadding(0, Ui.dp(this, 3), 0, 0);
         mid.addView(meta);
@@ -813,7 +835,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             tglp.leftMargin = Ui.dp(this, 4);
             card.addView(tag, tglp);
         } else {
-            boolean update = inst != null && inst.installed;
+            boolean update = inst != null && inst.installed && !inst.restricted;
             TextView btn = pillButton(update ? "Update" : "Install", true, () -> startInstall(ad.repoUrl, ad.id));
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 40));
             tlp.leftMargin = Ui.dp(this, 4);
@@ -826,7 +848,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         Data.Addon inst = mgr.addon(ad.id);
         String repoUrl = ad.repoUrl == null || ad.repoUrl.isEmpty() ? fallbackRepoUrl : ad.repoUrl;
         boolean service = AddonManifest.TYPE_SERVICE.equals(ad.type);
-        boolean installedCurrent = inst != null && inst.installed && inst.versionCode >= latest.versionCode;
+        boolean installedCurrent = inst != null && inst.installed && !inst.restricted && inst.versionCode >= latest.versionCode;
         String provider = "";
         for (Data.AddonRepo r : data.addonRepos()) {
             if (r.url.equals(repoUrl)) {
@@ -849,7 +871,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         List<Dialogs.Row> rows = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         if (!installedCurrent) {
-            boolean update = inst != null && inst.installed;
+            boolean update = inst != null && inst.installed && !inst.restricted;
             addRow(rows, actions, Icons.DOWNLOAD, update ? "Update to v" + latest.version : "Install",
                     "v" + safe(latest.version, "?") + (latest.size > 0 ? " · " + InternalPages.formatSize(latest.size) : ""), 0,
                     () -> startInstall(repoUrl, ad.id));
@@ -1066,6 +1088,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
     private Status statusOf(Data.Addon a, ServiceInfo si) {
         boolean service = AddonManifest.TYPE_SERVICE.equals(a.type);
+        if (a.restricted) {
+            return new Status("Restricted · not from a repository", Theme.accent(this));
+        }
         if (service && !a.installed) {
             return new Status("Install pending", Theme.subText(this));
         }

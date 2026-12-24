@@ -234,7 +234,11 @@ separately because R8 can break reflection/bridge paths.
   with accent text filters, switches/status lines and detail sheets; Store groups add-ons
   by repository/provider and supports add/remove/refresh repository plus
   install/update/uninstall; detail sheets copy service endpoint/token. Adding a `repo.json`
-  repository lists add-ons.
+  repository lists add-ons. Service add-ons already present on the device (leftover packages
+  or separate installs) and leftover extension folders are discovered and flagged
+  **Restricted** (disabled, not bound/injected/authorized); the user must explicitly
+  Unrestrict them before use, and installing/updating the same id from a repository clears
+  the restriction.
 - Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
   pages, toggling it off stops injection on reload, and uninstalling removes its files.
 - Extension add-ons are content scripts/CSS only (no web UI); their `JumpAddonHost` bridge

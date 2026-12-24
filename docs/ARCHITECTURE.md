@@ -41,7 +41,7 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 | `CustomizeActivity` | Live home-page customization preview and editors |
 | `QrScanActivity` | Camera2 + ZXing QR scanner with torch and permission handling |
 | `Prefs` | Typed preference wrapper over `jump_prefs` |
-| `Data` | SQLite store (schema v6): bookmarks/favorites, history, downloads, passwords, sniffed resources, add-on repositories, installed add-ons and per-add-on storage |
+| `Data` | SQLite store (schema v7): bookmarks/favorites, history, downloads, passwords, sniffed resources, add-on repositories, installed add-ons and per-add-on storage |
 | `AdBlock` | ABP-style filter parser/matcher, cosmetic rules, blocked counters |
 | `SiteConf` | Per-site overrides (desktop, JS, ad blocking, images, cookies) |
 | `Cookies` | Third-party cookie policy, DNT/GPC headers, WebRTC shim, clearing helpers |
@@ -94,7 +94,11 @@ manifest style; see `ADDONS.md` for the full developer guide.
   implementing `dev.alge.jump.addon.IJumpAddonService` (`getManifest`, `start`, `stop`,
   `getState`). The store downloads/verifies the APK, opens Android's package installer,
   reconciles the installed package on resume, records the signer fingerprint and binds
-  enabled add-ons. `AddonManager` calls `start()` on connect and `stop()`/unbinds on disable
+  enabled add-ons. Reconcile also queries installed packages exposing the add-on service
+  action (and scans leftover `files/addons/<id>/` folders) to register externally installed
+  add-ons with `restricted=1`: they are listed as Restricted, disabled by default and are
+  not bound, injected, authorized for browser control or exposed in Settings until the user
+  explicitly unrestricts them. `AddonManager` calls `start()` on connect and `stop()`/unbinds on disable
   or uninstall. Service add-ons validate that callers are `dev.alge.jump`.
 - **Browser control**: the host exports `BrowserControlService` with
   `IJumpBrowserControl.execute(commandJson)`. It authorizes only enabled service add-ons
@@ -111,8 +115,8 @@ manifest style; see `ADDONS.md` for the full developer guide.
 - **Store/UI**: `AddonsActivity` is a native screen opened from Settings -> Add-ons or
   `jump://addons` (the browser internal page was removed). It has Installed and Store tabs:
   Installed separates Extensions and Services in a segmented list with enable switches,
-  status lines and detail bottom sheets; Store groups add-ons by repository/provider and
-  offers install/update actions. Install/update opens a confirmation listing requested
+  restricted flags (with an Unrestrict confirmation), status lines and detail bottom sheets;
+  Store groups add-ons by repository/provider and offers install/update actions. Install/update opens a confirmation listing requested
   permissions with descriptions. Add repository / Remove repository / Refresh use native
   `Dialogs.build` inputs/confirmations and `AddonManager`. The activity rebuilds through
   `AddonManager.Listener` when state changes. Store cards tolerate pending or freshly

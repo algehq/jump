@@ -72,7 +72,7 @@ bridge and the browser-control engine.
 | `AddonManager.openServiceUi` | Issues a single-use token and launches a service add-on's exported native Activity. |
 | `AddonsActivity` | Native Installed/Store screen, detail sheets, install confirmations, repository dialogs. |
 | `SettingsActivity` | Adds a Settings home row for enabled service add-ons that declare `settings_entry`. |
-| `Data` | SQLite persistence: `addon_repos`, `addons`, `addon_storage` (database schema 6). |
+| `Data` | SQLite persistence: `addon_repos`, `addons` (with `restricted` flag), `addon_storage` (database schema 7). |
 
 ### Constants
 
@@ -1217,6 +1217,10 @@ Entry points:
 
 - Segmented **Extensions** / **Services** filter.
 - Each row: icon, name, `v<version> · Extension|Service`, description, status, switch.
+- Add-ons present on the device without a repository install are discovered on reconcile
+  (service packages advertising `ADDON_SERVICE`, or leftover extension folders) and shown
+  as **Restricted** with an **Unrestrict** action. Restricted add-ons stay disabled, are not
+  bound, injected or authorized, and ask for explicit confirmation before being trusted.
 - Extension switch toggles injection in place; its status is `Enabled` or `Disabled`.
 - Service switch binds/unbinds; status values are `Install pending`, `Disabled`,
   `Starting…`, `Running · <host>` and `Error: …`.
@@ -1344,14 +1348,15 @@ addon_storage(addon_id TEXT, key TEXT, value TEXT, updated INTEGER,
 
 | Threat | Mitigation |
 |---|---|
-| A web page calling host methods | Every bridge call carries an add-on id and a token derived from Jump's runtime secret; only installed, enabled extensions with the right token pass. |
+| A web page calling host methods | Every bridge call carries an add-on id and a token derived from Jump's runtime secret; only installed, enabled, unrestricted extensions with the right token pass. |
 | A content script using capabilities it did not declare | Every bridge method checks the permissions stored at install time. |
 | Path traversal in a ZIP | Entries with absolute paths, drive letters or `..` are rejected; extraction is checked against the canonical destination; referenced script paths are re-checked. |
 | ZIP bombs / huge archives | 500 files, 5 MB per file, 10 MB total, 20 MB download cap, 2 MB per-page file read. |
 | Tampered downloads | SHA-256 from the repository is required and verified before extraction/installer launch. |
 | Repo/asset replacement | HTTPS for public repositories; SHA-256 in the index. There is no cryptographic repository signature yet. |
 | A swapped service APK | Signer SHA-256 fingerprint is pinned on first install and checked on update/bind/reconcile. |
-| Unauthorized browser control | `BrowserControlService` resolves the calling UID's packages and requires an installed, enabled, signer-matching service add-on with `browser.control`. |
+| Externally installed / leftover add-ons | Packages exposing the add-on service action and extension folders without repository installs are recorded with `restricted=1`, disabled and never bound/injected/authorized until the user explicitly unrestricts them. |
+| Unauthorized browser control | `BrowserControlService` resolves the calling UID's packages and requires an installed, enabled, unrestricted, signer-matching service add-on with `browser.control`. |
 | Another app launching the add-on's native UI | The UI Activity is exported but requires a host-issued single-use token from `createUiToken()`; it finishes without one. |
 | Another app binding the add-on service | Every AIDL method validates that the caller is `dev.alge.jump`. |
 | Page-script injection by an unprivileged app | `getPageScripts` is only called for enabled, bound, signer-matching services with `page.scripts`. |
