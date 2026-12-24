@@ -50,21 +50,20 @@ final class Splash {
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         group.addView(mark, new LinearLayout.LayoutParams(Ui.dp(activity, 120), Ui.dp(activity, 120)));
 
-        TextView title = Ui.text(activity, "Jump Browser", 30, Theme.text(activity));
-        title.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
-        title.setGravity(Gravity.CENTER);
-        title.setLetterSpacing(0.01f);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        titleLp.topMargin = Ui.dp(activity, 2);
-        group.addView(title, titleLp);
-
         Typeface fraunces;
         try {
             fraunces = activity.getResources().getFont(R.font.fraunces_semibold);
         } catch (Throwable ignored) {
             fraunces = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         }
+        TextView title = Ui.text(activity, "Jump Browser", 30, Theme.text(activity));
+        title.setTypeface(fraunces);
+        title.setGravity(Gravity.CENTER);
+        title.setLetterSpacing(0.01f);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleLp.topMargin = Ui.dp(activity, 2);
+        group.addView(title, titleLp);
         SpannableStringBuilder credit = new SpannableStringBuilder("From Alge.dev");
         credit.setSpan(new ForegroundColorSpan(Theme.subText(activity)),
                 0, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
