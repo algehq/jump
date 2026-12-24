@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.16.3] — 2026-12-24
+
+### Changed
+- Slightly reduced the splash credit size.
+- Updated Settings → About with the Jump Browser name, "From Alge.dev" branding, version
+  label, accurate privacy/terms copy, and the Fraunces font OFL notice.
+
 ## [0.16.2] — 2026-12-24
 
 ### Changed

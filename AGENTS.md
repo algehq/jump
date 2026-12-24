@@ -72,7 +72,9 @@ separately because R8 can break reflection/bridge paths.
   and the branded overlay is the first content drawn while the initial WebView loads behind
   it; the splash title "Jump Browser" and "Alge.dev" in the credit use the subset Fraunces
   Semibold font, while "From" stays regular system text and Alge.dev uses the Alge brand
-  green (Bloom `#86C25E` night / Frond `#4E862E` day).
+  green (Bloom `#86C25E` night / Frond `#4E862E` day); the splash credit is 12.5sp.
+  Settings → About shows Jump Browser, the same From Alge.dev credit, version, accurate
+  privacy/terms copy and license notices including Fraunces OFL.
 - Tab panel is confined to the page area above the bottom chrome, has 24dp top corners and
   8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
   outside/back/the tab button closes it; closing a tab from the panel keeps the sheet open

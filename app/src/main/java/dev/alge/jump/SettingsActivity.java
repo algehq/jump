@@ -1010,12 +1010,18 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120));
         llp.topMargin = Ui.dp(this, 26);
         c.addView(logo, llp);
-        TextView name = Ui.text(this, "Jump", 18, Theme.text(this), true);
+        TextView name = Ui.text(this, "Jump Browser", 18, Theme.text(this), true);
         name.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nlp.topMargin = Ui.dp(this, 12);
         c.addView(name, nlp);
-        TextView ver = Ui.text(this, JumpApp.VERSION, 15, Theme.subText(this));
+        TextView brand = Ui.text(this, "", 13, Theme.subText(this));
+        brand.setText(Brand.fromAlge(this));
+        brand.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = Ui.dp(this, 4);
+        c.addView(brand, blp);
+        TextView ver = Ui.text(this, "Version " + JumpApp.VERSION, 14, Theme.subText(this));
         ver.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.topMargin = Ui.dp(this, 4);
@@ -1031,13 +1037,13 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
                 ua = android.webkit.WebSettings.getDefaultUserAgent(this);
             } catch (Throwable ignored) {
             }
-            Dialogs.alert(this, "Debugging info", "App: Jump " + JumpApp.VERSION + " (dev.alge.jump)\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
+            Dialogs.alert(this, "Debugging info", "App: Jump Browser " + JumpApp.VERSION + " (dev.alge.jump)\nAndroid: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
                     + "\nWebView UA: " + ua + "\nPackage: " + getPackageName());
         }));
         list.addView(row(0, "GitHub", "github.com/algehq/jump", () -> openUrl("https://github.com/algehq/jump")));
-        list.addView(row(0, "Terms of use", null, () -> Dialogs.alert(this, "Terms of use", "Jump is a web browser. You are responsible for the content you access and for complying with the laws that apply to you. The software is provided as-is, without warranty of any kind.")));
-        list.addView(row(0, "Privacy policy", null, () -> Dialogs.alert(this, "Privacy policy", "Jump does not collect analytics or telemetry. Browsing history, bookmarks, downloads and settings stay on this device. Network requests are made only to the sites you visit, your chosen search engine, and the translation service when you explicitly use Translate.")));
-        list.addView(row(0, "Open source licenses", null, () -> Dialogs.alert(this, "Open source licenses", "Jump Browser is licensed under the GNU General Public License v3.0 or later (see LICENSE in the source repository).\n\nAndroidX Core, Activity, RecyclerView, ViewPager2 and WebKit (Apache License 2.0).\nZXing core (Apache License 2.0).\n\nJump's browser engine is the system Android WebView.")));
+        list.addView(row(0, "Terms of use", null, () -> Dialogs.alert(this, "Terms of use", "Jump Browser is a web browser. You are responsible for the content you access and for complying with the laws that apply to you. The software is provided as-is, without warranty of any kind.")));
+        list.addView(row(0, "Privacy policy", null, () -> Dialogs.alert(this, "Privacy policy", "Jump Browser does not collect analytics or telemetry. Browsing history, bookmarks, downloads, saved pages, add-on data and settings stay on this device, with no account or cloud sync. Network requests happen only for sites you visit, search suggestions, explicit Translate, and add-on repository refresh or install actions.")));
+        list.addView(row(0, "Open source licenses", null, () -> Dialogs.alert(this, "Open source licenses", "Jump Browser is licensed under the GNU General Public License v3.0 or later (see LICENSE in the source repository).\n\nAndroidX Core, Activity, RecyclerView, ViewPager2 and WebKit (Apache License 2.0).\nZXing core (Apache License 2.0).\nFraunces Semibold subset (SIL Open Font License 1.1; notice in assets/licenses/Fraunces-OFL.txt).\n\nJump Browser uses the system Android WebView as its browser engine.")));
         c.addView(list);
         return scaffold("About", scroll(c));
     }

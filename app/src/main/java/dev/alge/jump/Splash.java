@@ -1,13 +1,7 @@
 package dev.alge.jump;
 
 import android.animation.ValueAnimator;
-import android.graphics.Typeface;
 import android.os.Build;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.TextPaint;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.MetricAffectingSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,29 +44,16 @@ final class Splash {
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         group.addView(mark, new LinearLayout.LayoutParams(Ui.dp(activity, 120), Ui.dp(activity, 120)));
 
-        Typeface fraunces;
-        try {
-            fraunces = activity.getResources().getFont(R.font.fraunces_semibold);
-        } catch (Throwable ignored) {
-            fraunces = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-        }
         TextView title = Ui.text(activity, "Jump Browser", 30, Theme.text(activity));
-        title.setTypeface(fraunces);
+        title.setTypeface(Brand.fraunces(activity));
         title.setGravity(Gravity.CENTER);
         title.setLetterSpacing(0.01f);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         titleLp.topMargin = Ui.dp(activity, 2);
         group.addView(title, titleLp);
-        SpannableStringBuilder credit = new SpannableStringBuilder("From Alge.dev");
-        credit.setSpan(new ForegroundColorSpan(Theme.subText(activity)),
-                0, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        credit.setSpan(new ForegroundColorSpan(Theme.algeAccent(activity)),
-                5, credit.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        credit.setSpan(new FontSpan(fraunces),
-                5, credit.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        TextView from = Ui.text(activity, "", 14, Theme.subText(activity));
-        from.setText(credit);
+        TextView from = Ui.text(activity, "", 12.5f, Theme.subText(activity));
+        from.setText(Brand.fromAlge(activity));
         from.setGravity(Gravity.CENTER);
         from.setLetterSpacing(0.01f);
         LinearLayout.LayoutParams fromLp = new LinearLayout.LayoutParams(
@@ -132,24 +113,6 @@ final class Splash {
             }
         }
         return overlay;
-    }
-
-    private static final class FontSpan extends MetricAffectingSpan {
-        private final Typeface typeface;
-
-        FontSpan(Typeface typeface) {
-            this.typeface = typeface;
-        }
-
-        @Override
-        public void updateDrawState(TextPaint tp) {
-            tp.setTypeface(typeface);
-        }
-
-        @Override
-        public void updateMeasureState(TextPaint p) {
-            p.setTypeface(typeface);
-        }
     }
 
     private static void dismiss(MainActivity activity, FrameLayout root, FrameLayout overlay) {
