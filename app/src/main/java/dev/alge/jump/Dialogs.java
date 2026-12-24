@@ -18,9 +18,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.ViewPropertyAnimator;
 import android.view.WindowManager;
 import android.view.animation.AccelerateInterpolator;
+import android.view.animation.AnimationUtils;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -86,7 +89,7 @@ public final class Dialogs {
         private String headerSub;
         private int headerIcon;
         private boolean autoDismiss = true;
-        private Dialog dialog;
+        private SheetDialog dialog;
         private LinearLayout rowsView;
 
         private D(Activity a) {
@@ -195,7 +198,7 @@ public final class Dialogs {
         }
 
         public D show() {
-            Dialog d = new Dialog(act);
+            SheetDialog d = new SheetDialog(act);
             dialog = d;
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -415,27 +418,43 @@ public final class Dialogs {
                 panel.addView(btns, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
 
-            final boolean[] dismissing = {false};
             final boolean[] animating = {false};
+            final int[] exitAnimationsLeft = {0};
             final SheetDragFrame root = new SheetDragFrame(act);
+            final float dimAlpha = sheet ? 0.35f : 0.2f;
+            final View scrim = new View(act);
+            scrim.setBackgroundColor(Color.BLACK);
+            scrim.setAlpha(0f);
+            root.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final FrameLayout content = new FrameLayout(act);
+            root.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final Runnable onExitAnimationEnd = () -> {
+                if (exitAnimationsLeft[0] <= 0) return;
+                if (--exitAnimationsLeft[0] == 0) {
+                    scrim.setAlpha(0f);
+                    panel.setAlpha(0f);
+                    // Let at least one fully transparent frame draw before removing the window.
+                    panel.postDelayed(d::finishDismiss, 32L);
+                }
+            };
             root.setPanel(panel);
             root.setScrollable(sc);
             if (sheet) {
                 FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-                root.addView(panel, plp);
+                content.addView(panel, plp);
             } else {
                 int sw = Ui.screenWidth(act), sh = Ui.screenHeight(act);
                 int dialogWidth = Math.min(sw, sh) - Ui.dp(act, 72);
                 if (sw > sh) dialogWidth = Math.min(dialogWidth, Ui.dp(act, 300));
                 dialogWidth = Math.max(dialogWidth, Ui.dp(act, 220));
                 FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-                root.addView(panel, plp);
+                content.addView(panel, plp);
             }
             if (sheet) {
                 root.setListener(new SheetDragFrame.Listener() {
                     @Override
                     public boolean canDrag() {
-                        return d.isShowing() && !dismissing[0] && !animating[0];
+                        return d.isShowing() && !d.isClosing() && !animating[0];
                     }
 
                     @Override
@@ -459,34 +478,39 @@ public final class Dialogs {
                     @Override
                     public void onDragComplete() {
                         animating[0] = true;
-                        dismissing[0] = true;
+                        d.beginCustomDismiss();
                         float target = panel.getHeight() + Ui.dp(act, 24);
+                        AccelerateInterpolator dragInterp = new AccelerateInterpolator(1.3f);
+                        exitAnimationsLeft[0] = 2;
+                        scrim.animate().alpha(0f).setDuration(160).setInterpolator(dragInterp)
+                                .withEndAction(onExitAnimationEnd).start();
                         panel.animate().translationY(target).setDuration(160)
-                                .setInterpolator(new AccelerateInterpolator(1.3f))
+                                .setInterpolator(dragInterp)
                                 .withEndAction(() -> {
                                     animating[0] = false;
-                                    d.dismiss();
+                                    onExitAnimationEnd.run();
                                 }).start();
                     }
                 });
             }
             root.setOnClickListener(v -> {
-                if (cancelable && !dismissing[0] && !animating[0]) d.cancel();
+                if (cancelable && !d.isClosing() && !animating[0]) d.cancel();
             });
 
             d.setContentView(root);
             Window w = d.getWindow();
+            final int windowHeight = Ui.realScreenHeight(act);
             if (w != null) {
                 // The window spans the whole display (system bars included) and paints the dim
                 // itself instead of using FLAG_DIM_BEHIND: the platform dim layer stops at the
                 // bars and also fades the navigation button icons, which would leave them barely
-                // visible on the light surface a bottom sheet uses.
-                float dim = sheet ? 0.35f : 0.2f;
-                w.setBackgroundDrawable(new ColorDrawable(Color.argb(Math.round(255 * dim), 0, 0, 0)));
-                w.setWindowAnimations(sheet ? R.style.Anim_Jump_Sheet : R.style.Anim_Jump_Dialog);
+                // visible on the light surface a bottom sheet uses. The scrim and panel animate
+                // separately so the dim only fades while the panel keeps its own transition.
+                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                w.setWindowAnimations(R.style.Anim_Jump_None);
                 WindowManager.LayoutParams lp = w.getAttributes();
                 lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-                lp.height = Ui.realScreenHeight(act);
+                lp.height = windowHeight;
                 lp.gravity = Gravity.TOP | Gravity.START;
                 lp.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -519,13 +543,40 @@ public final class Dialogs {
                     }
                 } else {
                     int pb = bars + ime;
-                    if (v.getPaddingBottom() != pb) v.setPadding(0, 0, 0, pb);
+                    if (content.getPaddingBottom() != pb) content.setPadding(0, 0, 0, pb);
                 }
                 return insets;
+            });
+            final long enterMs = 220L;
+            final long exitMs = 180L;
+            final Interpolator enterInterp = AnimationUtils.loadInterpolator(act, android.R.interpolator.decelerate_cubic);
+            final Interpolator exitInterp = AnimationUtils.loadInterpolator(act, android.R.interpolator.accelerate_cubic);
+            final float shift = windowHeight * (sheet ? 0.06f : 0.02f);
+            panel.setAlpha(0f);
+            panel.setTranslationY(shift);
+            if (!sheet) {
+                panel.setScaleX(0.92f);
+                panel.setScaleY(0.92f);
+            }
+            d.setCloseAnimation(() -> {
+                panel.animate().cancel();
+                scrim.animate().cancel();
+                exitAnimationsLeft[0] = 2;
+                scrim.animate().alpha(0f).setDuration(exitMs).setInterpolator(exitInterp)
+                        .withEndAction(onExitAnimationEnd).start();
+                ViewPropertyAnimator out = panel.animate().alpha(0f).translationY(shift)
+                        .setDuration(exitMs).setInterpolator(exitInterp);
+                if (!sheet) out.scaleX(0.92f).scaleY(0.92f);
+                out.withEndAction(onExitAnimationEnd).start();
             });
             d.setCanceledOnTouchOutside(false);
             d.setCancelable(cancelable);
             d.show();
+            scrim.animate().alpha(dimAlpha).setDuration(enterMs).setInterpolator(enterInterp).start();
+            ViewPropertyAnimator in = panel.animate().alpha(1f).translationY(0f)
+                    .setDuration(enterMs).setInterpolator(enterInterp);
+            if (!sheet) in.scaleX(1f).scaleY(1f);
+            in.start();
             // Bar icon contrast can only be applied once the window is attached.
             if (w != null) Ui.applySystemBarIcons(w, Theme.isNight(act));
             if (editRef[0] != null) {
@@ -744,4 +795,64 @@ public final class Dialogs {
             return PixelFormat.TRANSLUCENT;
         }
     }
+    /** Dialog whose close transition is driven by the view tree (panel + separate scrim). */
+    private static final class SheetDialog extends Dialog {
+        private final Activity owner;
+        private Runnable closeAnimation;
+        private boolean closing;
+
+        SheetDialog(Activity a) {
+            super(a);
+            owner = a;
+        }
+
+        void setCloseAnimation(Runnable r) {
+            closeAnimation = r;
+        }
+
+        boolean isClosing() {
+            return closing;
+        }
+
+        void beginCustomDismiss() {
+            closing = true;
+            closeAnimation = null;
+        }
+
+        void finishDismiss() {
+            if (!closing) return;
+            closeAnimation = null;
+            try {
+                super.dismiss();
+            } finally {
+                closing = false;
+            }
+        }
+
+        @Override
+        public void dismiss() {
+            if (!isShowing()) {
+                super.dismiss();
+                return;
+            }
+            if (closing) {
+                if (owner.isFinishing() || owner.isDestroyed()) finishDismiss();
+                return;
+            }
+            if (closeAnimation == null || owner.isFinishing() || owner.isDestroyed() || !isAttached()) {
+                super.dismiss();
+                return;
+            }
+            closing = true;
+            closeAnimation.run();
+        }
+
+        private boolean isAttached() {
+            Window w = getWindow();
+            if (w == null) return false;
+            View decor = w.peekDecorView();
+            return decor != null && decor.isAttachedToWindow();
+        }
+    }
+
 }

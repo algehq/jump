@@ -161,7 +161,9 @@ separately because R8 can break reflection/bridge paths.
   Keep returns the same tabs to normal mode; Close destroys them, clears cookies and opens a
   fresh home tab; Cancel stays in incognito.
 - Dialogs have clean rounded corners (no grey halo), are capped in height, scroll when long,
-  and use circular toggle indicators.
+  and use circular toggle indicators. Their dimmed scrim fades in/out independently while
+  the dialog panel keeps its own enter/exit zoom transition, and bottom sheets keep their
+  own slide transition over a fading scrim.
 - Toasts use the custom in-app `JumpToast` overlay (dark rounded capsule with icon, bottom
   margin above the chrome/IME, animated in/out, single active toast) rather than the
   platform `Toast`. Toasts are kept for errors/validation, clipboard copies,

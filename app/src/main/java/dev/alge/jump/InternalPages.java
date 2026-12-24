@@ -318,7 +318,7 @@ public final class InternalPages {
                 + ":root{--bg:" + bg + ";--text:" + text + ";--hint:" + hint + ";--border:" + border + ";--field:" + field + ";}"
                 + "*{padding:0;margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}"
                 + "html{min-height:100%;background:var(--bg)}"
-                + "body{min-height:100%;max-width:600px;width:100%;margin:0 auto;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.45;overscroll-behavior-y:none}"
+                + "body{min-height:100%;max-width:600px;user-select:none!important;width:100%;margin:0 auto;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.45;overscroll-behavior-y:none}"
                 + "a{color:inherit;text-decoration:none}"
                 + ".top{display:flex;align-items:center;gap:8px;padding:14px 10px 8px 20px}"
                 + ".top h1{font-size:20px;font-weight:600;margin:0;flex:1}"

@@ -34,7 +34,7 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 | `MenuSheet` | Bottom action sheet: paged 5×2 grid, page dots, exit/collapse row, state-aware labels |
 | `TabPanel` | Modal tab list confined to the page area above the bottom chrome: 24dp top corners, 12% scrim, 60dp fade/rise animation, "+" row |
 | `SearchOverlay` | Native search/URL overlay: full-width 16dp-rounded panel at the status bar, 48dp row, engine picker, optional engine shortcut row, clear/expand/go buttons, live suggestions inside the panel, full-height animated editor |
-| `Dialogs` | Dialog and bottom-sheet builder: rounded panel, scrollable capped body, circular toggle indicators, text buttons |
+| `Dialogs` | Dialog and bottom-sheet builder: rounded panel, scrollable capped body, circular toggle indicators, text buttons; independent scrim fade and panel enter/exit transitions |
 | `SiteSheets` | Bottom sheets for site configuration, ad blocking and link/image context actions |
 | `MenuActions` | Action metadata: ids, labels, icons, checked states for menu and context actions |
 | `SettingsActivity` | Settings home with search plus sub-pages (General, Privacy, Advanced, About, Ad blocking, Sites, Night mode, Reader, Toolbars, Long-press actions) with slide transitions |
@@ -260,6 +260,11 @@ bottom toolbar):
   (capped at 300dp in landscape). The panel has a 24dp radius and no view elevation, avoiding
   halo artifacts at the corners. Background dim is 0.2.
 - Sheets attach to the bottom, use 24dp top corners, no elevation and 0.35 dim.
+- The full-screen scrim is a separate view inside the transparent dialog window. It fades in
+  (220ms) and out (180ms) on its own while the panel keeps its enter/exit transition: dialogs
+  fade/translate/scale 0.92–1, sheets fade/slide 6% of the window height. Closing waits for
+  the panel animation before dismissing the window; drag-to-dismiss fades the scrim while the
+  sheet slides away.
 - The body is wrapped in a `MaxHeightScrollView` capped at 4/7 of the screen height, so long
   option lists, messages and checkbox lists scroll instead of clipping.
 - Title is 16sp bold; message is 14sp with 4dp extra line spacing.
@@ -419,8 +424,8 @@ window is attached; without that Settings, Customization and Add-ons drew the pl
 contrast scrim with light icons over the navigation bar.
 
 `Dialogs` windows (`FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS`, transparent bar colours,
-their own translucent window background and no `FLAG_DIM_BEHIND`) span the whole display, so
-their scrim also covers the strip behind the system bars. That keeps the bars dimmed together
+a transparent window background with an in-window scrim view and no `FLAG_DIM_BEHIND`) span
+the whole display, so their scrim also covers the strip behind the system bars. That keeps the bars dimmed together
 with the page while the navigation button icons keep their contrast — the platform dim layer
 stops at the bars and fades the icons — and lets a bottom sheet continue its own surface
 behind the navigation bar, padded by `Ui.navBlockInset` (minimum 8dp) for the buttons. Dialog

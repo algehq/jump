@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.17.2] — 2026-12-24
+
+### Fixed
+- Dialogs and bottom sheets now fade only their dimmed background scrim while the panel
+  keeps its own enter/exit transition, instead of scaling or sliding the scrim along with
+  it. Closing waits for both transitions and presents a final transparent frame before
+  removing the window, so dismissal stays smooth without flicker.
+
 ## [0.17.1] — 2026-12-24
 
 ### Fixed
