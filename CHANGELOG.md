@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.15.2] — 2026-12-24
+
+### Changed
+- The system launch screen no longer paints the default launcher icon; it shows only the
+  matching day/night background and hands off directly to the branded splash.
+- The branded splash is now the first frame: initial tab/WebView setup and WebView provider
+  initialization run after the first draw behind the splash, so startup feels faster and the
+  custom splash replaces the default system splash visually.
+- "From Alge.dev" on the splash uses the app accent colour (orange in day/night) and a
+  semibold typeface.
+
 ## [0.15.1] — 2026-12-24
 
 ### Changed

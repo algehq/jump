@@ -68,8 +68,9 @@ separately because R8 can break reflection/bridge paths.
   (Jump mark, "From Alge.dev") over the day/night background for at least one second that
   fades out while the browser loads underneath; recreation, resume and in-app navigation
   do not replay it.
-  The Android 12+ system launch window uses the standard launcher icon on the matching
-  background before the branded overlay takes over.
+  The Android 12+ system launch window uses the matching background with no default icon,
+  and the branded overlay is the first content drawn while the initial WebView loads behind
+  it; "From Alge.dev" uses the theme accent colour in semibold.
 - Tab panel is confined to the page area above the bottom chrome, has 24dp top corners and
   8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
   outside/back/the tab button closes it; closing a tab from the panel keeps the sheet open

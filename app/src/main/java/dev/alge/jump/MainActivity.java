@@ -102,6 +102,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     public SearchOverlay searchOverlay;
     View tabPanelSpacer;
     private View splashView;
+    private boolean tabsInitialized;
     private PopupWindow titlePopup;
     private int actionMode = -1;
 
@@ -202,29 +203,54 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         Downloader.get(this).registerReceiver();
         getOnBackPressedDispatcher().addCallback(this, backCallback);
 
-        if (savedInstanceState != null && savedInstanceState.containsKey("tabs_normal")) {
-            restoreFromBundle(savedInstanceState);
+        final boolean fresh = savedInstanceState == null;
+        Features.applyOrientation(this, Prefs.get(this).orientation());
+        if (Prefs.get(this).fullscreenMode() == 1) {
+            fullscreen = true;
+            fullscreenFromSetting = true;
+        }
+        if (!fresh) {
+            initializeTabs(savedInstanceState, false);
+        }
+        applyTheme();
+        if (fullscreen) hideSystemBars();
+        if (fresh) {
+            // The branded splash is the first frame; once it is revealed, heavy initial
+            // tab/WebView setup runs behind it while the splash stays on screen.
+            splashView = Splash.show(this, root, this::finishFreshLaunch);
+        }
+        lastAppliedNight = Theme.isNight(this) ? 1 : 0;
+        Downloader.get(this).resumePolling();
+        getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
+    }
+
+    /** Restores the bundle/intent/session or opens the homepage for the first tab. */
+    private void initializeTabs(Bundle state, boolean fresh) {
+        if (destroyed || tabsInitialized) return;
+        if (!normalTabs.isEmpty() || !incogTabs.isEmpty()) {
+            tabsInitialized = true;
+            return;
+        }
+        if (state != null && state.containsKey("tabs_normal")) {
+            restoreFromBundle(state);
         } else {
-            boolean handled = handleIntent(getIntent(), savedInstanceState == null);
+            boolean handled = handleIntent(getIntent(), fresh);
             if (!handled) {
-                if (savedInstanceState == null && restoreLastSessionIfNeeded()) {
+                if (fresh && restoreLastSessionIfNeeded()) {
                     // restored from last session
                 } else {
                     newTab("about:home", false, true);
                 }
             }
         }
-        Features.applyOrientation(this, Prefs.get(this).orientation());
-        if (Prefs.get(this).fullscreenMode() == 1) {
-            fullscreen = true;
-            fullscreenFromSetting = true;
-        }
+        tabsInitialized = true;
+    }
+
+    private void finishFreshLaunch() {
+        if (destroyed) return;
+        initializeTabs(null, true);
         applyTheme();
-        if (fullscreen) hideSystemBars();
-        if (savedInstanceState == null) splashView = Splash.show(this, root);
-        lastAppliedNight = Theme.isNight(this) ? 1 : 0;
-        Downloader.get(this).resumePolling();
-        getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
+        updateChrome();
     }
 
     @Override
@@ -232,6 +258,11 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         super.onNewIntent(intent);
         setIntent(intent);
         PageTransitions.resetBelow(this);
+        if (!tabsInitialized) {
+            initializeTabs(null, true);
+            applyTheme();
+            updateChrome();
+        }
         handleIntent(intent, true);
     }
 
@@ -394,7 +425,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     private void saveSession() {
-        if (customTabMode || skipSessionSave) return;
+        if (!tabsInitialized || customTabMode || skipSessionSave) return;
         try {
             Prefs p = Prefs.get(this);
             if (p.clearTabsOnExit()) {

@@ -26,7 +26,7 @@ final class Splash {
     }
 
     /** Adds the splash overlay above {@code root} and schedules its fade-out. */
-    static View show(MainActivity activity, FrameLayout root) {
+    static View show(MainActivity activity, FrameLayout root, Runnable onRevealed) {
         if (activity == null || root == null || activity.isFinishing()) return null;
 
         FrameLayout overlay = new FrameLayout(activity);
@@ -54,7 +54,10 @@ final class Splash {
         titleLp.topMargin = Ui.dp(activity, 2);
         group.addView(title, titleLp);
 
-        TextView from = Ui.text(activity, "From Alge.dev", 14, Theme.subText(activity));
+        TextView from = Ui.text(activity, "From Alge.dev", 14, Theme.accent(activity));
+        from.setTypeface(Build.VERSION.SDK_INT >= 28
+                ? Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 600, false)
+                : Typeface.create("sans-serif-medium", Typeface.NORMAL));
         from.setGravity(Gravity.CENTER);
         from.setLetterSpacing(0.01f);
         LinearLayout.LayoutParams fromLp = new LinearLayout.LayoutParams(
@@ -71,23 +74,30 @@ final class Splash {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         final Runnable[] dismissTask = new Runnable[1];
-        final Runnable startTimer = () -> {
-            if (overlay.getParent() != root) return;
+        final boolean[] revealed = new boolean[1];
+        final Runnable reveal = () -> {
+            if (revealed[0] || overlay.getParent() != root) return;
+            revealed[0] = true;
             if (dismissTask[0] != null) overlay.removeCallbacks(dismissTask[0]);
             Runnable task = () -> dismiss(activity, root, overlay);
             dismissTask[0] = task;
             overlay.postDelayed(task, MIN_VISIBLE_MS);
+            if (onRevealed != null) root.postDelayed(onRevealed, 50L);
         };
 
         // Start the minimum visibility clock when the overlay is actually drawn. On Android 12+
-        // also take over the system splash exit so the timer begins once it is gone.
+        // take over the system splash exit so the overlay and its timer begin once it is gone.
         overlay.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
                 if (overlay.getViewTreeObserver().isAlive()) {
                     overlay.getViewTreeObserver().removeOnPreDrawListener(this);
                 }
-                startTimer.run();
+                if (Build.VERSION.SDK_INT >= 31) {
+                    overlay.postDelayed(reveal, 250L);
+                } else {
+                    reveal.run();
+                }
                 return true;
             }
         });
@@ -100,7 +110,7 @@ final class Splash {
                             provider.remove();
                         } catch (Throwable ignored) {
                         }
-                        startTimer.run();
+                        reveal.run();
                     });
                 }
             } catch (Throwable ignored) {

@@ -5,14 +5,13 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.webkit.WebView;
 
 import java.io.File;
 import java.util.UUID;
 
 /** Application entry point: runtime secrets, directories, WebView data policies. */
 public class JumpApp extends Application {
-    public static final String VERSION = "0.15.1";
+    public static final String VERSION = "0.15.2";
     private static String sSecret;
 
     public static synchronized String bridgeSecret(Context c) {
@@ -38,9 +37,9 @@ public class JumpApp extends Application {
         super.onCreate();
         File saved = new File(getFilesDir(), "saved");
         if (!saved.exists()) saved.mkdirs();
-        Cookies.applyPolicy(this);
-        WebView.setWebContentsDebuggingEnabled(Prefs.get(this).webDebug());
-        // start the filter list a little before the first request needs it
+        // Start the filter list a little before the first request needs it. WebView
+        // provider initialization is deferred to BrowserTab.createWebView behind the
+        // launch splash instead of blocking the first frame here.
         AdBlock.get(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override

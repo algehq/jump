@@ -152,6 +152,7 @@ public final class BrowserTab {
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView() {
         Context c = ctx();
+        WebView.setWebContentsDebuggingEnabled(Prefs.get(c).webDebug());
         WebView w = new WebView(c);
         w.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         w.setBackgroundColor(Theme.bg(c));
@@ -183,7 +184,6 @@ public final class BrowserTab {
         }
         s.setTextZoom(Prefs.get(c).textSize());
         s.setUserAgentString(Ua.preset(c, Prefs.get(c).uaChoice()));
-        if (Prefs.get(c).webDebug()) WebView.setWebContentsDebuggingEnabled(true);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             try {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, Theme.isNight(c) && Prefs.get(c).forceDark());
