@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.16.4] — 2026-12-24
+
+### Changed
+- Settings → About now shows "Jump Browser" slightly larger and the "From Alge.dev"
+  credit smaller than the version line.
+
 ## [0.16.3] — 2026-12-24
 
 ### Changed

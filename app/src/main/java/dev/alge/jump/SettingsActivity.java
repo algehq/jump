@@ -1010,12 +1010,12 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120));
         llp.topMargin = Ui.dp(this, 26);
         c.addView(logo, llp);
-        TextView name = Ui.text(this, "Jump Browser", 18, Theme.text(this), true);
+        TextView name = Ui.text(this, "Jump Browser", 20, Theme.text(this), true);
         name.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nlp.topMargin = Ui.dp(this, 12);
         c.addView(name, nlp);
-        TextView brand = Ui.text(this, "", 13, Theme.subText(this));
+        TextView brand = Ui.text(this, "", 12, Theme.subText(this));
         brand.setText(Brand.fromAlge(this));
         brand.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
