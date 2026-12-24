@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.5] — 2026-12-24
+
+### Changed
+- Restored the branded launch splash and matching system launch window for normal
+  app-drawer/launcher starts. Opening Jump from another app (links, shares, search, custom
+  tabs or explicit external intents) now uses a transparent icon-free no-splash theme and
+  skips the branded overlay entirely.
+
 ## [0.18.4] — 2026-12-24
 
 ### Changed

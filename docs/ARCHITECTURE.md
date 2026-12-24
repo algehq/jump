@@ -49,7 +49,8 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 | `Engines` / `Urls` / `Ua` | Search engine templates/suggestions, search-query extraction from result URLs (including image/vertical pages), URL normalization/display, user-agent presets |
 | `Theme` | Palette tokens for day/night, accent colours, derived colours |
 | `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples; `Ui.toast`/`toastLong` delegate to `JumpToast` |
-| `Brand` | Shared Alge.dev credit (`From Alge.dev` with accent Fraunces Semibold wordmark) used by About; Alge.dev span is clickable in About; `Brand.mark()` loads the 432px icon unscaled |
+| `Brand` | Shared Alge.dev credit (`From Alge.dev` with accent Fraunces Semibold wordmark) used by splash and About; Alge.dev span is clickable in About; `Brand.mark()` loads the 432px icon unscaled |
+| `Splash` | Branded cold-launch overlay: Jump mark, Fraunces Semibold "Jump Browser" title, "From Alge.dev" credit (Alge.dev in the same subset Fraunces Semibold), short hold then fade-out |
 | `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
 | `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
 | `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
@@ -140,14 +141,31 @@ manifest style; see `ADDONS.md` for the full developer guide.
 (and adaptive sites such as Google) follow Jump's day/night setting rather than the system
 theme. `CustomizeActivity` applies the same activity theme for its preview WebView.
 
-The manifest gives `MainActivity` a transparent, icon-free `Theme.Jump.Launch` alias
+Normal launcher/app-drawer starts go through the exported `.LauncherActivity` activity
+alias with the `Theme.Jump.Launch` theme (light in `values`, dark in `values-night`), so the
+pre-draw starting window and Android 12+ system splash match the system palette; the
+platform splash icon is a transparent shape so no default system icon is drawn before the
+branded overlay. On a fresh launcher start (`savedInstanceState == null` and
+`isLauncherStart()` is true for an `ACTION_MAIN` + `CATEGORY_LAUNCHER` intent without data)
+`Splash.show()` adds a full-screen overlay above the browser with the launcher mark, a
+`Jump Browser` title and a `From Alge.dev` credit; `Jump Browser` and `Alge.dev` use a
+subset of Fraunces Semibold (`res/font/fraunces_semibold.ttf`, OFL in
+`assets/licenses/Fraunces-OFL.txt`) while `From` stays in the regular system font, and only
+`Alge.dev` uses the Alge brand green (`Theme.algeAccent`: Bloom `#86C25E` night / Frond
+`#4E862E` day). Initial tab/WebView setup is deferred until after the first frame so the
+overlay is the first visible content. It takes over the Android 12+ system splash exit so
+its minimum visibility starts once the system splash is gone, keeps the overlay for at
+least 1000 ms and fades it out over 180 ms (or removes it immediately when animators are
+disabled). The browser loads underneath; recreations, resumes and `onNewIntent`
+transitions do not replay the splash, and `onDestroy` cancels and removes it.
+
+Starts from other apps (links, shares, searches, custom tabs or explicit external intents)
+target `MainActivity` directly with the transparent, icon-free `Theme.Jump.NoSplash` theme
 (`windowDisablePreview`, transparent `windowBackground`/`windowSplashScreenBackground` and
-a transparent splash icon) so there is no branded splash or system launcher-icon splash on
-launch. Fresh launches create/restore the initial tab synchronously in `onCreate` and draw
-the browser directly; `saveSession()` skips until the initial tabs are initialized so an
-early background/exit cannot overwrite the saved session. The subset Fraunces Semibold font
-(`res/font/fraunces_semibold.ttf`, OFL in `assets/licenses/Fraunces-OFL.txt`) remains used
-by the About credit.
+a transparent splash icon). They do not show the branded overlay; the browser chrome draws
+immediately and the first tab is initialized after the first frame. `saveSession()` skips
+until the initial tabs are initialized so an early background/exit cannot overwrite the
+saved session.
 
 `buildUi()` creates:
 

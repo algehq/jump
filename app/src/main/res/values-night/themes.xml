@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Keeps the pre-draw launch window transparent and icon-free in night mode too. -->
-    <style name="Theme.Jump.Launch" parent="@style/Theme.Jump">
+    <!-- Keeps the pre-draw launch window dark when the system is in night mode. The
+         in-app splash follows Jump's own day/night preference once the activity starts. -->
+    <style name="Theme.Jump.Launch" parent="@style/Theme.Jump" />
+
+    <!-- External starts (links, shares, other apps): no system splash or preview. -->
+    <style name="Theme.Jump.NoSplash" parent="@style/Theme.Jump">
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">@android:color/transparent</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_icon_blank</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
     </style>
 </resources>

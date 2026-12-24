@@ -70,6 +70,7 @@ import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -102,6 +103,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     public TabPanel tabPanel;
     public SearchOverlay searchOverlay;
     View tabPanelSpacer;
+    private View splashView;
     private boolean tabsInitialized;
     private PopupWindow titlePopup;
     private int actionMode = -1;
@@ -218,6 +220,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         getOnBackPressedDispatcher().addCallback(this, backCallback);
 
         final boolean fresh = savedInstanceState == null;
+        final boolean launcherStart = isLauncherStart(getIntent());
         Features.applyOrientation(this, Prefs.get(this).orientation());
         if (Prefs.get(this).fullscreenMode() == 1) {
             fullscreen = true;
@@ -227,9 +230,12 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             initializeTabs(savedInstanceState, false);
         }
         applyTheme();
-        if (fresh) {
-            // No splash: draw the browser chrome immediately, then create/restore the first
-            // tab right after the first frame so WebView startup does not hold the window.
+        if (fresh && launcherStart) {
+            // Normal app-drawer/launcher start: show the branded splash over the browser.
+            splashView = Splash.show(this, root, this::finishFreshLaunch);
+        } else if (fresh) {
+            // Opened by another app (link, share, search, custom tab): no splash at all.
+            // Draw the browser chrome immediately and initialize the tab below it.
             root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
                 @Override
                 public boolean onPreDraw() {
@@ -250,6 +256,22 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         lastAppliedNight = Theme.isNight(this) ? 1 : 0;
         Downloader.get(this).resumePolling();
         getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
+    }
+
+    /** True only for a normal launcher/app-drawer start (not links, shares or explicit starts). */
+    private static boolean isLauncherStart(Intent intent) {
+        if (intent == null) return false;
+        if (!Intent.ACTION_MAIN.equals(intent.getAction())) return false;
+        if (intent.getData() != null) return false;
+        Set<String> categories = intent.getCategories();
+        return categories != null && categories.contains(Intent.CATEGORY_LAUNCHER);
+    }
+
+    private void finishFreshLaunch() {
+        if (destroyed) return;
+        initializeTabs(null, true);
+        applyTheme();
+        updateChrome();
     }
 
     /** Restores the bundle/intent/session or opens the homepage for the first tab. */
@@ -387,6 +409,11 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         flushBlockedNow();
         destroyed = true;
         saveSession();
+        if (splashView != null) {
+            splashView.animate().cancel();
+            if (root != null && splashView.getParent() == root) root.removeView(splashView);
+            splashView = null;
+        }
         if (titlePopup != null) {
             try {
                 titlePopup.dismiss();

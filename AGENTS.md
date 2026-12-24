@@ -64,13 +64,23 @@ separately because R8 can break reflection/bridge paths.
 
 ### Manual regression checklist
 
-- Cold start goes straight to the home page with no tab panel open and no splash screen:
-  no branded Jump overlay, no Jump/From Alge.dev launch screen, no system default launcher
-  icon splash and no starting preview window; recreations, resumes and in-app navigation
-  keep the same direct launch behavior.
+- Cold start from the app drawer/launcher shows the home page with no tab panel open,
+  after the branded splash (Jump mark, "From Alge.dev") over the day/night background for
+  at least one second that fades out while the browser loads underneath; recreation,
+  resume and in-app navigation do not replay it.
+  The launcher alias uses `Theme.Jump.Launch` so the Android 12+ system launch window uses
+  the matching background with no default icon, and the branded overlay is the first
+  content drawn while the initial WebView loads behind it; the splash title "Jump Browser"
+  and "Alge.dev" in the credit use the subset Fraunces Semibold font, while "From" stays
+  regular system text and Alge.dev uses the Alge brand green (Bloom `#86C25E` night /
+  Frond `#4E862E` day); the splash credit is 12.5sp.
+  Opening Jump from another app (links, shares, search, custom tabs or explicit external
+  intents) skips both the branded overlay and the system splash/preview: `MainActivity`
+  uses `Theme.Jump.NoSplash` and draws the browser chrome directly before initializing the
+  external tab.
   Settings → About shows Jump Browser (20sp), the From Alge.dev credit (12sp, smaller than
-  the 14sp version line) using the subset Fraunces Semibold font, accurate privacy/terms
-  copy and license notices including Fraunces OFL.
+  the 14sp version line), accurate privacy/terms copy and license notices including
+  Fraunces OFL.
 - Tab panel is confined to the page area above the bottom chrome, has 24dp top corners and
   8dp top/bottom padding, fades/rises 60dp in 160ms (no slide across the navbar); tapping
   outside/back/the tab button closes it; closing a tab from the panel keeps the sheet open
