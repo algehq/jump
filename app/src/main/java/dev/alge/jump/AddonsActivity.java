@@ -10,7 +10,10 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -18,7 +21,11 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -34,6 +41,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -44,6 +52,9 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private static final int REQ_INSTALL_ZIP = 4101;
     private static final int KIND_EXTENSION = 0;
     private static final int KIND_SERVICE = 1;
+    private static final int STORE_FILTER_ALL = 0;
+    private static final int STORE_FILTER_EXTENSION = 1;
+    private static final int STORE_FILTER_SERVICE = 2;
 
     private AddonManager mgr;
     private Data data;
@@ -75,6 +86,29 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private TextView subExtensions;
     private TextView subServices;
 
+    private LinearLayout installedHeader;
+    private EditText installedSearch;
+    private ImageView installedSearchClear;
+    private LinearLayout storeHeader;
+    private EditText storeSearch;
+    private ImageView storeSearchClear;
+    private TextView storeTypeAll;
+    private TextView storeTypeExtensions;
+    private TextView storeTypeServices;
+    private LinearLayout storeSourceChip;
+    private TextView storeSourceLabel;
+    private CompactButton storeAddButton;
+    private CompactButton storeInstallButton;
+    private ImageView storeRefreshIcon;
+    private ProgressBar storeRefreshProgress;
+    private String installedQuery = "";
+    private boolean suppressInstalledSearch;
+    private String storeQuery = "";
+    private int storeTypeFilter = STORE_FILTER_ALL;
+    private String storeRepoFilter = "";
+    private boolean suppressStoreSearch;
+    private final Set<String> collapsedRepos = new HashSet<>();
+
     private static final class ServiceInfo {
         boolean running;
         String url = "";
@@ -95,6 +129,28 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             this.label = label;
             this.color = color;
             this.error = error;
+        }
+    }
+
+    private static final class CompactButton {
+        final LinearLayout view;
+        final TextView label;
+
+        CompactButton(LinearLayout view, TextView label) {
+            this.view = view;
+            this.label = label;
+        }
+    }
+
+    private static final class StoreGroup {
+        final Data.AddonRepo repo;
+        final AddonRepo.Index index;
+        final List<AddonRepo.Addon> addons = new ArrayList<>();
+        int total;
+
+        StoreGroup(Data.AddonRepo repo, AddonRepo.Index index) {
+            this.repo = repo;
+            this.index = index;
         }
     }
 
@@ -355,6 +411,12 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         installedSubBar.addView(subServices, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 40)));
         root.addView(installedSubBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
 
+        buildInstalledHeader();
+        root.addView(installedHeader, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        buildStoreHeader();
+        root.addView(storeHeader, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         scrollView = new ScrollView(this);
         scrollView.setFillViewport(false);
         scrollView.setVerticalScrollBarEnabled(false);
@@ -432,7 +494,10 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             tabIndicator.setTranslationX(target);
         }
         installedSubBar.setVisibility(installed ? View.VISIBLE : View.GONE);
+        if (installedHeader != null) installedHeader.setVisibility(installed ? View.VISIBLE : View.GONE);
+        if (storeHeader != null) storeHeader.setVisibility(installed ? View.GONE : View.VISIBLE);
         if (installed) updateSubTabs();
+        else updateStoreHeader();
     }
 
     private void updateSubTabs() {
@@ -456,6 +521,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private void switchTab(int tab) {
         if (tab == currentTab) return;
         scrollPositions[currentTab] = scrollView.getScrollY();
+        hideSoftInput();
         currentTab = tab;
         updateChrome(true);
         renderAndRestoreScroll(scrollPositions[currentTab]);
@@ -481,6 +547,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
                 renderInstalled(AddonManifest.TYPE_SERVICE, Icons.WRENCH, "services", "Services");
             }
         } else {
+            updateStoreHeader();
             renderStore();
         }
     }
@@ -509,16 +576,51 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     // ---- installed tab ------------------------------------------------------------------
 
     private void renderInstalled(String type, int iconId, String lower, String title) {
+        String q = installedQuery == null ? "" : installedQuery.trim().toLowerCase(Locale.ROOT);
         List<Data.Addon> items = new ArrayList<>();
         for (Data.Addon a : mgr.installed()) {
-            if (type.equals(a.type)) items.add(a);
+            if (!type.equals(a.type)) continue;
+            if (!q.isEmpty() && !matchesInstalled(a, q)) continue;
+            items.add(a);
         }
         if (items.isEmpty()) {
-            content.addView(emptyState(iconId, "No " + lower + " installed",
-                    "Browse the Store to install " + lower + ".", "Open Store", () -> switchTab(TAB_STORE)));
+            if (!q.isEmpty()) {
+                content.addView(emptyState(Icons.SEARCH, "No add-ons match",
+                        "Try a different search for installed " + lower + ".",
+                        "Clear search", this::clearInstalledSearch));
+            } else {
+                content.addView(emptyState(iconId, "No " + lower + " installed",
+                        "Browse the Store to install " + lower + ".", "Open Store", () -> switchTab(TAB_STORE)));
+            }
             return;
         }
         for (Data.Addon a : items) content.addView(installedCard(a));
+    }
+
+    private boolean matchesInstalled(Data.Addon a, String q) {
+        StringBuilder hay = new StringBuilder();
+        hay.append(safe(a.name, "")).append(' ')
+                .append(safe(a.id, "")).append(' ')
+                .append(safe(a.version, "")).append(' ')
+                .append(safe(a.type, "")).append(' ')
+                .append(safe(a.permissions, "")).append(' ')
+                .append(descriptionOf(a));
+        return hay.toString().toLowerCase(Locale.ROOT).contains(q);
+    }
+
+    private void clearInstalledSearch() {
+        suppressInstalledSearch = true;
+        if (installedSearch != null) installedSearch.setText("");
+        suppressInstalledSearch = false;
+        installedQuery = "";
+        updateInstalledHeader();
+        renderAndRestoreScroll(0);
+    }
+
+    private void updateInstalledHeader() {
+        if (installedSearchClear != null) {
+            installedSearchClear.setVisibility(installedQuery == null || installedQuery.isEmpty() ? View.GONE : View.VISIBLE);
+        }
     }
 
     private View installedCard(Data.Addon a) {
@@ -707,94 +809,558 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
     // ---- store tab ----------------------------------------------------------------------
 
-    private void renderStore() {
-        content.addView(actionRow(Icons.PLUS, "Add repository",
-                addingRepo ? "Adding repository…" : "GitHub repo or repo.json URL",
-                addingRepo, this::showAddRepoDialog));
-        content.addView(actionRow(Icons.FOLDER, "Install from file",
-                installingFromFile ? "Installing extension…" : "Choose a ZIP extension; installed as restricted",
-                installingFromFile, this::pickExtensionZip));
-        content.addView(actionRow(Icons.RELOAD, "Refresh repositories",
-                refreshing ? "Refreshing repositories…" : "Update cached add-on lists",
-                refreshing, this::doRefresh));
+    private void buildInstalledHeader() {
+        installedHeader = new LinearLayout(this);
+        installedHeader.setOrientation(LinearLayout.VERTICAL);
+        installedHeader.setBackgroundColor(Theme.bg(this));
+        installedHeader.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 2));
+
+        LinearLayout searchBox = new LinearLayout(this);
+        searchBox.setOrientation(LinearLayout.HORIZONTAL);
+        searchBox.setGravity(Gravity.CENTER_VERTICAL);
+        searchBox.setBackground(Ui.roundStroke(Theme.fieldBg(this), Theme.divider(this), Ui.dp(this, 1), Ui.dp(this, 12)));
+        searchBox.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 4), 0);
+
+        ImageView searchIcon = new ImageView(this);
+        searchIcon.setImageDrawable(Icons.get(this, Icons.SEARCH, Theme.hint(this)));
+        searchIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        searchBox.addView(searchIcon, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+
+        installedSearch = new EditText(this);
+        installedSearch.setBackground(null);
+        installedSearch.setHint("Search installed add-ons");
+        installedSearch.setHintTextColor(Theme.hint(this));
+        installedSearch.setTextColor(Theme.text(this));
+        installedSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        installedSearch.setSingleLine(true);
+        installedSearch.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        installedSearch.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        installedSearch.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 4), 0);
+        installedSearch.setContentDescription("Search installed add-ons");
+        searchBox.addView(installedSearch, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
+
+        installedSearchClear = new ImageView(this);
+        installedSearchClear.setImageDrawable(Icons.get(this, Icons.CLOSE, Theme.subText(this)));
+        installedSearchClear.setScaleType(ImageView.ScaleType.CENTER);
+        installedSearchClear.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        installedSearchClear.setContentDescription("Clear search");
+        installedSearchClear.setVisibility(View.GONE);
+        searchBox.addView(installedSearchClear, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+        installedSearchClear.setOnClickListener(v -> {
+            if (installedSearch != null) {
+                installedSearch.setText("");
+                installedSearch.requestFocus();
+            }
+        });
+
+        installedSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (suppressInstalledSearch) return;
+                String q = s == null ? "" : s.toString();
+                if (q.equals(installedQuery)) return;
+                installedQuery = q;
+                updateInstalledHeader();
+                if (currentTab == TAB_INSTALLED && !isFinishing() && !isDestroyed()) {
+                    renderAndRestoreScroll(0);
+                }
+            }
+        });
+
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
+        sbLp.leftMargin = Ui.dp(this, 16);
+        sbLp.rightMargin = Ui.dp(this, 16);
+        installedHeader.addView(searchBox, sbLp);
+        updateInstalledHeader();
+    }
+
+    private void buildStoreHeader() {
+        storeHeader = new LinearLayout(this);
+        storeHeader.setOrientation(LinearLayout.VERTICAL);
+        storeHeader.setBackgroundColor(Theme.bg(this));
+        storeHeader.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+
+        LinearLayout searchBox = new LinearLayout(this);
+        searchBox.setOrientation(LinearLayout.HORIZONTAL);
+        searchBox.setGravity(Gravity.CENTER_VERTICAL);
+        searchBox.setBackground(Ui.roundStroke(Theme.fieldBg(this), Theme.divider(this), Ui.dp(this, 1), Ui.dp(this, 12)));
+        searchBox.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 4), 0);
+
+        ImageView searchIcon = new ImageView(this);
+        searchIcon.setImageDrawable(Icons.get(this, Icons.SEARCH, Theme.hint(this)));
+        searchIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        searchBox.addView(searchIcon, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+
+        storeSearch = new EditText(this);
+        storeSearch.setBackground(null);
+        storeSearch.setHint("Search add-ons");
+        storeSearch.setHintTextColor(Theme.hint(this));
+        storeSearch.setTextColor(Theme.text(this));
+        storeSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        storeSearch.setSingleLine(true);
+        storeSearch.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        storeSearch.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        storeSearch.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 4), 0);
+        storeSearch.setContentDescription("Search add-ons");
+        searchBox.addView(storeSearch, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
+
+        storeSearchClear = new ImageView(this);
+        storeSearchClear.setImageDrawable(Icons.get(this, Icons.CLOSE, Theme.subText(this)));
+        storeSearchClear.setScaleType(ImageView.ScaleType.CENTER);
+        storeSearchClear.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        storeSearchClear.setContentDescription("Clear search");
+        storeSearchClear.setVisibility(View.GONE);
+        searchBox.addView(storeSearchClear, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+        storeSearchClear.setOnClickListener(v -> {
+            if (storeSearch != null) {
+                storeSearch.setText("");
+                storeSearch.requestFocus();
+            }
+        });
+
+        storeSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (suppressStoreSearch) return;
+                String q = s == null ? "" : s.toString();
+                if (q.equals(storeQuery)) return;
+                storeQuery = q;
+                if (storeSearchClear != null) {
+                    storeSearchClear.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+                }
+                if (currentTab == TAB_STORE && !isFinishing() && !isDestroyed()) {
+                    updateStoreHeader();
+                    renderAndRestoreScroll(0);
+                }
+            }
+        });
+
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44));
+        sbLp.leftMargin = Ui.dp(this, 16);
+        sbLp.rightMargin = Ui.dp(this, 16);
+        storeHeader.addView(searchBox, sbLp);
+
+        HorizontalScrollView filterScroll = new HorizontalScrollView(this);
+        filterScroll.setHorizontalScrollBarEnabled(false);
+        filterScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        filters.setGravity(Gravity.CENTER_VERTICAL);
+        filters.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+
+        storeSourceChip = new LinearLayout(this);
+        storeSourceChip.setOrientation(LinearLayout.HORIZONTAL);
+        storeSourceChip.setGravity(Gravity.CENTER_VERTICAL);
+        storeSourceChip.setMinimumHeight(Ui.dp(this, 36));
+        storeSourceChip.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
+        storeSourceLabel = Ui.text(this, "All repositories", 13, Theme.subText(this));
+        storeSourceLabel.setSingleLine(true);
+        storeSourceLabel.setEllipsize(TextUtils.TruncateAt.END);
+        storeSourceLabel.setMaxWidth(Ui.dp(this, 150));
+        storeSourceChip.addView(storeSourceLabel, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ImageView sourceChevron = new ImageView(this);
+        sourceChevron.setImageDrawable(Icons.get(this, Icons.CHEVRON_DOWN, Theme.subText(this)));
+        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(Ui.dp(this, 16), Ui.dp(this, 16));
+        sclp.leftMargin = Ui.dp(this, 2);
+        storeSourceChip.addView(sourceChevron, sclp);
+        storeSourceChip.setOnClickListener(v -> showRepoPicker());
+        filters.addView(storeSourceChip, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 36)));
+
+        View sep = new View(this);
+        sep.setBackgroundColor(Theme.divider(this));
+        LinearLayout.LayoutParams seplp = new LinearLayout.LayoutParams(Ui.dp(this, 1), Ui.dp(this, 18));
+        seplp.leftMargin = Ui.dp(this, 8);
+        seplp.rightMargin = Ui.dp(this, 4);
+        filters.addView(sep, seplp);
+
+        storeTypeAll = typeChip("All", STORE_FILTER_ALL);
+        storeTypeExtensions = typeChip("Extensions", STORE_FILTER_EXTENSION);
+        storeTypeServices = typeChip("Services", STORE_FILTER_SERVICE);
+        addFilterChip(filters, storeTypeAll);
+        addFilterChip(filters, storeTypeExtensions);
+        addFilterChip(filters, storeTypeServices);
+
+        filterScroll.addView(filters, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 40)));
+        LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40));
+        hslp.topMargin = Ui.dp(this, 4);
+        storeHeader.addView(filterScroll, hslp);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        actions.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+
+        storeAddButton = compactButton(Icons.PLUS, "Add repository", this::showAddRepoDialog);
+        storeInstallButton = compactButton(Icons.FOLDER, "Install file", this::pickExtensionZip);
+        actions.addView(storeAddButton.view, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 36)));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 36));
+        ilp.leftMargin = Ui.dp(this, 2);
+        actions.addView(storeInstallButton.view, ilp);
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        FrameLayout refreshBox = new FrameLayout(this);
+        refreshBox.setBackground(Ui.rippleCircle(this, Theme.ripple(this)));
+        refreshBox.setContentDescription("Refresh repositories");
+        storeRefreshIcon = new ImageView(this);
+        storeRefreshIcon.setImageDrawable(Icons.get(this, Icons.RELOAD, Theme.icon(this)));
+        storeRefreshIcon.setScaleType(ImageView.ScaleType.CENTER);
+        refreshBox.addView(storeRefreshIcon, new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        storeRefreshProgress = new ProgressBar(this);
+        storeRefreshProgress.setIndeterminate(true);
+        storeRefreshProgress.setIndeterminateTintList(ColorStateList.valueOf(Theme.accent(this)));
+        storeRefreshProgress.setVisibility(View.GONE);
+        refreshBox.addView(storeRefreshProgress, new FrameLayout.LayoutParams(
+                Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
+        refreshBox.setOnClickListener(v -> doRefresh());
+        actions.addView(refreshBox, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        storeHeader.addView(actions, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40)));
+
+        updateStoreHeader();
+    }
+
+    private TextView typeChip(String label, int filter) {
+        TextView tv = Ui.text(this, label, 13, Theme.subText(this));
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setMinimumHeight(Ui.dp(this, 36));
+        tv.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        tv.setOnClickListener(v -> {
+            if (storeTypeFilter == filter) return;
+            storeTypeFilter = filter;
+            updateStoreHeader();
+            renderAndRestoreScroll(0);
+        });
+        return tv;
+    }
+
+    private void addFilterChip(LinearLayout row, TextView chip) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 36));
+        lp.leftMargin = Ui.dp(this, 4);
+        row.addView(chip, lp);
+    }
+
+    private void styleFilterChip(TextView tv, boolean selected) {
+        tv.setTextColor(selected ? Theme.accent(this) : Theme.subText(this));
+        tv.setTypeface(selected ? MEDIUM : Typeface.DEFAULT);
+        float r = Ui.dp(this, 18);
+        if (selected) {
+            tv.setBackground(Ui.rippleWithContent(
+                    Ui.round(Theme.alpha(Theme.accent(this), 0.12f), r),
+                    Theme.ripple(this), r));
+        } else {
+            tv.setBackground(Ui.rippleRound(this, Theme.ripple(this), r));
+        }
+    }
+
+    private CompactButton compactButton(int iconId, String label, Runnable action) {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.HORIZONTAL);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setMinimumHeight(Ui.dp(this, 36));
+        view.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 12), 0);
+        view.setBackground(Ui.rippleRound(this, Theme.ripple(this), Ui.dp(this, 12)));
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(Icons.get(this, iconId, Theme.accent(this)));
+        view.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 16), Ui.dp(this, 16)));
+        TextView text = Ui.text(this, label, 13, Theme.accent(this));
+        medium(text);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.leftMargin = Ui.dp(this, 6);
+        view.addView(text, tlp);
+        view.setOnClickListener(v -> action.run());
+        view.setContentDescription(label);
+        return new CompactButton(view, text);
+    }
+
+    private void updateStoreHeader() {
+        if (storeHeader == null) return;
+        if (storeSearchClear != null) {
+            storeSearchClear.setVisibility(storeQuery == null || storeQuery.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        styleFilterChip(storeTypeAll, storeTypeFilter == STORE_FILTER_ALL);
+        styleFilterChip(storeTypeExtensions, storeTypeFilter == STORE_FILTER_EXTENSION);
+        styleFilterChip(storeTypeServices, storeTypeFilter == STORE_FILTER_SERVICE);
+
+        String source = "All repositories";
+        boolean scoped = false;
+        if (!storeRepoFilter.isEmpty()) {
+            Data.AddonRepo r = data.addonRepo(storeRepoFilter);
+            if (r == null) {
+                storeRepoFilter = "";
+            } else {
+                AddonRepo.Index idx = mgr.parseIndex(r);
+                source = idx.name == null || idx.name.trim().isEmpty() ? safe(r.name, "Repository") : idx.name.trim();
+                scoped = true;
+            }
+        }
+        storeSourceLabel.setText(source);
+        storeSourceLabel.setTextColor(scoped ? Theme.accent(this) : Theme.subText(this));
+        storeSourceLabel.setTypeface(scoped ? MEDIUM : Typeface.DEFAULT);
+        float r = Ui.dp(this, 18);
+        if (scoped) {
+            storeSourceChip.setBackground(Ui.rippleWithContent(
+                    Ui.round(Theme.alpha(Theme.accent(this), 0.12f), r),
+                    Theme.ripple(this), r));
+        } else {
+            storeSourceChip.setBackground(Ui.rippleRound(this, Theme.ripple(this), r));
+        }
+
+        if (storeAddButton != null) {
+            storeAddButton.label.setText(addingRepo ? "Adding…" : "Add repository");
+            storeAddButton.view.setAlpha(addingRepo ? 0.5f : 1f);
+            storeAddButton.view.setContentDescription(addingRepo ? "Adding repository" : "Add repository");
+        }
+        if (storeInstallButton != null) {
+            storeInstallButton.label.setText(installingFromFile ? "Installing…" : "Install file");
+            storeInstallButton.view.setAlpha(installingFromFile ? 0.5f : 1f);
+            storeInstallButton.view.setContentDescription(installingFromFile ? "Installing extension" : "Install file");
+        }
+        if (storeRefreshIcon != null) {
+            storeRefreshIcon.setAlpha(refreshing ? 0.35f : 1f);
+            storeRefreshProgress.setVisibility(refreshing ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void showRepoPicker() {
         List<Data.AddonRepo> repos = data.addonRepos();
+        List<Dialogs.Row> rows = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        rows.add(new Dialogs.Row(Icons.LIST, "All repositories",
+                repos.size() + (repos.size() == 1 ? " repository" : " repositories"), 0, storeRepoFilter.isEmpty()));
+        actions.add(() -> {
+            storeRepoFilter = "";
+            updateStoreHeader();
+            renderAndRestoreScroll(0);
+        });
+        for (Data.AddonRepo r : repos) {
+            AddonRepo.Index idx = mgr.parseIndex(r);
+            String name = idx.name == null || idx.name.trim().isEmpty() ? safe(r.name, "Add-on repository") : idx.name.trim();
+            int count = idx.addons.size();
+            rows.add(new Dialogs.Row(Icons.FOLDER, name,
+                    count + (count == 1 ? " add-on · " : " add-ons · ") + safe(r.url, ""),
+                    0, r.url.equals(storeRepoFilter)));
+            actions.add(() -> {
+                storeRepoFilter = r.url;
+                updateStoreHeader();
+                renderAndRestoreScroll(0);
+            });
+        }
+        Dialogs.build(this).sheet()
+                .header("Filter by provider", Icons.FOLDER)
+                .title("Repositories")
+                .rows(rows, idx -> {
+                    if (idx >= 0 && idx < actions.size()) content.post(actions.get(idx));
+                })
+                .show();
+    }
+
+    private void clearStoreFilters() {
+        storeTypeFilter = STORE_FILTER_ALL;
+        storeRepoFilter = "";
+        suppressStoreSearch = true;
+        if (storeSearch != null) storeSearch.setText("");
+        suppressStoreSearch = false;
+        storeQuery = "";
+        updateStoreHeader();
+        renderAndRestoreScroll(0);
+    }
+
+    private void hideSoftInput() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null && root != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+            if (storeSearch != null) storeSearch.clearFocus();
+            if (installedSearch != null) installedSearch.clearFocus();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void renderStore() {
+        List<Data.AddonRepo> repos = data.addonRepos();
+        if (!storeRepoFilter.isEmpty()) {
+            boolean found = false;
+            for (Data.AddonRepo r : repos) {
+                if (r.url.equals(storeRepoFilter)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) storeRepoFilter = "";
+        }
+        updateStoreHeader();
         if (repos.isEmpty()) {
             content.addView(emptyState(Icons.FOLDER, "No repositories yet",
-                    "Add a GitHub repository or a direct repo.json link to browse add-ons.", null, null));
+                    "Add a repository or install an extension ZIP from your device to get started.",
+                    "Add repository", this::showAddRepoDialog));
             return;
         }
         Map<String, Data.Addon> installed = new HashMap<>();
         for (Data.Addon a : mgr.installed()) installed.put(a.id, a);
+        String q = storeQuery == null ? "" : storeQuery.trim().toLowerCase(Locale.ROOT);
+        boolean typeFiltering = storeTypeFilter != STORE_FILTER_ALL;
+        boolean filtering = !q.isEmpty() || typeFiltering || !storeRepoFilter.isEmpty();
+        List<StoreGroup> groups = new ArrayList<>();
+        int scopedTotal = 0;
+        int visibleCount = 0;
+        int repoCount = 0;
         for (Data.AddonRepo r : repos) {
+            if (!storeRepoFilter.isEmpty() && !r.url.equals(storeRepoFilter)) continue;
             AddonRepo.Index idx = mgr.parseIndex(r);
-            content.addView(providerHeader(r, idx));
-            if (idx.addons.isEmpty()) {
-                TextView empty = Ui.text(this, "No add-ons in this repository", 13, Theme.subText(this));
-                empty.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 12));
-                content.addView(empty);
+            StoreGroup group = new StoreGroup(r, idx);
+            for (AddonRepo.Addon ad : idx.addons) {
+                if (ad.latest() == null) continue;
+                group.total++;
+                scopedTotal++;
+                if (matchesStoreFilter(ad, idx, q)) {
+                    group.addons.add(ad);
+                    visibleCount++;
+                }
+            }
+            if (!q.isEmpty() || typeFiltering) {
+                if (group.addons.isEmpty()) continue;
+            }
+            groups.add(group);
+            repoCount++;
+        }
+
+        if (visibleCount == 0) {
+            TextView count = Ui.text(this, "0 of " + scopedTotal
+                    + (scopedTotal == 1 ? " add-on" : " add-ons"), 12, Theme.subText(this));
+            count.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), 0);
+            content.addView(count);
+            content.addView(emptyState(Icons.SEARCH, "No add-ons match",
+                    "Try a different search, add-on type or repository filter.",
+                    filtering ? "Clear filters" : null, filtering ? this::clearStoreFilters : null));
+            return;
+        }
+
+        StringBuilder summary = new StringBuilder();
+        if (!q.isEmpty() || typeFiltering) summary.append(visibleCount).append(" of ").append(scopedTotal);
+        else summary.append(scopedTotal);
+        summary.append(scopedTotal == 1 ? " add-on" : " add-ons");
+        if (storeRepoFilter.isEmpty()) {
+            summary.append(" · ").append(repoCount).append(repoCount == 1 ? " repository" : " repositories");
+        }
+        TextView count = Ui.text(this, summary.toString(), 12, Theme.subText(this));
+        count.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
+        content.addView(count);
+
+        for (int gi = 0; gi < groups.size(); gi++) {
+            StoreGroup g = groups.get(gi);
+            if (gi > 0) {
+                View div = Ui.line(this, Theme.divider(this), 1);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1));
+                dlp.leftMargin = Ui.dp(this, 16);
+                dlp.rightMargin = Ui.dp(this, 16);
+                content.addView(div, dlp);
+            }
+            boolean collapsed = collapsedRepos.contains(g.repo.url);
+            content.addView(providerHeader(g.repo, g.index, g.addons.size(), g.total, collapsed));
+            if (collapsed) continue;
+            if (g.index.addons.isEmpty()) {
+                content.addView(storeGroupNote("No add-ons in this repository"));
                 continue;
             }
-            for (AddonRepo.Addon ad : idx.addons) {
-                AddonRepo.Version latest = ad.latest();
-                if (latest == null) continue;
-                content.addView(storeCard(ad, latest, installed.get(ad.id)));
+            if (g.addons.isEmpty()) {
+                content.addView(storeGroupNote("No add-ons match in this repository"));
+                continue;
+            }
+            for (AddonRepo.Addon ad : g.addons) {
+                content.addView(storeCard(ad, ad.latest(), installed.get(ad.id)));
             }
         }
     }
 
-    private View actionRow(int iconId, String title, String sub, boolean busyNow, Runnable action) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(Ui.dp(this, 60));
-        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        row.setBackground(Ui.rippleRect(this, Theme.ripple(this)));
-        ImageView iv = new ImageView(this);
-        iv.setImageDrawable(Icons.get(this, iconId, Theme.icon(this)));
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
-        ilp.rightMargin = Ui.dp(this, 22);
-        row.addView(iv, ilp);
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.text(this, title, 14.5f, Theme.text(this)));
-        TextView sv = Ui.text(this, sub, 12, Theme.subText(this));
-        sv.setPadding(0, Ui.dp(this, 3), 0, 0);
-        sv.setLineSpacing(Ui.dp(this, 2), 1f);
-        texts.addView(sv);
-        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (busyNow) {
-            ProgressBar pb = new ProgressBar(this);
-            pb.setIndeterminate(true);
-            pb.setIndeterminateTintList(ColorStateList.valueOf(Theme.accent(this)));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18));
-            plp.leftMargin = Ui.dp(this, 8);
-            row.addView(pb, plp);
-        } else if (action != null) {
-            row.setOnClickListener(v -> action.run());
+    private boolean matchesStoreFilter(AddonRepo.Addon ad, AddonRepo.Index idx, String q) {
+        if (storeTypeFilter == STORE_FILTER_EXTENSION && !AddonManifest.TYPE_EXTENSION.equals(ad.type)) return false;
+        if (storeTypeFilter == STORE_FILTER_SERVICE && !AddonManifest.TYPE_SERVICE.equals(ad.type)) return false;
+        if (q == null || q.isEmpty()) return true;
+        AddonRepo.Version latest = ad.latest();
+        StringBuilder hay = new StringBuilder();
+        hay.append(safe(ad.name, "")).append(' ')
+                .append(ad.id).append(' ')
+                .append(safe(ad.type, "")).append(' ')
+                .append(safe(ad.description, "")).append(' ')
+                .append(safe(ad.icon, "")).append(' ')
+                .append(safe(idx.name, ""));
+        for (String p : ad.permissions) hay.append(' ').append(p);
+        if (latest != null) {
+            hay.append(' ').append(safe(latest.version, ""));
+            for (String p : latest.permissions) hay.append(' ').append(p);
         }
-        return row;
+        return hay.toString().toLowerCase(Locale.ROOT).contains(q);
     }
 
-    private View providerHeader(Data.AddonRepo r, AddonRepo.Index idx) {
-        String name = idx.name == null || idx.name.trim().isEmpty() ? safe(r.name, "Add-on repository") : idx.name;
+    private TextView storeGroupNote(String text) {
+        TextView empty = Ui.text(this, text, 13, Theme.subText(this));
+        empty.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 12));
+        return empty;
+    }
+
+    private View providerHeader(Data.AddonRepo r, AddonRepo.Index idx, int matchingCount, int totalCount, boolean collapsed) {
+        String name = idx.name == null || idx.name.trim().isEmpty() ? safe(r.name, "Add-on repository") : idx.name.trim();
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 4));
+        head.setMinimumHeight(Ui.dp(this, 52));
+        head.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+        head.setBackground(Ui.rippleRect(this, Theme.ripple(this)));
+        head.setContentDescription((collapsed ? "Expand " : "Collapse ") + name);
+
+        ImageView chevron = new ImageView(this);
+        chevron.setImageDrawable(Icons.get(this,
+                collapsed ? Icons.CHEVRON_RIGHT : Icons.CHEVRON_DOWN, Theme.subText(this)));
+        chevron.setScaleType(ImageView.ScaleType.CENTER);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
+        clp.rightMargin = Ui.dp(this, 8);
+        head.addView(chevron, clp);
+
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        TextView tv = Ui.text(this, name, 14, Theme.text(this));
+        TextView tv = Ui.text(this, name, 14.5f, Theme.text(this));
         medium(tv);
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(tv);
-        int count = idx.addons.size();
-        TextView sub = Ui.text(this, count + (count == 1 ? " add-on · " : " add-ons · ") + safe(r.url, ""), 12, Theme.subText(this));
+        String countText = matchingCount < totalCount
+                ? matchingCount + " of " + totalCount
+                : String.valueOf(totalCount);
+        countText += totalCount == 1 ? " add-on" : " add-ons";
+        TextView sub = Ui.text(this, countText + " · " + safe(r.url, ""), 12, Theme.subText(this));
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         sub.setPadding(0, Ui.dp(this, 2), 0, 0);
         texts.addView(sub);
         head.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         ImageView remove = new ImageView(this);
         remove.setImageDrawable(Icons.get(this, Icons.TRASH, Theme.subText(this)));
         remove.setScaleType(ImageView.ScaleType.CENTER);
@@ -804,6 +1370,12 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
         rlp.leftMargin = Ui.dp(this, 4);
         head.addView(remove, rlp);
+
+        head.setOnClickListener(v -> {
+            if (collapsedRepos.contains(r.url)) collapsedRepos.remove(r.url);
+            else collapsedRepos.add(r.url);
+            renderPreservingScroll();
+        });
         return head;
     }
 
@@ -1022,7 +1594,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         }
         currentTab = TAB_STORE;
         updateChrome(false);
-        renderAndRestoreScroll(0);
+        clearStoreFilters();
         if (data.addonRepo(repo) != null) {
             Ui.toast(this, "Repository already added");
             return;
@@ -1053,7 +1625,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         busy.add(id);
         currentTab = TAB_STORE;
         updateChrome(false);
-        renderAndRestoreScroll(0);
+        clearStoreFilters();
         final Dialogs.D loading = Dialogs.build(this)
                 .title("Install add-on")
                 .message("Fetching add-on from repository…")

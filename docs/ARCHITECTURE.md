@@ -113,16 +113,19 @@ manifest style; see `ADDONS.md` for the full developer guide.
   `getPageScripts` with `page.scripts`.
 - **Store/UI**: `AddonsActivity` is a native screen opened from Settings -> Add-ons or
   `jump://addons` (the browser internal page was removed). It has Installed and Store tabs:
-  Installed separates Extensions and Services in a segmented list with enable switches,
-  restricted flags (with an Unrestrict confirmation), status lines and detail bottom sheets;
-  Store groups add-ons by repository/provider and offers install/update actions. Store also
-  has **Install from file** for extension ZIPs picked through the system document picker
-  (installed as restricted/disabled) and handles `jump://addons/install?repo=...&id=...`
-  by resolving the repository transiently, confirming permissions and installing without
-  adding the repository. Repository deep links (`jump://addons/repo?url=...`) open the Store
-  and prompt to add the repository after confirmation. Install/update opens a confirmation listing requested
-  permissions with descriptions. Add repository / Remove repository / Refresh use native
-  `Dialogs.build` inputs/confirmations and `AddonManager`. The activity rebuilds through
+  Installed separates Extensions and Services in a segmented list with a persistent search
+  field, enable switches, restricted flags (with an Unrestrict confirmation), status lines
+  and detail bottom sheets. Store has a persistent header with add-on search, type filter
+  chips, a repository picker sheet, and compact Add repository / Install file / Refresh
+  controls; add-ons are grouped in collapsible provider sections with result counts and a
+  remove action per repository. Store has **Install from file** for extension ZIPs picked
+  through the system document picker (installed as restricted/disabled) and handles
+  `jump://addons/install?repo=...&id=...` by resolving the repository transiently,
+  confirming permissions and installing without adding the repository. Repository deep
+  links (`jump://addons/repo?url=...`) open the Store and prompt to add the repository
+  after confirmation. Install/update opens a confirmation listing requested permissions
+  with descriptions. Add repository / Remove repository / Refresh use native `Dialogs.build`
+  inputs/confirmations and `AddonManager`. The activity rebuilds through
   `AddonManager.Listener` when state changes. Store cards tolerate pending or freshly
   installed service records whose manifest is not bound/persisted yet (falling back to the
   repository/default icon) and stale install callbacks do not render into a closing screen,

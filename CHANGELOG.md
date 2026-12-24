@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.4] — 2026-12-24
+
+### Changed
+- Reorganized the Add-ons screen for large catalogs. Store now has a persistent compact
+  toolbar with add-on search, All/Extensions/Services filter chips, a repository picker
+  sheet, and compact Add repository / Install file / Refresh controls. Provider groups are
+  collapsible with result counts and keep a per-repository remove action. Installed also
+  gains search for finding extensions and services quickly.
+
 ## [0.18.3] — 2026-12-24
 
 ### Changed

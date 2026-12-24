@@ -1215,6 +1215,7 @@ Entry points:
 
 ### Installed
 
+- Persistent search field across installed extensions/services.
 - Segmented **Extensions** / **Services** filter.
 - Each row: icon, name, `v<version> · Extension|Service`, description, status, switch.
 - Add-ons present on the device without a repository install are discovered on reconcile
@@ -1232,6 +1233,9 @@ Entry points:
 
 ### Store
 
+- Persistent compact toolbar: search field, **All / Extensions / Services** filter chips,
+  a **repository picker** sheet (all repositories or one provider), and compact
+  **Add repository** / **Install file** / **Refresh repositories** actions.
 - **Add repository** dialog: GitHub repo URL or a direct `repo.json` URL.
 - **Install from file** opens the system document picker for an extension ZIP; the archive
   is validated normally and installed as restricted/disabled until the user chooses
@@ -1242,7 +1246,8 @@ Entry points:
 - **Repository links**: `jump://addons/repo?url=<repo.json URL>` (or
   `jump://addons?repo=<URL>`) opens the Store and asks before adding the repository.
 - **Refresh repositories** re-fetches all indexes; failures keep their cached URL.
-- Add-ons are grouped by repository/provider with a remove button per repository.
+- Add-ons are grouped in collapsible repository/provider sections with matching/total
+  counts, a result summary, and a remove button per repository.
 - Each row shows icon, name, version/type, description, and Install/Update/Installed.
 - Detail sheet: description, repository name, version, permission descriptions, size,
   changelog, install/update, manage, copy source link, remove repository.

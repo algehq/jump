@@ -226,9 +226,11 @@ separately because R8 can break reflection/bridge paths.
   Store cards for pending or freshly installed service add-ons without a bound manifest
   still render with the repository/default icon, so the provider list stays intact on
   install/resume. It has Installed and Store tabs; Installed splits Extensions and Services
-  with accent text filters, switches/status lines and detail sheets; Store groups add-ons
-  by repository/provider and supports add/remove/refresh repository plus
-  install/update/uninstall; detail sheets copy service endpoint/token. Adding a `repo.json`
+  with accent text filters, a search field, switches/status lines and detail sheets; Store
+  has a persistent compact toolbar (search, All/Extensions/Services filter chips, repository
+  picker, Add repository, Install file, Refresh), collapsible provider groups with counts
+  and per-repository remove, and supports install/update/uninstall; detail sheets copy
+  service endpoint/token. Adding a `repo.json`
   repository lists add-ons. Service add-ons already present on the device (leftover packages
   or separate installs) and leftover extension folders are discovered and flagged
   **Restricted** (disabled, not bound/injected/authorized); the user must explicitly
