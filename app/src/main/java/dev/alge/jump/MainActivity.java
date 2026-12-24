@@ -29,6 +29,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -101,7 +102,6 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     public TabPanel tabPanel;
     public SearchOverlay searchOverlay;
     View tabPanelSpacer;
-    private View splashView;
     private boolean tabsInitialized;
     private PopupWindow titlePopup;
     private int actionMode = -1;
@@ -227,12 +227,26 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             initializeTabs(savedInstanceState, false);
         }
         applyTheme();
-        if (fullscreen) hideSystemBars();
         if (fresh) {
-            // The branded splash is the first frame; once it is revealed, heavy initial
-            // tab/WebView setup runs behind it while the splash stays on screen.
-            splashView = Splash.show(this, root, this::finishFreshLaunch);
+            // No splash: draw the browser chrome immediately, then create/restore the first
+            // tab right after the first frame so WebView startup does not hold the window.
+            root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    if (root.getViewTreeObserver().isAlive()) {
+                        root.getViewTreeObserver().removeOnPreDrawListener(this);
+                    }
+                    root.post(() -> {
+                        if (destroyed || tabsInitialized) return;
+                        initializeTabs(null, true);
+                        applyTheme();
+                        updateChrome();
+                    });
+                    return true;
+                }
+            });
         }
+        if (fullscreen) hideSystemBars();
         lastAppliedNight = Theme.isNight(this) ? 1 : 0;
         Downloader.get(this).resumePolling();
         getWindow().getDecorView().post(() -> applyInsets(getWindow().getDecorView().getRootWindowInsets()));
@@ -258,13 +272,6 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             }
         }
         tabsInitialized = true;
-    }
-
-    private void finishFreshLaunch() {
-        if (destroyed) return;
-        initializeTabs(null, true);
-        applyTheme();
-        updateChrome();
     }
 
     @Override
@@ -380,11 +387,6 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
         flushBlockedNow();
         destroyed = true;
         saveSession();
-        if (splashView != null) {
-            splashView.animate().cancel();
-            if (root != null && splashView.getParent() == root) root.removeView(splashView);
-            splashView = null;
-        }
         if (titlePopup != null) {
             try {
                 titlePopup.dismiss();

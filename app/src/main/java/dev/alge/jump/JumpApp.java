@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /** Application entry point: runtime secrets, directories, WebView data policies. */
 public class JumpApp extends Application {
-    public static final String VERSION = "0.18.2";
+    public static final String VERSION = "0.18.3";
     private static String sSecret;
 
     public static synchronized String bridgeSecret(Context c) {
@@ -38,8 +38,8 @@ public class JumpApp extends Application {
         File saved = new File(getFilesDir(), "saved");
         if (!saved.exists()) saved.mkdirs();
         // Start the filter list a little before the first request needs it. WebView
-        // provider initialization is deferred to BrowserTab.createWebView behind the
-        // launch splash instead of blocking the first frame here.
+        // provider initialization is deferred to BrowserTab.createWebView instead of
+        // blocking application startup here.
         AdBlock.get(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override

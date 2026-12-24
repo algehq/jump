@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.18.3] — 2026-12-24
+
+### Changed
+- Removed the branded in-app launch splash and the system launch preview/splash window.
+  Jump Browser now opens directly to the browser with no Jump mark, title, credit, system
+  launcher icon, or delayed tab setup on cold start.
+
 ## [0.18.2] — 2026-12-24
 
 ### Added
