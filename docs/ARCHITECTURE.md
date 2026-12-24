@@ -49,7 +49,7 @@ library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-on
 | `Engines` / `Urls` / `Ua` | Search engine templates/suggestions, search-query extraction from result URLs (including image/vertical pages), URL normalization/display, user-agent presets |
 | `Theme` | Palette tokens for day/night, accent colours, derived colours |
 | `Ui` | View/drawing helpers, edge-to-edge, system bar icons, dp/sp conversions, ripples; `Ui.toast`/`toastLong` delegate to `JumpToast` |
-| `Splash` | Branded cold-launch overlay: Jump mark, "From Alge.dev" subtitle, short hold then fade-out |
+| `Splash` | Branded cold-launch overlay: Jump mark, "Jump Browser" title, "From Alge.dev" credit (Alge.dev in subset Fraunces Semibold), short hold then fade-out |
 | `JumpToast` | In-app toast overlay: rounded pill added to the activity content root above the bottom chrome, 180ms fade/rise, 1600/3500ms lifetime, IME-aware bottom margin, single active toast |
 | `AddonManifest` | Parses/validates extension/service add-on manifests and match patterns |
 | `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
@@ -129,9 +129,11 @@ The manifest gives `MainActivity` the `Theme.Jump.Launch` alias (light in `value
 in `values-night`) so the pre-draw starting window and Android 12+ system splash match the
 system palette; the platform splash icon is a transparent shape so no default system icon
 is drawn before the branded splash. On a fresh launch (`savedInstanceState == null`)
-`Splash.show()` adds a full-screen overlay above the browser with the launcher mark, `Jump`
-title and a semibold accent-coloured `From Alge.dev` line, and initial tab/WebView setup is
-deferred until after the first frame so the overlay is the first visible content. It takes
+`Splash.show()` adds a full-screen overlay above the browser with the launcher mark, a
+regular `Jump Browser` title, and a `From Alge.dev` credit where only `Alge.dev` uses the
+accent colour and a subset (6.3 KB) of Fraunces Semibold (`res/font/fraunces_semibold.ttf`,
+OFL in `assets/licenses/Fraunces-OFL.txt`), and initial tab/WebView setup is deferred until
+after the first frame so the overlay is the first visible content. It takes
 over the Android 12+ system splash exit so its minimum visibility starts once the system
 splash is gone, keeps the overlay for at least 1000 ms and fades it out over 180 ms (or
 removes it immediately when animators are disabled). The browser loads underneath;

@@ -6,7 +6,7 @@
     <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
     <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
     <img alt="APK under 700 KB" src="https://img.shields.io/badge/APK-%3C%20700%20KB-E63B12?style=flat-square">
-    <img alt="Version 0.15.2" src="https://img.shields.io/badge/version-0.15.2-111214?style=flat-square">
+    <img alt="Version 0.16.0" src="https://img.shields.io/badge/version-0.16.0-111214?style=flat-square">
     <img alt="CI" src="https://github.com/algehq/jump/actions/workflows/ci.yml/badge.svg?branch=master">
     <img alt="Release" src="https://github.com/algehq/jump/actions/workflows/release.yml/badge.svg">
   </p>
@@ -116,8 +116,8 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 
 ### Interface
 
-- Fast branded startup splash with the Jump mark and "From Alge.dev" that fades into
-  the browser on fresh launches.
+- Fast branded startup splash with the Jump mark, "Jump Browser" title and "From Alge.dev"
+  credit that fades into the browser on fresh launches.
 - Day and night palettes with a restrained logo-derived orange accent (`#C43E18` light,
   `#E06B47` dark) applied to controls and selection only.
 - Original vector icon set drawn on a 96-unit grid.
@@ -132,7 +132,7 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
 | | |
 |---|---|
 | Package | `dev.alge.jump` |
-| Version | `0.15.2` — see [CHANGELOG.md](CHANGELOG.md) |
+| Version | `0.16.0` — see [CHANGELOG.md](CHANGELOG.md) |
 | License | [GNU GPL v3.0 or later](LICENSE) |
 | SDK | minSdk 26, targetSdk 36 |
 | Language | Java 17 |

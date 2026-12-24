@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.16.0] — 2026-12-24
+
+### Changed
+- The splash screen now shows the app name as "Jump Browser" in a regular system font,
+  with "From " in muted regular text and "Alge.dev" in the theme accent using Fraunces
+  Semibold (subset embedded as a ~6 KB font resource; OFL notice included).
+
 ## [0.15.2] — 2026-12-24
 
 ### Changed
