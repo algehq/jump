@@ -1040,7 +1040,7 @@ public final class Features {
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newUri(a.getContentResolver(), "image", uri));
             }
-            Ui.toast(a, "Image copied successfully");
+            if (!Ui.systemConfirmsCopy()) Ui.toast(a, "Image copied successfully");
         } catch (Throwable t) {
             Ui.toast(a, "Operation failed");
         }
@@ -1090,9 +1090,7 @@ public final class Features {
                         Ui.toast(a, "No link available");
                         return;
                     }
-                    ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("link", target.url));
-                    Ui.toast(a, "Link copied");
+                    Ui.copy(a, "link", target.url, "Link copied");
                     return;
                 }
                 case "share-download": {

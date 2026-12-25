@@ -112,6 +112,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
     private static final class ServiceInfo {
         boolean running;
         String url = "";
+        String lanUrl = "";
         String token = "";
         String error = "";
     }
@@ -724,6 +725,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         detail.append("Status: ").append(status.label).append('\n');
         if (service && si.running) {
             if (!si.url.isEmpty()) detail.append("Endpoint: ").append(si.url).append('\n');
+            if (!si.lanUrl.isEmpty()) detail.append("Network endpoint: ").append(si.lanUrl).append('\n');
             if (!si.token.isEmpty()) detail.append("Token: ").append(si.token).append('\n');
         }
         if (service && si.error != null && !si.error.isEmpty()) {
@@ -740,6 +742,10 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             if (!si.url.isEmpty()) {
                 addRow(rows, actions, Icons.COPY, "Copy endpoint", si.url, 0,
                         () -> copy("Endpoint", si.url));
+            }
+            if (!si.lanUrl.isEmpty()) {
+                addRow(rows, actions, Icons.COPY, "Copy network endpoint", si.lanUrl, 0,
+                        () -> copy("Network endpoint", si.lanUrl));
             }
             if (!si.token.isEmpty()) {
                 addRow(rows, actions, Icons.COPY, "Copy token", null, 0,
@@ -1839,6 +1845,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             JSONObject so = new JSONObject(state == null || state.isEmpty() ? "{}" : state);
             si.running = so.optBoolean("running", false);
             si.url = so.optString("url", "");
+            si.lanUrl = so.optString("lanUrl", "");
             si.token = so.optString("token", "");
             if (err == null || err.isEmpty()) err = so.optString("error", "");
         } catch (Throwable ignored) {
@@ -1934,8 +1941,6 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             Ui.toast(this, "Not available");
             return;
         }
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText(label, value));
-        Ui.toast(this, "Copied");
+        Ui.copy(this, label, value, "Copied");
     }
 }

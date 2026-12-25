@@ -365,8 +365,6 @@ public final class SiteSheets {
     }
 
     private static void copy(MainActivity a, String text, String toast) {
-        ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("text", text));
-        Ui.toast(a, toast);
+        Ui.copy(a, "text", text, toast);
     }
 }

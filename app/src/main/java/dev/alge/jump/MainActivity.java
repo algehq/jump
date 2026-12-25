@@ -775,13 +775,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     private void copyText(String text) {
-        if (text == null) text = "";
-        try {
-            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("text", text));
-        } catch (Throwable ignored) {
-        }
-        Ui.toast(this, "Copied");
+        Ui.copy(this, "text", text == null ? "" : text, "Copied");
     }
 
     private void showSearchEnginePicker() {

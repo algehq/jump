@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /** Application entry point: runtime secrets, directories, WebView data policies. */
 public class JumpApp extends Application {
-    public static final String VERSION = "0.20.0";
+    public static final String VERSION = "0.20.1";
     private static String sSecret;
 
     public static synchronized String bridgeSecret(Context c) {

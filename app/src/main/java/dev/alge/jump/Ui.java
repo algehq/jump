@@ -1,6 +1,8 @@
 package dev.alge.jump;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -159,6 +161,32 @@ public final class Ui {
 
     public static void toast(Context c, String s) {
         JumpToast.show(c, s, 1600L);
+    }
+
+    /** True when the platform itself draws a "Copied" confirmation for clipboard writes. */
+    public static boolean systemConfirmsCopy() {
+        return Build.VERSION.SDK_INT >= 33;
+    }
+
+    /**
+     * Writes the clipboard. Android 13 and newer already show their own clipboard
+     * confirmation, so the in-app toast is only used on older releases instead of being
+     * displayed on top of the system one.
+     */
+    public static boolean copy(Context c, String label, CharSequence text, String toast) {
+        boolean ok = false;
+        try {
+            ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText(label, text));
+                ok = true;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (ok && toast != null && !toast.isEmpty() && !systemConfirmsCopy()) {
+            JumpToast.show(c, toast, 1600L);
+        }
+        return ok;
     }
 
     public static void toastLong(Context c, String s) {

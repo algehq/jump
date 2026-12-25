@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.20.1] — 2026-12-25
+
+### Fixed
+- Clipboard actions on Android 13 and newer no longer show Jump's toast on top of the
+  system's own "Copied" confirmation. Jump's in-app toast still confirms copies on older
+  Android releases.
+- The Add-ons detail sheet shows the MCP server's network endpoint (the address reachable
+  from the device's local network) alongside the localhost endpoint, with a copy action.
+
 ## [0.20.0] — 2026-12-25
 
 ### Added

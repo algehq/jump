@@ -1183,12 +1183,7 @@ public class SettingsActivity extends ComponentActivity implements AddonManager.
     }
 
     private void copyPassword(String password) {
-        try {
-            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("password", password == null ? "" : password));
-            toast("Copied");
-        } catch (Throwable ignored) {
-        }
+        Ui.copy(this, "password", password == null ? "" : password, "Copied");
     }
 
     private LinearLayout buildPasswordSites() {

@@ -972,7 +972,9 @@ thread with a **20 s** timeout. `get_page` caps text at 120,000 characters and H
 Jump's own `JumpToast` capsule (dark rounded pill, icon, 180ms in/out) inside the browser
 window. Use it when Jump is on screen; a native add-on screen that covers Jump should draw
 the same capsule itself (the MCP add-on's `AddonToast` is the reference implementation)
-instead of using the platform `Toast`.
+instead of using the platform `Toast`. Do not toast after a clipboard write on Android 13 or
+newer: the platform shows its own "Copied" confirmation and a second toast duplicates it
+(the host's `Ui.copy` follows this rule).
 
 Automation commands require `browser.automation` instead of `browser.control`. A visible
 session drives the real Jump tab on screen; a background session keeps the same tab alive
@@ -1578,21 +1580,25 @@ implemented by this add-on, not by the Jump host.
 - Service add-on with a native `McpActivity` (`settings_entry: "MCP Server"`,
   `settings_sub: "Browser automation"`, `ui_activity: ".McpActivity"`,
   `permissions: ["browser.control", "browser.automation"]`).
-- `McpAddonService` binds `BrowserControlService` and starts a localhost-only Streamable HTTP
-  MCP server on `127.0.0.1`, path `POST /mcp`, with `Authorization: Bearer <token>`.
+- `McpAddonService` binds `BrowserControlService` and starts a Streamable HTTP MCP server on
+  every interface, path `POST /mcp`, with `Authorization: Bearer <token>`. It is reachable on
+  `127.0.0.1` and on the device's LAN address, and reports both `url` and `lanUrl`.
 - Implements MCP `initialize`, `tools/list`, `tools/call` with browser tools, including
   `browser_start_automation` / `browser_stop_automation` / `browser_automation_status` and
   `browser_toast` (Jump's in-app toast while the browser is visible).
 - The native screen follows Jump's own layout (56dp header, flat rows and dividers, accent
-  text buttons). It controls the server, copies the endpoint and bearer token, selects
-  **Visible in Jump** or **Background**, starts/stops sessions, and shows recent tool calls.
+  text buttons). It controls the server, shows and copies the localhost and network
+  endpoints (plus the bearer token), selects **Visible in Jump** or **Background**,
+  starts/stops sessions, and shows recent tool calls.
   Its own toasts use the same Jump capsule (see `AddonToast`); actions that are not
   available are really disabled, not just dimmed.
 - Background mode runs the add-on as a foreground service with an ongoing notification and a
   partial wake lock; the host keeps the same real Jump tab alive. Some OEMs (TECNO, Infinix,
   itel) freeze background apps anyway and require Auto-start/Recents-lock exemptions.
-- `getState()` reports `running`, the endpoint `url`, the bearer `token`, the selected mode
-  and the recent activity log, which the Add-ons detail sheet displays with copy actions.
+- `getState()` reports `running`, the endpoints `url` and `lanUrl`, the bearer `token`, the
+  selected mode and the recent activity log, which the Add-ons detail sheet displays with
+  copy actions. Because the server answers on the local network, keep the bearer token
+  secret and stop the server when it is not needed.
 - Manifest declares `browser.control` + `browser.automation` and includes the `<queries>`
   entries needed to bind Jump's service on Android 11+.
 
