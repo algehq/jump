@@ -111,9 +111,6 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
 
     private static final class ServiceInfo {
         boolean running;
-        String url = "";
-        String lanUrl = "";
-        String token = "";
         String error = "";
     }
 
@@ -723,11 +720,6 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         }
         detail.append("Permissions:\n").append(permissionsDetail(AddonManager.permissionsOf(a.permissions))).append('\n');
         detail.append("Status: ").append(status.label).append('\n');
-        if (service && si.running) {
-            if (!si.url.isEmpty()) detail.append("Endpoint: ").append(si.url).append('\n');
-            if (!si.lanUrl.isEmpty()) detail.append("Network endpoint: ").append(si.lanUrl).append('\n');
-            if (!si.token.isEmpty()) detail.append("Token: ").append(si.token).append('\n');
-        }
         if (service && si.error != null && !si.error.isEmpty()) {
             detail.append("Error: ").append(si.error).append('\n');
         }
@@ -737,20 +729,6 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         AddonManifest am = service ? AddonManager.parseManifest(a) : null;
         if (service && a.installed && a.enabled && am != null && !am.settingsEntry.isEmpty()) {
             addRow(rows, actions, Icons.EXTERNAL, "Open add-on", "Open its native UI", 0, () -> openServiceUi(a));
-        }
-        if (service && si.running) {
-            if (!si.url.isEmpty()) {
-                addRow(rows, actions, Icons.COPY, "Copy endpoint", si.url, 0,
-                        () -> copy("Endpoint", si.url));
-            }
-            if (!si.lanUrl.isEmpty()) {
-                addRow(rows, actions, Icons.COPY, "Copy network endpoint", si.lanUrl, 0,
-                        () -> copy("Network endpoint", si.lanUrl));
-            }
-            if (!si.token.isEmpty()) {
-                addRow(rows, actions, Icons.COPY, "Copy token", null, 0,
-                        () -> copy("Token", si.token));
-            }
         }
         if (service && !a.installed) {
             addRow(rows, actions, Icons.RELOAD, "Check installation", "Finish installing in Android, then check again", 0, () -> {
@@ -1844,9 +1822,6 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         try {
             JSONObject so = new JSONObject(state == null || state.isEmpty() ? "{}" : state);
             si.running = so.optBoolean("running", false);
-            si.url = so.optString("url", "");
-            si.lanUrl = so.optString("lanUrl", "");
-            si.token = so.optString("token", "");
             if (err == null || err.isEmpty()) err = so.optString("error", "");
         } catch (Throwable ignored) {
         }
@@ -1867,14 +1842,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
         if (si != null && si.error != null && !si.error.isEmpty() && !si.running) {
             return new Status("Error: " + si.error, Theme.red(), true);
         }
-        if (si != null && si.running) {
-            String label = "Running";
-            if (!si.url.isEmpty()) {
-                String host = Uri.parse(si.url).getAuthority();
-                if (host != null && !host.isEmpty()) label += " · " + host;
-            }
-            return new Status(label, Theme.subText(this));
-        }
+        if (si != null && si.running) return new Status("Running", Theme.subText(this));
         return new Status("Starting…", Theme.subText(this));
     }
 

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.20.2] — 2026-12-25
+
+### Changed
+- The Add-ons detail sheet no longer repeats service endpoints and tokens or adds copy
+  buttons for them; service add-ons with a native screen show that information there. The
+  installed list status is simply "Running" again.
+
 ## [0.20.1] — 2026-12-25
 
 ### Fixed

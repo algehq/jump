@@ -1596,9 +1596,11 @@ implemented by this add-on, not by the Jump host.
   partial wake lock; the host keeps the same real Jump tab alive. Some OEMs (TECNO, Infinix,
   itel) freeze background apps anyway and require Auto-start/Recents-lock exemptions.
 - `getState()` reports `running`, the endpoints `url` and `lanUrl`, the bearer `token`, the
-  selected mode and the recent activity log, which the Add-ons detail sheet displays with
-  copy actions. Because the server answers on the local network, keep the bearer token
-  secret and stop the server when it is not needed.
+  selected mode and the recent activity log. The Add-ons detail sheet only shows the
+  status, permissions and the "Open add-on" action; endpoints and the token are shown and
+  copied in the native screen, so they are not repeated there. Because the server answers
+  on the local network, keep the bearer token secret and stop the server when it is not
+  needed.
 - Manifest declares `browser.control` + `browser.automation` and includes the `<queries>`
   entries needed to bind Jump's service on Android 11+.
 

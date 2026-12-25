@@ -275,9 +275,10 @@ separately because R8 can break reflection/bridge paths.
   and disabling a script stops injection on reload.
 - MCP add-on (`services/mcp-server` in `algehq/jump-addons`) installs through the
   store/Android installer, has a native control screen (Settings → MCP Server / Open
-  add-on) with the endpoint, bearer token, Visible/Background mode, session buttons and
-  recent activity, rejects unauthenticated requests, and supports
-  MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling stops it.
+  add-on) with the localhost and network endpoints, bearer token, Visible/Background mode,
+  session buttons and recent activity (the Add-ons detail sheet stays a plain status
+  sheet), rejects unauthenticated requests, and supports MCP
+  initialize/tools/list/tools/call with browser tools; disabling/uninstalling stops it.
   Its **Start session** uses `browser.automation`: visible mode focuses the real Jump tab,
   background mode starts the add-on foreground service/notification and keeps the same tab
   alive. Authorized service add-ons can use the expanded browser-control commands
