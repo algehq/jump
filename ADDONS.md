@@ -128,7 +128,7 @@ background page and no web UI.
 | Language | JavaScript/CSS | Java/Kotlin + Android APIs |
 | UI | None (no web UI, no options page) | Optional native Activity |
 | Host access | `jumpAddon` bridge (token + permissions) | AIDL service + `BrowserControlService` |
-| Permissions | `storage`, `ui`, `clipboard`, `tabs`, `browser.control`, `settings`, `network` | `page.scripts`, `browser.control` |
+| Permissions | `storage`, `ui`, `clipboard`, `tabs`, `browser.control`, `settings`, `network` | `page.scripts`, `browser.control`, `browser.automation` |
 | Update trust | SHA-256 from the repository | SHA-256 + pinned APK signer |
 | Best for | Page tweaks, readers, site enhancements, DOM automation | VPN/proxy, servers, OS integration, native managers |
 
@@ -519,6 +519,7 @@ in the reference extension for the permission-free version.
 | `clipboard` | `clipboard.read/write` | Bridge rejects the call without it. |
 | `tabs` | `tabs.*` | Bridge rejects the call without it. |
 | `browser.control` | `browser.*` | Bridge rejects the call without it; the browser engine re-checks that Jump is open. |
+| `browser.automation` | `automation_*` commands | Stricter gate for starting and stopping automation sessions. |
 | `settings` | `prefs.*` | Bridge rejects the call without it; session keys stay blocked. |
 | `network` | `http.request` | Bridge rejects the call without it. |
 
@@ -728,7 +729,7 @@ The service must be exported and listen for exactly the action
 | `version`, `versionCode` | no | Keep equal to the APK and repository values. |
 | `apiVersion` | no | Declare the API you target; the install gate uses the repository entry. |
 | `minJumpVersion` | no | Compatibility metadata. |
-| `permissions` | no | `page.scripts`, `browser.control` (host capabilities). |
+| `permissions` | no | `page.scripts`, `browser.control`, `browser.automation` (host capabilities). |
 | `description` | no | Store/detail text. |
 | `settings_entry` | no | Adds a Settings home row with this label and enables **Open add-on** in the detail sheet. |
 | `settings_sub` | no | Subtitle under the Settings row. |
@@ -958,10 +959,19 @@ Commands (all are JSON objects with a `cmd` field):
 | `open_settings` | `page?` | — |
 | `open_addons` | — | — |
 | `open_internal` | `url` (must start with `jump://`) | `url` |
+| `automation_start` | `mode` (`visible` or `background`), `url?` | `active`, `mode`, `index`, `url`, `title` |
+| `automation_stop` | — | `active` |
+| `automation_status` | — | `active`, `mode`, `index`, `url`, `title` |
 
 Every result is `{"ok":true,...}` or `{"ok":false,"error":"…"}`. Commands run on the main
 thread with a **20 s** timeout. `get_page` caps text at 120,000 characters and HTML at
 200,000. URLs without a scheme are prefixed with `https://`; `about:` and `jump://` are kept.
+
+Automation commands require `browser.automation` instead of `browser.control`. A visible
+session drives the real Jump tab on screen; a background session keeps the same tab alive
+while Jump is not visible. While a session is active the host stops pausing background tabs,
+so timers and page work continue. Starting a session does not create a separate WebView or
+profile.
 
 `browser.control` is the only host IPC a service add-on gets. It is not a general-purpose
 command bus; add your own AIDL/service if you need something else.
@@ -1270,6 +1280,7 @@ used in the detail sheets:
 | `clipboard` | Read and write the clipboard |
 | `tabs` | List, open, close and switch tabs |
 | `browser.control` | Read and control browser tabs and pages |
+| `browser.automation` | Run visible or background automation sessions |
 | `settings` | Read and change browser preferences |
 | `network` | Make network requests |
 | `page.scripts` | Inject scripts into matching web pages |
@@ -1557,14 +1568,22 @@ implemented by this add-on, not by the Jump host.
 
 ### `services/mcp-server/` ([source](https://github.com/algehq/jump-addons/tree/main/services/mcp-server)) — MCP Server, `dev.alge.jump.addon.mcp`
 
-- Headless service add-on: no `ui_activity`, no `settings_entry`.
+- Service add-on with a native `McpActivity` (`settings_entry: "MCP Server"`,
+  `settings_sub: "Browser automation"`, `ui_activity: ".McpActivity"`,
+  `permissions: ["browser.control", "browser.automation"]`).
 - `McpAddonService` binds `BrowserControlService` and starts a localhost-only Streamable HTTP
   MCP server on `127.0.0.1`, path `POST /mcp`, with `Authorization: Bearer <token>`.
-- Implements MCP `initialize`, `tools/list`, `tools/call` with browser tools.
-- `getState()` reports `running`, the endpoint `url` and the bearer `token`, which the Add-ons
-  detail sheet displays with copy actions.
-- Manifest declares `browser.control` and includes the `<queries>` entries needed to bind
-  Jump's service on Android 11+.
+- Implements MCP `initialize`, `tools/list`, `tools/call` with browser tools, including
+  `browser_start_automation` / `browser_stop_automation` / `browser_automation_status`.
+- The native screen controls the server, copies/rotates the endpoint and bearer token, selects
+  **Visible in Jump** or **Background**, starts/stops sessions, and shows recent tool calls.
+- Background mode runs the add-on as a foreground service with an ongoing notification and a
+  partial wake lock; the host keeps the same real Jump tab alive. Some OEMs (TECNO, Infinix,
+  itel) freeze background apps anyway and require Auto-start/Recents-lock exemptions.
+- `getState()` reports `running`, the endpoint `url`, the bearer `token`, the selected mode
+  and the recent activity log, which the Add-ons detail sheet displays with copy actions.
+- Manifest declares `browser.control` + `browser.automation` and includes the `<queries>`
+  entries needed to bind Jump's service on Android 11+.
 
 Best example of browser control and a headless service.
 

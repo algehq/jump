@@ -1912,6 +1912,7 @@ public class AddonsActivity extends ComponentActivity implements AddonManager.Li
             case "clipboard": return "Read and write the clipboard";
             case "tabs": return "List, open, close and switch tabs";
             case "browser.control": return "Read and control browser tabs and pages";
+            case "browser.automation": return "Run visible or background browser automation sessions";
             case "settings": return "Read and change browser preferences";
             case "network": return "Make network requests";
             case "page.scripts": return "Inject scripts into matching web pages";

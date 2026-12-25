@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.19.0] — 2026-12-25
+
+### Added
+- Automation sessions for authorized service add-ons. The new `browser.automation`
+  permission gates `automation_start`, `automation_stop` and `automation_status`; a visible
+  session focuses the real Jump tab while a background session keeps the same tab alive
+  without pausing background tabs. The MCP Server add-on gains a native control screen and
+  visible/background session tools.
+
 ## [Unreleased]
 
 ### Changed

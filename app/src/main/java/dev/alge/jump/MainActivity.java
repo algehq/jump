@@ -1230,6 +1230,31 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
     }
 
     private int currentTabHolderIndex = 0;
+    private boolean automationOn;
+    private String automationMode = "";
+
+    public boolean automationOn() {
+        return automationOn;
+    }
+
+    public String automationMode() {
+        return automationMode;
+    }
+
+    /** Marks an automation session active and returns the tab the agent should drive. */
+    public BrowserTab startAutomation(String mode, String url) {
+        automationOn = true;
+        automationMode = mode == null ? "visible" : mode;
+        BrowserTab t = currentTab();
+        if (t == null) t = newTab("about:home", inIncognito, true);
+        if (url != null && !url.isEmpty()) t.load(url);
+        return t;
+    }
+
+    public void stopAutomation() {
+        automationOn = false;
+        automationMode = "";
+    }
 
     public BrowserTab newTab(String url, boolean incognito, boolean foreground) {
         return newTab(url, incognito, foreground, null);
@@ -1265,7 +1290,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
             try {
                 if (old.web != null) {
                     webContainer.removeView(old.web);
-                    old.pause();
+                    if (!automationOn) old.pause();
                 }
                 old.isForeground = false;
             } catch (Throwable ignored) {
@@ -1998,7 +2023,7 @@ public class MainActivity extends ComponentActivity implements BrowserTab.Host, 
                 transport.setWebView(t.ensureWeb());
                 resultMsg.sendToTarget();
                 t.loaded = true;
-                if (background) t.pause();
+                if (background && !automationOn) t.pause();
             }
             if (!background) {
                 if (space().contains(t)) {

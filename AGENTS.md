@@ -272,10 +272,13 @@ separately because R8 can break reflection/bridge paths.
   ripples, 40×22dp switches and 24dp dialogs with the same animations; GM_* helpers work
   and disabling a script stops injection on reload.
 - MCP add-on (`services/mcp-server` in `algehq/jump-addons`) installs through the
-  store/Android installer, shows its
-  endpoint and token in the service detail sheet, rejects unauthenticated requests, and
-  supports MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling
-  stops it. Authorized service add-ons can use the expanded browser-control commands
+  store/Android installer, has a native control screen (Settings → MCP Server / Open
+  add-on) with the endpoint, bearer token, Visible/Background mode, session buttons and
+  recent activity, rejects unauthenticated requests, and supports
+  MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling stops it.
+  Its **Start session** uses `browser.automation`: visible mode focuses the real Jump tab,
+  background mode starts the add-on foreground service/notification and keeps the same tab
+  alive. Authorized service add-ons can use the expanded browser-control commands
   (`new_tab`, `close_tab`, `activate_tab`, `open_settings`, `open_addons`, `open_internal`).
 - Release APK installs, launches and bridge actions still work.
 
@@ -297,12 +300,13 @@ separately because R8 can break reflection/bridge paths.
   APK size budget and require explicit user action for repo/install network calls.
   Security is mandatory: every extension bridge call must validate the installed/enabled
   add-on, per-add-on token and manifest permissions (`storage`, `ui`, `clipboard`, `tabs`,
-  `browser.control`, `settings`, `network`); storage is isolated per add-on and cleared on
+  `browser.control`, `browser.automation`, `settings`, `network`); storage is isolated per add-on and cleared on
   uninstall; install/update confirmations list permissions. Service add-ons validate the
   `dev.alge.jump` caller; native UI activities are exported but require a single-use token
   issued by the bound service (`createUiToken`) to the Jump host; `getPageScripts` requires
   the `page.scripts` permission;
-  `BrowserControlService` authorizes only enabled service add-ons with `browser.control`.
+  `BrowserControlService` authorizes only enabled service add-ons with `browser.control`,
+  and requires `browser.automation` for `automation_*` session commands.
   Add-ons have native UI (service APK activities) — do not render add-on UI in WebViews.
   MCP add-on binds loopback only with bearer-token auth. Add-on source, catalog tooling and
   reference implementations live in

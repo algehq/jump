@@ -50,6 +50,7 @@ public final class AddonManager {
     public static final String ACTION_ADDON_SERVICE = "dev.alge.jump.action.ADDON_SERVICE";
     public static final String ACTION_BROWSER_CONTROL = "dev.alge.jump.action.BROWSER_CONTROL";
     public static final String PERM_BROWSER_CONTROL = "browser.control";
+    public static final String PERM_BROWSER_AUTOMATION = "browser.automation";
     public static final String PERM_PAGE_SCRIPTS = "page.scripts";
     public static final String HOST_PACKAGE = "dev.alge.jump";
     public static final String SCRIPTS_ADDON_ID = "dev.alge.jump.addon.scripts";

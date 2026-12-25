@@ -20,6 +20,11 @@ public final class BrowserControl {
     private static final int MAX_TEXT = 120000;
     private static final int MAX_HTML = 200000;
 
+    /** Commands that need the stricter browser.automation permission. */
+    public static boolean isAutomationCommand(String name) {
+        return name != null && name.startsWith("automation_");
+    }
+
     public static String execute(String commandJson) {
         final JSONObject cmd;
         try {
@@ -321,6 +326,50 @@ public final class BrowserControl {
                     JSONObject r = parseJs(raw);
                     done.accept(r == null ? error("Evaluation failed") : r.toString());
                 });
+                return;
+            }
+            case "automation_start": {
+                String mode = cmd.optString("mode", "visible").trim().toLowerCase();
+                if (!"visible".equals(mode) && !"background".equals(mode)) {
+                    done.accept(error("mode must be visible or background"));
+                    return;
+                }
+                String url = normalizeUrl(cmd.optString("url", "").trim());
+                BrowserTab t = a.startAutomation(mode, url);
+                JSONObject res = ok();
+                try {
+                    res.put("active", true);
+                    res.put("mode", mode);
+                    res.put("index", a.space().indexOf(t));
+                    res.put("url", t == null ? "" : t.currentUrl());
+                    res.put("title", t == null || t.title == null ? "" : t.title);
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
+                return;
+            }
+            case "automation_stop": {
+                a.stopAutomation();
+                JSONObject res = ok();
+                try {
+                    res.put("active", false);
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
+                return;
+            }
+            case "automation_status": {
+                BrowserTab t = a.currentTab();
+                JSONObject res = ok();
+                try {
+                    res.put("active", a.automationOn());
+                    res.put("mode", a.automationMode());
+                    res.put("index", a.currentIndex());
+                    res.put("url", t == null ? "" : t.currentUrl());
+                    res.put("title", t == null || t.title == null ? "" : t.title);
+                } catch (Throwable ignored) {
+                }
+                done.accept(res.toString());
                 return;
             }
             default:

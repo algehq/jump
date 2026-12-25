@@ -55,7 +55,7 @@ developed in the separate `algehq/jump-addons` repository, not in this project.
 | `AddonRepo` | Repository index (`repo.json`) parser, GitHub/raw URL fetch and URL resolution |
 | `AddonManager` | Add-on store/install/extract/verify lifecycle, service binding, signer pinning, extension injection, bridge tokens, add-on files |
 | `AddonBridge` | Token- and permission-checked host bridge for extension content scripts (storage, tabs, browser control, UI, clipboard, prefs, HTTP) |
-| `BrowserControl` / `BrowserControlService` | AIDL browser-control command execution for authorized service add-ons (`browser.control`) |
+| `BrowserControl` / `BrowserControlService` | AIDL browser-control command execution for authorized service add-ons (`browser.control`, plus `browser.automation` for sessions) |
 | `Icons` | Maps semantic icon ids to the bundled vector drawables and applies tint |
 | `SwitchView` | Custom animated switch used in settings/sheets |
 
@@ -102,7 +102,7 @@ manifest style; see `ADDONS.md` for the full developer guide.
 - **Browser control**: the host exports `BrowserControlService` with
   `IJumpBrowserControl.execute(commandJson)`. It authorizes only enabled service add-ons
   with the `browser.control` permission and a matching signer, then executes commands on
-  the main thread (`list_tabs`, `open_url`/`navigate`, `new_tab`, `close_tab`,
+  the main thread (session commands additionally require `browser.automation`) (`list_tabs`, `open_url`/`navigate`, `new_tab`, `close_tab`,
   `activate_tab`, `back`, `forward`, `reload`, `get_page`, `click`, `type`, `eval`,
   `open_settings`, `open_addons`, `open_internal`). The reference MCP add-on binds this
   service and serves a localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a
