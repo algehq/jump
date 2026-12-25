@@ -1575,7 +1575,8 @@ implemented by this add-on, not by the Jump host.
   MCP server on `127.0.0.1`, path `POST /mcp`, with `Authorization: Bearer <token>`.
 - Implements MCP `initialize`, `tools/list`, `tools/call` with browser tools, including
   `browser_start_automation` / `browser_stop_automation` / `browser_automation_status`.
-- The native screen controls the server, copies/rotates the endpoint and bearer token, selects
+- The native screen follows Jump's own layout (56dp header, flat rows and dividers, accent
+  text buttons). It controls the server, copies the endpoint and bearer token, selects
   **Visible in Jump** or **Background**, starts/stops sessions, and shows recent tool calls.
 - Background mode runs the add-on as a foreground service with an ongoing notification and a
   partial wake lock; the host keeps the same real Jump tab alive. Some OEMs (TECNO, Infinix,
