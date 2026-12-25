@@ -15,8 +15,6 @@ versioning).
   without pausing background tabs. The MCP Server add-on gains a native control screen and
   visible/background session tools.
 
-## [Unreleased]
-
 ### Changed
 - Add-on sources and catalog tooling moved to the separate
   [algehq/jump-addons](https://github.com/algehq/jump-addons) repository. This repository
