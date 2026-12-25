@@ -959,6 +959,7 @@ Commands (all are JSON objects with a `cmd` field):
 | `open_settings` | `page?` | — |
 | `open_addons` | — | — |
 | `open_internal` | `url` (must start with `jump://`) | `url` |
+| `toast` | `text` | — (shows Jump's in-app toast while the browser is visible) |
 | `automation_start` | `mode` (`visible` or `background`), `url?` | `active`, `mode`, `index`, `url`, `title` |
 | `automation_stop` | — | `active` |
 | `automation_status` | — | `active`, `mode`, `index`, `url`, `title` |
@@ -966,6 +967,12 @@ Commands (all are JSON objects with a `cmd` field):
 Every result is `{"ok":true,...}` or `{"ok":false,"error":"…"}`. Commands run on the main
 thread with a **20 s** timeout. `get_page` caps text at 120,000 characters and HTML at
 200,000. URLs without a scheme are prefixed with `https://`; `about:` and `jump://` are kept.
+
+`toast` is the service-add-on counterpart of the extension bridge's `ui.toast`: it shows
+Jump's own `JumpToast` capsule (dark rounded pill, icon, 180ms in/out) inside the browser
+window. Use it when Jump is on screen; a native add-on screen that covers Jump should draw
+the same capsule itself (the MCP add-on's `AddonToast` is the reference implementation)
+instead of using the platform `Toast`.
 
 Automation commands require `browser.automation` instead of `browser.control`. A visible
 session drives the real Jump tab on screen; a background session keeps the same tab alive
@@ -1574,10 +1581,13 @@ implemented by this add-on, not by the Jump host.
 - `McpAddonService` binds `BrowserControlService` and starts a localhost-only Streamable HTTP
   MCP server on `127.0.0.1`, path `POST /mcp`, with `Authorization: Bearer <token>`.
 - Implements MCP `initialize`, `tools/list`, `tools/call` with browser tools, including
-  `browser_start_automation` / `browser_stop_automation` / `browser_automation_status`.
+  `browser_start_automation` / `browser_stop_automation` / `browser_automation_status` and
+  `browser_toast` (Jump's in-app toast while the browser is visible).
 - The native screen follows Jump's own layout (56dp header, flat rows and dividers, accent
   text buttons). It controls the server, copies the endpoint and bearer token, selects
   **Visible in Jump** or **Background**, starts/stops sessions, and shows recent tool calls.
+  Its own toasts use the same Jump capsule (see `AddonToast`); actions that are not
+  available are really disabled, not just dimmed.
 - Background mode runs the add-on as a foreground service with an ongoing notification and a
   partial wake lock; the host keeps the same real Jump tab alive. Some OEMs (TECNO, Infinix,
   itel) freeze background apps anyway and require Auto-start/Recents-lock exemptions.

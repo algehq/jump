@@ -279,7 +279,8 @@ separately because R8 can break reflection/bridge paths.
   Its **Start session** uses `browser.automation`: visible mode focuses the real Jump tab,
   background mode starts the add-on foreground service/notification and keeps the same tab
   alive. Authorized service add-ons can use the expanded browser-control commands
-  (`new_tab`, `close_tab`, `activate_tab`, `open_settings`, `open_addons`, `open_internal`).
+  (`new_tab`, `close_tab`, `activate_tab`, `open_settings`, `open_addons`, `open_internal`,
+  `toast`).
 - Release APK installs, launches and bridge actions still work.
 
 ## Engineering constraints

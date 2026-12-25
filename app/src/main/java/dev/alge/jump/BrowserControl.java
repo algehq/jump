@@ -328,6 +328,17 @@ public final class BrowserControl {
                 });
                 return;
             }
+            case "toast": {
+                String text = cmd.optString("text", "").trim();
+                if (text.isEmpty()) {
+                    done.accept(error("Missing text"));
+                    return;
+                }
+                if (text.length() > 300) text = text.substring(0, 300);
+                Ui.toast(a, text);
+                done.accept(ok().toString());
+                return;
+            }
             case "automation_start": {
                 String mode = cmd.optString("mode", "visible").trim().toLowerCase();
                 if (!"visible".equals(mode) && !"background".equals(mode)) {

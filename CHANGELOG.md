@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [0.20.0] — 2026-12-25
+
+### Added
+- The `toast` browser-control command lets authorized service add-ons show Jump's in-app
+  toast (the same capsule as the extension bridge's `ui.toast`) while the browser is
+  visible. The MCP Server add-on exposes it as `browser_toast`, and its own screen now draws
+  the same capsule instead of the platform toast and disables actions that are not available.
+
 ## [0.19.0] — 2026-12-25
 
 ### Added
