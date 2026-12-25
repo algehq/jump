@@ -78,19 +78,25 @@ Core, Activity, RecyclerView, ViewPager2, WebKit, and ZXing core for QR decoding
   path/size limited. Content scripts get a permission-checked host bridge (storage, tabs,
   browser control, UI toasts, clipboard, preferences, HTTP and add-on files); every bridge
   call is bound to the add-on's token and declared permissions. Reference extension:
-  `addons/sample-extension`.
+  [`extensions/simple-extension`](https://github.com/algehq/jump-addons/tree/main/extensions/simple-extension).
 - Service add-ons are native APK modules with optional native UI. Their manifest can
   declare a `settings_entry` and optional built-in `icon`, adding a native row to Settings home, and expose their own
   native activity guarded by a single-use launch token from the bound service. Service
   add-ons can request
-  `browser.control` and `page.scripts` (host page injection). `addons/mcp-server` is a
-  reference MCP add-on that exposes a localhost-only Streamable HTTP MCP endpoint with
+  `browser.control` and `page.scripts` (host page injection).
+  [`services/mcp-server`](https://github.com/algehq/jump-addons/tree/main/services/mcp-server)
+  is a reference MCP add-on that exposes a localhost-only Streamable HTTP MCP endpoint with
   bearer-token auth and browser tools; its detail sheet shows the endpoint and token.
-- Userscripts (`addons/scripts`) is the native script-manager service add-on: a script
+- Userscripts
+  ([`services/userscripts`](https://github.com/algehq/jump-addons/tree/main/services/userscripts))
+  is the native script-manager service add-on: a script
   list and editor with a default template, live metadata hints, metadata/API help,
   match/exclude rules, enable switches, GM_* helpers and add-on-local storage. It adds a
   **Scripts** entry to Settings and can also be opened from Add-ons → Userscripts → Open
   add-on or the Scripts action in the browser menu (when enabled in Customize menu).
+- The official catalog is <https://algehq.github.io/jump-addons/repo.json>; add-on sources
+  and release tooling live in
+  [algehq/jump-addons](https://github.com/algehq/jump-addons).
 - See [ADDONS.md](ADDONS.md) for the complete add-on development guide: architecture,
   extension and service APIs, manifest and repository formats, permission model, security,
   testing and troubleshooting.
@@ -156,11 +162,9 @@ ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/grad
   ./gradlew --no-daemon :app:assembleRelease
 ```
 
-To build a local add-on repository containing the reference extensions and MCP add-on APK:
-
-```bash
-scripts/package-addon-repo.sh
-```
+To build add-ons or a local catalog, clone
+[algehq/jump-addons](https://github.com/algehq/jump-addons) and follow its README; add-on
+sources and release tooling are not part of this repository.
 
 The release APK is written to `app/build/outputs/apk/release/app-release.apk`. Release builds
 use the debug keystore by default so the APK is installable out of the box. A root

@@ -17,9 +17,8 @@ rendering engine and no native code. The app is designed around four constraints
 ## Package map
 
 All app code lives in `dev.alge.jump`. Add-on contracts live in the `:addon-api` Android
-library module (`dev.alge.jump.addon` AIDL interfaces); reference service add-ons live in
-`:addons:mcp-server` (`dev.alge.jump.addon.mcp`) and `:addons:scripts`
-(`dev.alge.jump.addon.scripts`).
+library module (`dev.alge.jump.addon` AIDL interfaces). Reference add-on implementations are
+developed in the separate `algehq/jump-addons` repository, not in this project.
 
 | Class | Responsibility |
 |-------|----------------|
@@ -109,9 +108,9 @@ manifest style; see `ADDONS.md` for the full developer guide.
   service and serves a localhost-only Streamable HTTP MCP endpoint (`POST /mcp`) with a
   per-start bearer token, exposing browser tools. Extension add-ons reach the same engine
   through `AddonBridge` with `tabs`/`browser.control`. The Userscripts service add-on
-  (`addons/scripts`) is a native APK with its own Activity and Settings Scripts row; it
-  stores scripts in its own SharedPreferences and injects matching scripts via
-  `getPageScripts` with `page.scripts`.
+  (`services/userscripts` in `algehq/jump-addons`) is a native APK with its own Activity and
+  Settings Scripts row; it stores scripts in its own SharedPreferences and injects matching
+  scripts via `getPageScripts` with `page.scripts`.
 - **Store/UI**: `AddonsActivity` is a native screen opened from Settings -> Add-ons or
   `jump://addons` (the browser internal page was removed). It has Installed and Store tabs:
   Installed separates Extensions and Services in a segmented list with a persistent search
@@ -528,7 +527,8 @@ expanded search state and suggestion fill-in button.
   checkbox masks and destructive confirmations. Search indexes every settings row and opens
   the matching page. Navigation uses a page stack so back pops one level with slide
   animations. User scripts are provided by the native Userscripts service add-on
-  (`addons/scripts`), whose `settings_entry` adds a Scripts row to Settings home. Placeholder pages/rows (Password manager, Language, subscriptions, Report
+  (`services/userscripts` in `algehq/jump-addons`), whose `settings_entry` adds a Scripts row
+  to Settings home. Placeholder pages/rows (Password manager, Language, subscriptions, Report
   abuse, Custom Tabs, auto-hide/search toolbar, force zoom, auto sniffer) are not shown;
   Night filter, reader theme/confirmation, full-screen, orientation, custom context menus
   and the custom search URL are wired to real behaviour, and double-back exits after the

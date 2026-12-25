@@ -40,10 +40,7 @@ ANDROID_SERIAL=HOST:PORT ./build.sh
 # Debug build only
 ./build.sh --no-install
 
-# MCP service add-on APK (debug) and local add-on repository
-ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
-  ./gradlew --no-daemon :addons:mcp-server:assembleDebug
-scripts/package-addon-repo.sh
+# Add-ons are developed in the separate algehq/jump-addons repository.
 
 # Release build (R8 + resource shrinking)
 ANDROID_HOME=$HOME/.local/android/sdk GRADLE_USER_HOME=$HOME/.local/android/gradle-home \
@@ -250,8 +247,9 @@ separately because R8 can break reflection/bridge paths.
   without saving the repository, and Store → Install from file installs a picked extension
   ZIP as restricted/disabled. `jump://addons/repo?url=...` opens the Store and adds the
   repository after a confirmation dialog.
-- Sample extension (`addons/sample-extension`) injects its floating badge/CSS on matching
-  pages, toggling it off stops injection on reload, and uninstalling removes its files.
+- Simple extension (`extensions/simple-extension` in `algehq/jump-addons`) injects its
+  floating badge/CSS on matching pages, toggling it off stops injection on reload, and
+  uninstalling removes its files.
 - Extension add-ons are content scripts/CSS only (no web UI); their `JumpAddonHost` bridge
   rejects missing/wrong tokens, disabled/uninstalled add-ons and methods whose manifest
   permissions are missing; add-on storage is isolated per add-on and cleared on uninstall.
@@ -262,7 +260,8 @@ separately because R8 can break reflection/bridge paths.
   installed detail sheet shows "Open add-on", and both launch the add-on's native activity
   (`ui_activity`) with a single-use token from `createUiToken()`. The `page.scripts`
   permission gates service-provided page script injection (`getPageScripts`).
-- Userscripts add-on (`addons/scripts`, native service APK) installs from the repo, appears
+- Userscripts add-on (`services/userscripts` in `algehq/jump-addons`, native service APK)
+  installs from the repo, appears
   as a **Scripts** entry in Settings home (and can be opened from the installed detail sheet
   and the browser menu's Scripts action when enabled in Customize menu). Its native activity
   lists scripts with enable switches, creates new scripts from the default userscript template,
@@ -272,7 +271,8 @@ separately because R8 can break reflection/bridge paths.
   Its native UI follows Jump's theme tokens, 48dp header/row metrics, circular/rounded
   ripples, 40×22dp switches and 24dp dialogs with the same animations; GM_* helpers work
   and disabling a script stops injection on reload.
-- MCP add-on (`addons/mcp-server`) installs through the store/Android installer, shows its
+- MCP add-on (`services/mcp-server` in `algehq/jump-addons`) installs through the
+  store/Android installer, shows its
   endpoint and token in the service detail sheet, rejects unauthenticated requests, and
   supports MCP initialize/tools/list/tools/call with browser tools; disabling/uninstalling
   stops it. Authorized service add-ons can use the expanded browser-control commands
@@ -304,9 +304,12 @@ separately because R8 can break reflection/bridge paths.
   the `page.scripts` permission;
   `BrowserControlService` authorizes only enabled service add-ons with `browser.control`.
   Add-ons have native UI (service APK activities) — do not render add-on UI in WebViews.
-  MCP add-on binds loopback only with bearer-token auth. Keep `ADDONS.md` in sync when
-  changing manifests, repository/API formats, permissions or add-on behaviour; it is the
-  end-to-end developer guide for both add-on types.
+  MCP add-on binds loopback only with bearer-token auth. Add-on source, catalog tooling and
+  reference implementations live in
+  [algehq/jump-addons](https://github.com/algehq/jump-addons); the official catalog is
+  `https://algehq.github.io/jump-addons/repo.json`. Keep `ADDONS.md` in sync when changing
+  manifests, repository/API formats, permissions or add-on behaviour; it is the end-to-end
+  developer guide for both add-on types.
 - **Design:** keep Jump's palette (`Theme`), 48dp bar/row metrics, 22dp toolbar/search icon
   content (48dp touch target with 13dp padding, 24dp touch icons elsewhere), 24dp
   dialog/sheet radius and 96-unit vector icon grid. Icons live as `ic_*.xml` vector drawables
@@ -349,9 +352,11 @@ separately because R8 can break reflection/bridge paths.
   use `AddonManager` and `Dialogs.build` for inputs, confirmations and detail sheets.
 - Add-on changes: update the extension/service manifest/repo parser (`AddonManifest`,
   `AddonRepo`), `AddonManager` lifecycle/security checks, `AddonBridge` permissions/token
-  checks, `addon-api` AIDL contracts and the reference add-ons under `addons/` together;
-  keep `scripts/package-addon-repo.sh` working. User scripts live in the Userscripts native
-  service add-on, not in `SettingsActivity` or `BrowserTab`.
+  checks and the `addon-api` AIDL contracts together. Add-on source code, repository
+  indexing and release tooling live in the separate
+  [algehq/jump-addons](https://github.com/algehq/jump-addons) repository; keep `ADDONS.md`
+  in sync with both. User scripts live in the Userscripts native service add-on, not in
+  `SettingsActivity` or `BrowserTab`.
 - Keep `@JavascriptInterface` methods and manifest entry points covered by
   `app/proguard-rules.pro` keep rules.
 - Use `Ui.dp/sp` helpers; respect insets via `applyInsets`/`applyWindowInsets` listeners.

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 its own semantic-ish version line starting from `0.1.0` (independent of any other app's
 versioning).
 
+## [Unreleased]
+
+### Changed
+- Add-on sources and catalog tooling moved to the separate
+  [algehq/jump-addons](https://github.com/algehq/jump-addons) repository. This repository
+  keeps the host runtime, the `addon-api` contracts and the developer guide, and no longer
+  builds the reference add-ons.
+
 ## [0.18.6] — 2026-12-24
 
 ### Changed

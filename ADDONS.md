@@ -3,13 +3,14 @@
 Developer documentation for the Jump Browser add-on system, end to end.
 
 This guide describes **add-on API version 2** (`AddonManifest.API_VERSION = 2`), the
-**schema 1** manifest and repository formats, and the behaviour of Jump 0.14.x. It replaces
+**schema 1** manifest and repository formats, and the behaviour of Jump 0.18.x. It replaced
 the old `ADDON_PLAN.md` and is the reference to keep in sync with the code.
 
 - Host source: `app/src/main/java/dev/alge/jump/Addon*.java`, `BrowserControl*.java`
 - AIDL contracts: `addon-api/src/main/aidl/dev/alge/jump/addon/`
-- Reference add-ons: `addons/sample-extension/`, `addons/scripts/`, `addons/mcp-server/`
-- Repository packager: `scripts/package-addon-repo.sh`
+- Official add-on source: [algehq/jump-addons](https://github.com/algehq/jump-addons)
+  (`extensions/` for extension ZIPs, `services/` for service APKs)
+- Official catalog: <https://algehq.github.io/jump-addons/repo.json>
 
 ## Contents
 
@@ -134,14 +135,16 @@ background page and no web UI.
 ### Capability profiles
 
 1. **Pure content extension** — no permissions, injects CSS/JS, reads the page. Example:
-   `addons/sample-extension`.
+   [`extensions/simple-extension`](https://github.com/algehq/jump-addons/tree/main/extensions/simple-extension).
 2. **Bridge extension** — content script plus host permissions (storage, tabs, clipboard,
    network, preferences, browser control). Example: a page tool that opens tabs and saves
    settings.
 3. **Headless service** — no Activity; exposes state and/or `page.scripts`. Example:
-   `addons/mcp-server` (`browser.control`, localhost MCP endpoint).
+   [`services/mcp-server`](https://github.com/algehq/jump-addons/tree/main/services/mcp-server)
+   (`browser.control`, localhost MCP endpoint).
 4. **Service with native UI** — `settings_entry` + `ui_activity`; its Activity is launched
-   with a host-issued single-use token. Example: `addons/scripts`.
+   with a host-issued single-use token. Example:
+   [`services/userscripts`](https://github.com/algehq/jump-addons/tree/main/services/userscripts).
 5. **Hybrid service** — native UI, page scripts and browser control together. Build it by
    combining 3 and 4.
 
@@ -185,7 +188,7 @@ no web UI.
   "version": "1.0.0",
   "versionCode": 1,
   "apiVersion": 2,
-  "minJumpVersion": "0.13.0",
+  "minJumpVersion": "0.18.0",
   "description": "Adds a small badge and an info panel to pages.",
   "icon": "page",
   "permissions": ["storage", "ui"],
@@ -306,7 +309,7 @@ You should never call that directly. The wrapper builds it for you.
 | Member | Permission | Returns |
 |---|---|---|
 | `jumpAddon.id` | — | The add-on id. |
-| `jumpAddon.app.version()` | — | Jump's version string (for example `0.14.6`). |
+| `jumpAddon.app.version()` | — | Jump's version string (for example `0.18.6`). |
 | `jumpAddon.app.info()` | — | Object (see below). |
 
 `app.info()` fields:
@@ -318,7 +321,7 @@ You should never call that directly. The wrapper builds it for you.
   "name": "Page badge",
   "version": "1.0.0",
   "apiVersion": 2,
-  "jumpVersion": "0.14.6",
+  "jumpVersion": "0.18.6",
   "night": false,
   "bg": "rgba(255,255,255,1.000)",
   "chrome": "…",
@@ -504,7 +507,8 @@ to the WebView's cookies, is not subject to page CORS, and sends
 })();
 ```
 
-See `addons/sample-extension/content.js` for the permission-free version.
+See [`content.js`](https://github.com/algehq/jump-addons/blob/main/extensions/simple-extension/content.js)
+in the reference extension for the permission-free version.
 
 ### 3.6 Permissions
 
@@ -595,9 +599,9 @@ android {
 }
 
 dependencies {
-    // Either depend on the :addon-api module from the Jump repository,
-    // or copy the two AIDL files into src/main/aidl as shown below.
-    implementation project(':addon-api')
+    // No host dependency is needed: copy the two AIDL files into src/main/aidl as shown
+    // below. Projects built inside the Jump Gradle build may depend on `:addon-api`
+    // instead with implementation project(':addon-api').
 }
 ```
 
@@ -639,9 +643,10 @@ The generated Java interfaces are `dev.alge.jump.addon.IJumpAddonService` and
 If you do not want to depend on the Jump Gradle project, copy the two small AIDL files into
 your module; no other host code is required to implement an add-on.
 
-Add-on modules inside the Jump repository follow the host's Java 17 rule. An external add-on
-is a separate APK project and may use Kotlin if it prefers; only the AIDL package and the
-manifest contract matter to the host.
+Add-on modules in the official
+[`jump-addons`](https://github.com/algehq/jump-addons) Gradle build follow the host's Java 17
+rule. An external add-on is a separate APK project and may use Kotlin if it prefers; only
+the AIDL package and the manifest contract matter to the host.
 
 ### 4.2 AndroidManifest requirements
 
@@ -704,7 +709,7 @@ The service must be exported and listen for exactly the action
   "version": "1.0.0",
   "versionCode": 1,
   "apiVersion": 2,
-  "minJumpVersion": "0.13.0",
+  "minJumpVersion": "0.18.0",
   "description": "What this add-on does.",
   "permissions": ["page.scripts"],
   "settings_entry": "My add-on",
@@ -830,7 +835,8 @@ by other apps. The host therefore never launches one without a fresh token:
 3. The Activity validates and **consumes** the token in the add-on process, then shows UI. If
    validation fails, finish immediately.
 
-Reference implementation (`addons/scripts`, same process):
+Reference implementation ([`services/userscripts`](https://github.com/algehq/jump-addons/tree/main/services/userscripts),
+same process):
 
 ```java
 static String createUiToken() {
@@ -977,7 +983,7 @@ public class MyAddonService extends Service {
     private static final String MANIFEST =
         "{\"schema\":1,\"id\":\"dev.example.myaddon\","
         + "\"name\":\"My add-on\",\"type\":\"service\",\"version\":\"1.0.0\","
-        + "\"versionCode\":1,\"apiVersion\":2,\"minJumpVersion\":\"0.13.0\","
+        + "\"versionCode\":1,\"apiVersion\":2,\"minJumpVersion\":\"0.18.0\","
         + "\"permissions\":[],\"description\":\"Example add-on.\"}";
 
     private volatile boolean running;
@@ -1070,7 +1076,7 @@ native Activity, and validate the token as shown above.
 - Validate and consume UI tokens in the Activity; finish on failure.
 - Keep `stop()` complete: close servers, sockets, timers and notifications.
 - Bind `127.0.0.1`, never `0.0.0.0`, for local servers; require a per-start bearer token
-  (see `addons/mcp-server`).
+  (see [`services/mcp-server`](https://github.com/algehq/jump-addons/tree/main/services/mcp-server)).
 - Do not run background network calls without a user action.
 - Do not trust command/URL JSON; validate before opening files or URLs.
 - Keep `getState()` free of unrelated secrets; endpoint and token are shown on purpose.
@@ -1103,7 +1109,7 @@ SQLite and refreshes it only when the user asks.
           "version": "1.0.0",
           "versionCode": 1,
           "apiVersion": 2,
-          "minJumpVersion": "0.13.0",
+          "minJumpVersion": "0.18.0",
           "url": "pagebadge-1.0.0.zip",
           "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           "size": 12345,
@@ -1124,7 +1130,7 @@ SQLite and refreshes it only when the user asks.
           "version": "1.0.0",
           "versionCode": 1,
           "apiVersion": 2,
-          "minJumpVersion": "0.13.0",
+          "minJumpVersion": "0.18.0",
           "url": "https://github.com/example/jump-addons/releases/download/v1.0.0/myaddon-1.0.0.apk",
           "sha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
           "size": 123456,
@@ -1418,25 +1424,33 @@ adb -s "$ANDROID_SERIAL" logcat -d -b crash -t 60
 
 `Log.d` is suppressed on the project test device; use `Log.e`/`Log.w` for diagnostics.
 
-### Package the reference repository
+### Build a local catalog
+
+Add-on sources live in the separate
+[algehq/jump-addons](https://github.com/algehq/jump-addons) repository. Clone it next to this
+project and use its tooling:
 
 ```bash
-scripts/package-addon-repo.sh                 # → build/addon-repo/
-ADDON_BASE_URL="https://github.com/user/repo/releases/download/v1.0.0/" \
-  scripts/package-addon-repo.sh
+git clone https://github.com/algehq/jump-addons.git
+cd jump-addons
+python3 tools/jump_addons.py validate
+python3 tools/jump_addons.py build --skip-services \
+  --repo-dir build/repo --artifacts-dir build/artifacts
 ```
 
-The script builds `:addons:mcp-server` and `:addons:scripts` (debug), zips
-`addons/sample-extension`, computes SHA-256/size for every asset, and writes `repo.json`.
-`ADDON_BASE_URL` prefixes the asset URLs (useful for GitHub Releases); otherwise relative
-filenames are written.
+`build` validates `extensions/<slug>/` and `services/<slug>/`, packages changed add-ons,
+computes SHA-256/size for every asset, and writes a schema-1 `repo.json` plus per-add-on
+manifests into `--repo-dir`. Service add-ons need the signing environment described in that
+repository's `docs/SIGNING.md`; `--skip-services` is enough for extension-only work. The
+official index is generated by the repository's protected `Publish add-ons` workflow, which
+uploads immutable release assets and pushes the generated snapshot to its `repo` branch.
 
 ### Local end-to-end test
 
 On the development machine:
 
 ```bash
-python3 -m http.server 8000 --directory build/addon-repo
+python3 -m http.server 8000 --directory build/repo
 ```
 
 On the phone, either use the machine's LAN address:
@@ -1459,15 +1473,18 @@ still `Install pending`.
 ### Developing an extension quickly
 
 1. Zip the directory (the `addon.json` must be at the root).
-2. Compute its SHA-256 and update `repo.json` (the packaging script does this).
+2. Run the add-ons repository's `tools/jump_addons.py build` to compute SHA-256/size and
+   rewrite `repo.json`.
 3. Refresh the repository, update the add-on, reload the test page.
 4. Use WebView remote debugging (`chrome://inspect`) when webpage debugging is enabled in
    Advanced, or use `console.log` output from the page.
 
 ### Developing a service add-on
 
+From the [`jump-addons`](https://github.com/algehq/jump-addons) checkout:
+
 ```bash
-./gradlew :addons:myaddon:assembleDebug
+./gradlew :services:myaddon:assembleDebug
 ```
 
 Copy the APK into the repo output, update `repo.json`, install through Jump, then:
@@ -1505,7 +1522,11 @@ different signing key (it must be rejected).
 
 ## 11. Reference add-ons
 
-### `addons/sample-extension/`
+The reference implementations live in the separate
+[algehq/jump-addons](https://github.com/algehq/jump-addons) repository. Extension sources are
+under `extensions/`; native service add-ons are under `services/`.
+
+### `extensions/simple-extension/` ([source](https://github.com/algehq/jump-addons/tree/main/extensions/simple-extension))
 
 - `addon.json` — extension manifest with one content script and no permissions.
 - `content.js` — floating “Jump addon” button that shows title, URL and word count.
@@ -1514,7 +1535,7 @@ different signing key (it must be rejected).
 
 Best starting point for a content-only extension.
 
-### `addons/scripts/` (Userscripts, `dev.alge.jump.addon.scripts`)
+### `services/userscripts/` ([source](https://github.com/algehq/jump-addons/tree/main/services/userscripts)) — Userscripts, `dev.alge.jump.addon.scripts`
 
 - Native service APK with its own `ScriptsActivity` (no WebView).
 - Declares `settings_entry: "Scripts"`, `settings_sub`, `ui_activity: ".ScriptsActivity"`,
@@ -1534,7 +1555,7 @@ Best starting point for a content-only extension.
 Best example of native UI + token handshake + page scripts. Note that GM_* helpers are
 implemented by this add-on, not by the Jump host.
 
-### `addons/mcp-server/` (MCP Server, `dev.alge.jump.addon.mcp`)
+### `services/mcp-server/` ([source](https://github.com/algehq/jump-addons/tree/main/services/mcp-server)) — MCP Server, `dev.alge.jump.addon.mcp`
 
 - Headless service add-on: no `ui_activity`, no `settings_entry`.
 - `McpAddonService` binds `BrowserControlService` and starts a localhost-only Streamable HTTP

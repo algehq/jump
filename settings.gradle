@@ -17,5 +17,3 @@ dependencyResolutionManagement {
 rootProject.name = "Jump"
 include(":app")
 include(":addon-api")
-include(":addons:mcp-server")
-include(":addons:scripts")
